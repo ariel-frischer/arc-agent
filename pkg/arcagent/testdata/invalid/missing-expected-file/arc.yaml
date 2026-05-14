@@ -1,0 +1,12 @@
+prompt: Design a URL shortener like Bitly
+slug: bitly
+created: 2026-05-14T20:00:00Z
+tool_version: 0.0.0-test
+agent:
+  preset: opencode
+  model: opencode/minimax-m2.5-free
+  max_steps: 8
+stages:
+  - name: requirements
+    status: complete
+    artifact: 01-requirements.yaml

@@ -1,0 +1,38 @@
+schema_version: "1.0"
+entities:
+  - name: User
+    description: Account owner that creates and manages short URLs.
+    id_field: user_id
+    fields:
+      - name: user_id
+        type: string
+        description: Stable account identifier.
+      - name: email
+        type: string
+        description: Login and notification address.
+  - name: ShortURL
+    description: Public short code mapped to a destination URL.
+    id_field: short_code
+    fields:
+      - name: short_code
+        type: string
+        description: Globally unique alias in the short URL.
+      - name: destination_url
+        type: string
+        description: Long URL used as the redirect target.
+      - name: owner_user_id
+        type: string
+        description: User that owns the link.
+  - name: ClickEvent
+    description: Immutable event captured when a short URL is resolved.
+    id_field: click_id
+    fields:
+      - name: click_id
+        type: string
+        description: Unique click event identifier.
+      - name: short_code
+        type: string
+        description: Short URL that was resolved.
+      - name: occurred_at
+        type: timestamp
+        description: Time the redirect occurred.

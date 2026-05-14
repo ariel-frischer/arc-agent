@@ -1,0 +1,24 @@
+schema_version: "1.0"
+components:
+  - name: Link API
+    description: API for link creation.
+    responsibilities:
+      - Persist links.
+data_stores: []
+request_flows: []
+solution_progression:
+  - requirement_id: FR-999
+    bad:
+      summary: Unknown requirement reference.
+      tradeoffs:
+        - Cannot validate against requirements.
+    good:
+      summary: Still unknown.
+      tradeoffs:
+        - Cannot validate against requirements.
+    great:
+      summary: Still unknown.
+      tradeoffs:
+        - Cannot validate against requirements.
+summary: Invalid fixture with unresolved requirement reference.
+key_decisions: []

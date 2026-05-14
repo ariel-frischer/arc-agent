@@ -26,6 +26,10 @@ go.work
 
 # Environment
 .env
+.env*
+
+# Temporary files
+*.tmp
 
 # OS
 .DS_Store

@@ -1,0 +1,7 @@
+schema_version: "1.0"
+functional_requirements:
+  - id: FR-001
+    description: Users can create links.
+non_functional_requirements: []
+out_of_scope: []
+assumptions: []

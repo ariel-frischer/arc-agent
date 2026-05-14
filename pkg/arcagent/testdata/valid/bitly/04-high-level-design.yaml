@@ -1,0 +1,82 @@
+schema_version: "1.0"
+components:
+  - name: Link API
+    description: Authenticated API for link creation and analytics reads.
+    responsibilities:
+      - Validate long URLs and custom aliases.
+      - Persist link mappings.
+  - name: Redirect Service
+    description: Public low-latency resolver for short codes.
+    responsibilities:
+      - Read mappings from cache and storage.
+      - Return redirects quickly.
+  - name: Analytics Worker
+    description: Asynchronous processor for click events.
+    responsibilities:
+      - Consume click events.
+      - Aggregate analytics views.
+data_stores:
+  - name: Link Store
+    type: replicated key-value store
+    description: Durable source of truth for short-code mappings.
+  - name: Redirect Cache
+    type: regional cache
+    description: Hot mapping cache used by redirect service.
+  - name: Click Event Queue
+    type: queue
+    description: Buffer for redirect analytics events.
+request_flows:
+  - name: Create link
+    steps:
+      - User calls Link API with a destination URL.
+      - Link API reserves a short code and stores the mapping.
+      - Link API returns the created ShortURL.
+  - name: Redirect
+    steps:
+      - Visitor requests a short code.
+      - Redirect Service reads the mapping from Redirect Cache or Link Store.
+      - Redirect Service emits a click event and returns HTTP 302.
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: Single relational database with random codes.
+      tradeoffs:
+        - Simple but write contention grows around uniqueness checks.
+    good:
+      summary: Dedicated Link API with durable key-value storage.
+      tradeoffs:
+        - Adds operational complexity but scales writes predictably.
+    great:
+      summary: Preallocated code ranges per region with uniqueness checks in the Link Store.
+      tradeoffs:
+        - Improves regional write latency at the cost of range management.
+  - requirement_id: FR-002
+    bad:
+      summary: Resolve every redirect from primary storage.
+      tradeoffs:
+        - Easy to reason about but too slow for global read traffic.
+    good:
+      summary: Cache hot mappings next to redirect services.
+      tradeoffs:
+        - Eventual cache consistency is acceptable for redirects.
+    great:
+      summary: Regional redirect services with CDN-assisted routing and cache warming.
+      tradeoffs:
+        - Better latency but requires regional invalidation.
+  - requirement_id: FR-003
+    bad:
+      summary: Write click analytics synchronously during redirects.
+      tradeoffs:
+        - Accurate but increases redirect latency.
+    good:
+      summary: Queue click events and aggregate asynchronously.
+      tradeoffs:
+        - Analytics are eventually consistent.
+    great:
+      summary: Stream click events into real-time and batch aggregation paths.
+      tradeoffs:
+        - Supports richer analytics but adds data pipeline complexity.
+summary: Use separate write, redirect, and analytics paths so redirect latency remains isolated from slower analytics processing.
+key_decisions:
+  - Redirects use cache-first reads because read volume dominates.
+  - Analytics are asynchronous to protect redirect latency.

@@ -1,0 +1,26 @@
+schema_version: "1.0"
+deep_dives:
+  - id: DD-001
+    title: Redirect latency
+    addresses:
+      - NFR-001
+      - FR-002
+    summary: Keep redirect services regional and cache hot mappings near users.
+    risks:
+      - Cold cache reads can exceed the latency target.
+      - Cache invalidation may temporarily serve stale destinations.
+    mitigations:
+      - Use short storage timeouts and refresh cache asynchronously.
+      - Apply versioned mappings for updates.
+  - id: DD-002
+    title: Click analytics durability
+    addresses:
+      - NFR-003
+      - FR-003
+    summary: Buffer click events before aggregation so spikes do not lose analytics.
+    risks:
+      - Queue backlog delays dashboard freshness.
+      - Duplicate events can inflate counts.
+    mitigations:
+      - Use idempotent aggregation keyed by click_id.
+      - Autoscale workers on queue depth.

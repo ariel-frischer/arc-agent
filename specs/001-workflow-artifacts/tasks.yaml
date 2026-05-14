@@ -41,7 +41,7 @@ phases:
       tasks:
         - id: "T003"
           title: "Define public artifact primitives and workspace paths in pkg/arcagent/artifact.go"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: true
           story_id: null
@@ -52,7 +52,7 @@ phases:
             - "Expected MVP filenames are centralized for reuse by validators, workflow orchestration, and renderers."
         - id: "T004"
           title: "Define typed YAML contracts for all MVP source artifacts"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: true
           story_id: null
@@ -63,7 +63,7 @@ phases:
             - "Struct tags use gopkg.in/yaml.v3-compatible field names matching docs/workflow-buildout.md."
         - id: "T005"
           title: "Define workflow stage metadata and default agent settings"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: true
           story_id: null
@@ -74,7 +74,7 @@ phases:
             - "Each stage records its expected artifact path, dependencies, default max steps, and whether it is agent-generated or deterministic."
         - id: "T006"
           title: "Add versioned stage and repair prompt templates"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: true
           story_id: null
@@ -85,7 +85,7 @@ phases:
             - "Templates include non-interactive rules, one-artifact output constraints, step budget, and prior validated YAML context slots."
         - id: "T007"
           title: "Create representative valid workspace fixtures"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: null
@@ -96,7 +96,7 @@ phases:
             - "Fixture references are internally consistent across requirements, entities, api, design, deep dives, and diagram artifacts."
         - id: "T008"
           title: "Create focused invalid artifact fixtures"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: null

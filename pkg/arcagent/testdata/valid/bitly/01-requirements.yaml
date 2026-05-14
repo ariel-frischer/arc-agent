@@ -1,0 +1,39 @@
+schema_version: "1.0"
+problem: Design a URL shortener that creates short links, redirects users quickly, and tracks usage.
+functional_requirements:
+  - id: FR-001
+    description: Users can create short URLs for long destination URLs.
+  - id: FR-002
+    description: Visitors can resolve short URLs to their destination with low latency.
+  - id: FR-003
+    description: Users can view basic click analytics for their short URLs.
+non_functional_requirements:
+  - id: NFR-001
+    category: latency
+    description: Redirects must be fast for global users.
+    measurable_target: p95 redirect latency under 100 ms.
+  - id: NFR-002
+    category: scalability
+    description: The system must handle read-heavy traffic.
+    measurable_target: 100 million redirects per day.
+  - id: NFR-003
+    category: durability
+    description: Created links must not be lost.
+    measurable_target: Eleven nines annual durability for link mappings.
+cap_choice:
+  choice: AP for redirects, CP for link creation metadata.
+  rationale: Redirect availability matters most, while writes can require stronger coordination for alias uniqueness.
+latency_targets:
+  - operation: redirect
+    target: p95 under 100 ms
+  - operation: create short URL
+    target: p95 under 300 ms
+throughput: 100 million redirects per day and 1 million link creations per day.
+scalability: Horizontally scale stateless APIs, caches, and redirect workers by region.
+durability: Persist mappings in replicated storage with backups and point-in-time recovery.
+out_of_scope:
+  - Custom billing plans
+  - Abuse detection machine learning
+assumptions:
+  - Short aliases are globally unique.
+  - Analytics can be eventually consistent.

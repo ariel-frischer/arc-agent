@@ -1,0 +1,66 @@
+prompt: Design a URL shortener like Bitly
+slug: bitly
+created: 2026-05-14T20:00:00Z
+tool_version: 0.0.0-test
+agent:
+  preset: opencode
+  model: opencode/minimax-m2.5-free
+  max_steps: 8
+stages:
+  - name: manifest
+    status: complete
+    artifact: arc.yaml
+    validation_result:
+      status: pass
+  - name: requirements
+    status: complete
+    artifact: 01-requirements.yaml
+    dependencies:
+      - manifest
+    validation_result:
+      status: pass
+  - name: entities
+    status: complete
+    artifact: 02-entities.yaml
+    dependencies:
+      - requirements
+    validation_result:
+      status: pass
+  - name: api
+    status: complete
+    artifact: 03-api.yaml
+    dependencies:
+      - requirements
+      - entities
+    validation_result:
+      status: pass
+  - name: high-level-design
+    status: complete
+    artifact: 04-high-level-design.yaml
+    dependencies:
+      - requirements
+      - entities
+      - api
+    validation_result:
+      status: pass
+  - name: deep-dives
+    status: complete
+    artifact: 05-deep-dives.yaml
+    dependencies:
+      - requirements
+      - entities
+      - api
+      - high-level-design
+    validation_result:
+      status: pass
+  - name: diagram
+    status: complete
+    artifact: 06-diagram.yaml
+    dependencies:
+      - requirements
+      - entities
+      - api
+      - high-level-design
+      - deep-dives
+    validation_result:
+      status: pass

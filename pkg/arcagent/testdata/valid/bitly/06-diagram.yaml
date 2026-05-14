@@ -1,0 +1,17 @@
+schema_version: "1.0"
+mermaid: |
+  flowchart LR
+    User[User] -->|1 Create link| LinkAPI[Link API]
+    LinkAPI --> LinkStore[(Link Store)]
+    Visitor[Visitor] -->|2 Resolve short URL| RedirectService[Redirect Service]
+    RedirectService --> RedirectCache[(Redirect Cache)]
+    RedirectService --> LinkStore
+    RedirectService -->|async click event| ClickQueue[Click Event Queue]
+    ClickQueue --> AnalyticsWorker[Analytics Worker]
+    AnalyticsWorker --> AnalyticsStore[(Analytics Store)]
+referenced_components:
+  - Link API
+  - Redirect Service
+  - Analytics Worker
+notes:
+  - Redirect analytics are asynchronous to preserve latency.

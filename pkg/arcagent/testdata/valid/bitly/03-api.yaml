@@ -1,0 +1,37 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+  - name: Link management
+    requirement_ids:
+      - FR-001
+    endpoints:
+      - method: POST
+        path: /v1/links
+        description: Create a short URL for a destination URL.
+        request: CreateLinkRequest
+        response: ShortURL
+        status_codes:
+          - 201
+          - 409
+  - name: Redirects
+    requirement_ids:
+      - FR-002
+    endpoints:
+      - method: GET
+        path: /{short_code}
+        description: Resolve a short code and redirect to the destination URL.
+        response: RedirectResponse
+        status_codes:
+          - 302
+          - 404
+  - name: Analytics
+    requirement_ids:
+      - FR-003
+    endpoints:
+      - method: GET
+        path: /v1/links/{short_code}/clicks
+        description: List click analytics for one short URL.
+        response: ClickEventPage
+        status_codes:
+          - 200
+        pagination: cursor
