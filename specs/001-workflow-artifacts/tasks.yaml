@@ -279,7 +279,7 @@ phases:
       tasks:
         - id: "T023"
           title: "Add deterministic Markdown and Mermaid renderer tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-003"
@@ -290,7 +290,7 @@ phases:
             - "Tests assert two renders from unchanged valid YAML are byte-identical."
         - id: "T024"
           title: "Implement deterministic render APIs for DESIGN.md and diagram.mmd"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-003"
@@ -301,7 +301,7 @@ phases:
             - "RenderMermaid writes diagram.mmd from the canonical Mermaid block in 06-diagram.yaml."
         - id: "T025"
           title: "Add render command behavior tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-003"
@@ -312,7 +312,7 @@ phases:
             - "Tests assert validation failures are surfaced without writing rendered outputs."
         - id: "T026"
           title: "Implement arc-agent render command"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-003"
@@ -323,7 +323,7 @@ phases:
             - "Command refuses invalid workspaces and reports validation errors before rendering."
         - id: "T027"
           title: "Wire deterministic rendering into successful new workflow completion"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-003"

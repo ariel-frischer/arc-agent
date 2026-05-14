@@ -59,6 +59,8 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	if !report.Valid() {
 		t.Fatalf("workspace invalid: %s", report.Error())
 	}
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Understanding the Problem")
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
 }
 
 func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
@@ -137,4 +139,16 @@ func expectedWriteArtifact(prompt string) string {
 		}
 	}
 	return ""
+}
+
+func assertWorkflowFileContains(t *testing.T, path string, want string) {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading workflow output: %v", err)
+	}
+	if !strings.Contains(string(data), want) {
+		t.Fatalf("%s missing %q:\n%s", path, want, data)
+	}
 }

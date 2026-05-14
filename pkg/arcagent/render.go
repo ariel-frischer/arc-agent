@@ -1,0 +1,150 @@
+package arcagent
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// RenderMarkdown validates a workspace and writes a deterministic DESIGN.md.
+func RenderMarkdown(workspacePath string) error {
+	workspace, err := loadRenderableWorkspace(workspacePath)
+	if err != nil {
+		return err
+	}
+	content := renderMarkdown(workspace)
+	if err := os.WriteFile(filepath.Join(workspacePath, MarkdownFilename), []byte(content), 0o600); err != nil {
+		return fmt.Errorf("writing %s: %w", MarkdownFilename, err)
+	}
+	return nil
+}
+
+// RenderMermaid validates a workspace and writes the canonical diagram.mmd.
+func RenderMermaid(workspacePath string) error {
+	workspace, err := loadRenderableWorkspace(workspacePath)
+	if err != nil {
+		return err
+	}
+	content := strings.TrimRight(workspace.Diagram.Mermaid, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(workspacePath, MermaidFilename), []byte(content), 0o600); err != nil {
+		return fmt.Errorf("writing %s: %w", MermaidFilename, err)
+	}
+	return nil
+}
+
+func loadRenderableWorkspace(workspacePath string) (workspaceArtifacts, error) {
+	report, err := ValidateWorkspace(workspacePath)
+	if err != nil {
+		return workspaceArtifacts{}, fmt.Errorf("validating workspace: %w", err)
+	}
+	if !report.Valid() {
+		return workspaceArtifacts{}, fmt.Errorf("validating workspace: %s", report.Error())
+	}
+	workspace, err := loadWorkspace(workspacePath, &ValidationReport{})
+	if err != nil {
+		return workspaceArtifacts{}, fmt.Errorf("loading workspace: %w", err)
+	}
+	return workspace, nil
+}
+
+func renderMarkdown(workspace workspaceArtifacts) string {
+	var b strings.Builder
+	writeHeading(&b, "Understanding the Problem")
+	writeParagraph(&b, workspace.Requirements.Problem)
+	writeRequirements(&b, workspace.Requirements)
+	writeEntities(&b, workspace.Entities)
+	writeAPI(&b, workspace.API)
+	writeDesign(&b, workspace.HighLevelDesign)
+	writeDiagram(&b, workspace.Diagram)
+	writeDeepDives(&b, workspace.DeepDives)
+	writeKeyDecisions(&b, workspace.HighLevelDesign.KeyDecisions)
+	return b.String()
+}
+
+func writeRequirements(b *strings.Builder, item RequirementsArtifact) {
+	writeHeading(b, "Functional Requirements")
+	for _, req := range item.FunctionalRequirements {
+		writeBullet(b, req.ID+": "+req.Description)
+	}
+	writeHeading(b, "Non-Functional Requirements")
+	for _, req := range item.NonFunctionalRequirements {
+		writeBullet(b, req.ID+" ("+req.Category+"): "+req.Description+" Target: "+req.MeasurableTarget)
+	}
+	writeHeading(b, "Out of Scope")
+	writeBullets(b, item.OutOfScope)
+}
+
+func writeEntities(b *strings.Builder, item EntitiesArtifact) {
+	writeHeading(b, "Core Entities")
+	for _, entity := range item.Entities {
+		writeBullet(b, entity.Name+": "+entity.Description)
+	}
+}
+
+func writeAPI(b *strings.Builder, item APIArtifact) {
+	writeHeading(b, "API or System Interface")
+	writeParagraph(b, "Interface style: "+item.InterfaceStyle)
+	for _, group := range item.Groups {
+		writeParagraph(b, group.Name)
+		for _, endpoint := range group.Endpoints {
+			writeBullet(b, endpoint.Method+" "+endpoint.Path+": "+endpoint.Description)
+		}
+	}
+}
+
+func writeDesign(b *strings.Builder, item HighLevelDesignArtifact) {
+	writeHeading(b, "High-Level Design")
+	writeParagraph(b, item.Summary)
+	for _, component := range item.Components {
+		writeBullet(b, component.Name+": "+component.Description)
+	}
+}
+
+func writeDiagram(b *strings.Builder, item DiagramArtifact) {
+	writeHeading(b, "Mermaid Diagram")
+	b.WriteString("```mermaid\n")
+	b.WriteString(strings.TrimRight(item.Mermaid, "\n"))
+	b.WriteString("\n```\n\n")
+}
+
+func writeDeepDives(b *strings.Builder, item DeepDivesArtifact) {
+	writeHeading(b, "Potential Deep Dives")
+	for _, dive := range item.DeepDives {
+		writeBullet(b, dive.Title+": "+dive.Summary)
+	}
+}
+
+func writeKeyDecisions(b *strings.Builder, decisions []string) {
+	writeHeading(b, "Key Decisions")
+	writeBullets(b, decisions)
+}
+
+func writeHeading(b *strings.Builder, heading string) {
+	b.WriteString("## ")
+	b.WriteString(heading)
+	b.WriteString("\n\n")
+}
+
+func writeParagraph(b *strings.Builder, text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	b.WriteString(text)
+	b.WriteString("\n\n")
+}
+
+func writeBullets(b *strings.Builder, items []string) {
+	for _, item := range items {
+		writeBullet(b, item)
+	}
+	if len(items) > 0 {
+		b.WriteString("\n")
+	}
+}
+
+func writeBullet(b *strings.Builder, text string) {
+	b.WriteString("- ")
+	b.WriteString(text)
+	b.WriteString("\n")
+}

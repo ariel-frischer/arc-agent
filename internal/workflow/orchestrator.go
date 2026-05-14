@@ -54,6 +54,16 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 			return err
 		}
 	}
+	return renderCompletedWorkspace(plan.Workspace)
+}
+
+func renderCompletedWorkspace(workspace string) error {
+	if err := arcagent.RenderMarkdown(workspace); err != nil {
+		return fmt.Errorf("rendering markdown: %w", err)
+	}
+	if err := arcagent.RenderMermaid(workspace); err != nil {
+		return fmt.Errorf("rendering mermaid: %w", err)
+	}
 	return nil
 }
 
