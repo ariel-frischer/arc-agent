@@ -113,7 +113,7 @@ phases:
       tasks:
         - id: "T009"
           title: "Add table-driven schema validation tests for each MVP artifact"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-002"
@@ -124,7 +124,7 @@ phases:
             - "Failures assert artifact path, rule identifier, and human-readable message are populated."
         - id: "T010"
           title: "Implement schema and file validation APIs"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-002"
@@ -135,7 +135,7 @@ phases:
             - "Validation returns deterministic structured results without calling OpenCode or other agents."
         - id: "T011"
           title: "Add workspace-level cross-reference validation tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-002"
@@ -146,7 +146,7 @@ phases:
             - "Valid workspace validation is stable across repeated runs."
         - id: "T012"
           title: "Implement workspace validation and cross-artifact reference checks"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-002"
@@ -157,7 +157,7 @@ phases:
             - "Cross-reference failures identify the invalid artifact, violated rule, and missing referenced identifier."
         - id: "T013"
           title: "Add validate command behavior tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-002"
@@ -168,7 +168,7 @@ phases:
             - "Output expectations include actionable error text for failures."
         - id: "T014"
           title: "Implement arc-agent validate command"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-002"
