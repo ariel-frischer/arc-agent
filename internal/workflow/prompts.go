@@ -1,0 +1,205 @@
+package workflow
+
+import (
+	"embed"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+)
+
+//go:embed prompts/*.md
+var promptTemplates embed.FS
+
+type PlanOptions struct {
+	Prompt     string
+	Out        string
+	Model      string
+	MaxSteps   int
+	MaxRetries int
+	FromStage  string
+}
+
+type PlanResult struct {
+	Prompt     string
+	Workspace  string
+	Slug       string
+	Model      string
+	MaxSteps   int
+	MaxRetries int
+	FromStage  StageName
+	Stages     []StageDefinition
+}
+
+type PromptOptions struct {
+	Workspace  string
+	UserPrompt string
+	MaxSteps   int
+}
+
+func Plan(opts PlanOptions) (PlanResult, error) {
+	prompt := strings.TrimSpace(opts.Prompt)
+	if prompt == "" {
+		return PlanResult{}, fmt.Errorf("prompt is required")
+	}
+
+	fromStage, err := parseFromStage(opts.FromStage)
+	if err != nil {
+		return PlanResult{}, err
+	}
+
+	slug := Slugify(prompt)
+	workspace := opts.Out
+	if strings.TrimSpace(workspace) == "" {
+		workspace = filepath.Join("designs", slug)
+	}
+
+	return PlanResult{
+		Prompt:     prompt,
+		Workspace:  workspace,
+		Slug:       slug,
+		Model:      agent.EffectiveModel(opts.Model),
+		MaxSteps:   agent.EffectiveMaxSteps(opts.MaxSteps),
+		MaxRetries: effectiveMaxRetries(opts.MaxRetries),
+		FromStage:  fromStage,
+		Stages:     DefaultStages(),
+	}, nil
+}
+
+func (p PlanResult) DryRunString() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "workspace: %s\n", p.Workspace)
+	fmt.Fprintf(&b, "model: %s\n", p.Model)
+	fmt.Fprintf(&b, "max_steps: %d\n", p.MaxSteps)
+	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
+	if p.FromStage != "" {
+		fmt.Fprintf(&b, "from_stage: %s\n", p.FromStage)
+	}
+	b.WriteString("stages:\n")
+	for _, stage := range p.Stages {
+		fmt.Fprintf(&b, "  - %s -> %s\n", stage.Name, stage.ArtifactPath)
+		if len(stage.Dependencies) > 0 {
+			fmt.Fprintf(&b, "    depends_on: %s\n", joinStageNames(stage.Dependencies))
+		}
+		if stage.AgentGenerated {
+			fmt.Fprintf(&b, "    agent: opencode run -q -m %s\n", p.Model)
+		}
+	}
+	return b.String()
+}
+
+func RenderStagePrompt(stage StageDefinition, opts PromptOptions) (string, error) {
+	if stage.PromptTemplate == "" {
+		return "", fmt.Errorf("%s stage has no prompt template", stage.Name)
+	}
+	template, err := promptTemplates.ReadFile(filepath.Join("prompts", stage.PromptTemplate))
+	if err != nil {
+		return "", fmt.Errorf("reading prompt template %s: %w", stage.PromptTemplate, err)
+	}
+
+	context, err := priorContext(opts.Workspace, stage.Dependencies)
+	if err != nil {
+		return "", err
+	}
+
+	replacements := map[string]string{
+		"ArtifactPath": stage.ArtifactPath,
+		"MaxSteps":     fmt.Sprint(agent.EffectiveMaxSteps(opts.MaxSteps)),
+		"PriorContext": context,
+		"UserPrompt":   strings.TrimSpace(opts.UserPrompt),
+	}
+	return renderTemplate(string(template), replacements), nil
+}
+
+func Slugify(prompt string) string {
+	slug := strings.ToLower(strings.TrimSpace(prompt))
+	slug = nonSlugChars.ReplaceAllString(slug, "-")
+	slug = strings.Trim(slug, "-")
+	if slug == "" {
+		return "design"
+	}
+	parts := strings.Split(slug, "-")
+	if len(parts) > 8 {
+		parts = parts[:8]
+	}
+	return strings.Join(parts, "-")
+}
+
+var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
+
+func effectiveMaxRetries(value int) int {
+	if value < 0 {
+		return 0
+	}
+	return value
+}
+
+func parseFromStage(value string) (StageName, error) {
+	if strings.TrimSpace(value) == "" {
+		return "", nil
+	}
+	name := StageName(strings.TrimSpace(value))
+	if _, ok := FindStage(name); !ok {
+		return "", fmt.Errorf("unknown stage %q", value)
+	}
+	return name, nil
+}
+
+func priorContext(workspace string, dependencies []StageName) (string, error) {
+	if len(dependencies) == 0 {
+		return "(none)", nil
+	}
+
+	var b strings.Builder
+	for i, dependency := range dependencies {
+		stage, ok := FindStage(dependency)
+		if !ok {
+			return "", fmt.Errorf("unknown dependency stage %q", dependency)
+		}
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		if err := appendArtifactContext(&b, workspace, stage.ArtifactPath); err != nil {
+			return "", err
+		}
+	}
+	return b.String(), nil
+}
+
+func appendArtifactContext(b *strings.Builder, workspace string, artifact string) error {
+	path := filepath.Join(workspace, artifact)
+	report, err := arcagent.ValidateFile(path)
+	if err != nil {
+		return fmt.Errorf("validating prior artifact %s: %w", path, err)
+	}
+	if !report.Valid() {
+		return fmt.Errorf("prior artifact %s is invalid: %s", path, report.Error())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("reading prior artifact %s: %w", path, err)
+	}
+	fmt.Fprintf(b, "--- %s ---\n%s", artifact, strings.TrimRight(string(data), "\n"))
+	b.WriteString("\n")
+	return nil
+}
+
+func renderTemplate(template string, values map[string]string) string {
+	out := template
+	for key, value := range values {
+		out = strings.ReplaceAll(out, "[% ."+key+" %]", value)
+	}
+	return out
+}
+
+func joinStageNames(stages []StageName) string {
+	names := make([]string, 0, len(stages))
+	for _, stage := range stages {
+		names = append(names, string(stage))
+	}
+	return strings.Join(names, ", ")
+}

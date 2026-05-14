@@ -33,6 +33,9 @@ make build    # Binary at bin/arc-agent
 
 ```bash
 arc-agent --help
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
+arc-agent new "Design a URL shortener like Bitly" --dry-run
+arc-agent validate designs/bitly
 arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly"
 ```
@@ -44,6 +47,13 @@ opencode run -q -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Each run injects a prompt-level step budget. The current default is 8 steps.
+
+The workflow command creates an explicit `arc.yaml` manifest, runs each design
+stage as a separate non-interactive OpenCode session, validates the generated
+YAML artifact before continuing, and retries invalid stage output once by
+default. Use `--from-stage <name>` to resume from a named stage, or `--dry-run`
+to inspect the planned stages, artifact paths, dependencies, model, step budget,
+and retry policy without generating stage artifacts.
 
 ## Library Usage
 

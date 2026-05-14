@@ -185,7 +185,7 @@ phases:
       tasks:
         - id: "T015"
           title: "Add stage planning and prompt rendering tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-001"
@@ -196,7 +196,7 @@ phases:
             - "Dry-run planning tests include stage order, dependencies, expected artifacts, model, max steps, and max retries."
         - id: "T016"
           title: "Implement prompt renderer and dry-run workflow planner"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-001"
@@ -207,7 +207,7 @@ phases:
             - "Prompt renderer reads only validated prior artifacts and formats deterministic stage prompts."
         - id: "T017"
           title: "Add manifest initialization and state transition tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-001"
@@ -218,7 +218,7 @@ phases:
             - "Tests prove completion is not inferred from file presence alone."
         - id: "T018"
           title: "Implement manifest creation and explicit workflow state updates"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-001"
@@ -229,7 +229,7 @@ phases:
             - "State updates are written after each stage transition and validation result."
         - id: "T019"
           title: "Add fake-agent orchestration tests for successful workspace generation"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-001"
@@ -240,7 +240,7 @@ phases:
             - "Test asserts each stage runs as a separate non-interactive session and validation gates the next stage."
         - id: "T020"
           title: "Implement sequential workflow orchestrator using internal/agent"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-001"
@@ -251,7 +251,7 @@ phases:
             - "OpenCode execution reuses internal/agent command construction with argument slices instead of shell interpolation."
         - id: "T021"
           title: "Add new command tests for dry run, output path, model flags, and agent command preservation"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-001"
@@ -262,7 +262,7 @@ phases:
             - "Tests assert existing agent doctor and agent run commands remain registered."
         - id: "T022"
           title: "Implement arc-agent new command"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-001"

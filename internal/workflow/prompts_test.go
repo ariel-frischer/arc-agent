@@ -1,0 +1,143 @@
+package workflow
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPlanDerivesWorkspaceAndStageOrder(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design a URL shortener like Bitly",
+		Model:      "test-model",
+		MaxSteps:   12,
+		MaxRetries: 2,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	if plan.Workspace != filepath.Join("designs", "design-a-url-shortener-like-bitly") {
+		t.Fatalf("workspace = %q", plan.Workspace)
+	}
+	if plan.Model != "test-model" || plan.MaxSteps != 12 || plan.MaxRetries != 2 {
+		t.Fatalf("unexpected plan options: %+v", plan)
+	}
+
+	names := stageNames(plan.Stages)
+	want := []StageName{
+		StageManifest,
+		StageRequirements,
+		StageEntities,
+		StageAPI,
+		StageHighLevelDesign,
+		StageDeepDives,
+		StageDiagram,
+		StageAssemble,
+	}
+	for i, name := range want {
+		if names[i] != name {
+			t.Fatalf("stage %d = %q, want %q", i, names[i], name)
+		}
+	}
+}
+
+func TestPlanRejectsUnknownFromStage(t *testing.T) {
+	_, err := Plan(PlanOptions{
+		Prompt:    "Design a feed",
+		FromStage: "not-a-stage",
+	})
+	if err == nil {
+		t.Fatal("expected invalid from-stage error")
+	}
+}
+
+func TestRenderStagePromptIncludesContextAndBudget(t *testing.T) {
+	dir := t.TempDir()
+	writePromptFile(t, dir, "01-requirements.yaml", `schema_version: "1.0"
+problem: Test
+functional_requirements:
+  - id: FR-001
+    description: Create items.
+non_functional_requirements:
+  - id: NFR-001
+    category: latency
+    description: Requests are fast.
+    measurable_target: p95 under 100 ms.
+cap_choice:
+  choice: CP
+  rationale: Writes need consistency.
+latency_targets:
+  - operation: create
+    target: p95 under 100 ms
+throughput: 100 requests per second.
+scalability: Scale stateless services horizontally.
+durability: Replicate durable storage.
+`)
+
+	prompt, err := RenderStagePrompt(StageDefinition{
+		Name:            StageEntities,
+		ArtifactPath:    "02-entities.yaml",
+		Dependencies:    []StageName{StageRequirements},
+		DefaultMaxSteps: 8,
+		AgentGenerated:  true,
+		PromptTemplate:  "entities.md",
+	}, PromptOptions{
+		Workspace:  dir,
+		UserPrompt: "Design a test system",
+		MaxSteps:   6,
+	})
+	if err != nil {
+		t.Fatalf("rendering prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Design a test system")
+	assertContains(t, prompt, "Write ONLY `02-entities.yaml`")
+	assertContains(t, prompt, "Use at most 6 agent steps")
+	assertContains(t, prompt, "--- 01-requirements.yaml ---")
+	assertContains(t, prompt, "schema_version: \"1.0\"")
+}
+
+func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design chat",
+		Out:        "designs/chat",
+		Model:      "test-model",
+		MaxSteps:   5,
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	out := plan.DryRunString()
+	assertContains(t, out, "workspace: designs/chat")
+	assertContains(t, out, "model: test-model")
+	assertContains(t, out, "max_steps: 5")
+	assertContains(t, out, "max_retries: 1")
+	assertContains(t, out, "requirements -> 01-requirements.yaml")
+	assertContains(t, out, "depends_on: manifest")
+}
+
+func stageNames(stages []StageDefinition) []StageName {
+	names := make([]StageName, 0, len(stages))
+	for _, stage := range stages {
+		names = append(names, stage.Name)
+	}
+	return names
+}
+
+func writePromptFile(t *testing.T, dir string, name string, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatalf("writing prompt fixture: %v", err)
+	}
+}
+
+func assertContains(t *testing.T, got string, want string) {
+	t.Helper()
+	if !strings.Contains(got, want) {
+		t.Fatalf("expected %q to contain %q", got, want)
+	}
+}

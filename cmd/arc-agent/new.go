@@ -1,16 +1,85 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
+	"gitlab.com/ariel-frischer/arc-agent/internal/version"
+	"gitlab.com/ariel-frischer/arc-agent/internal/workflow"
 )
 
 var newCmd = &cobra.Command{
 	Use:   "new <prompt>",
 	Short: "Create a design workflow workspace",
 	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		return fmt.Errorf("new workflow command is not implemented yet")
-	},
+	RunE:  runNew,
+}
+
+var newOptions = struct {
+	out        string
+	model      string
+	maxSteps   int
+	maxRetries int
+	fromStage  string
+	dryRun     bool
+	timeout    time.Duration
+}{}
+
+func init() {
+	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory")
+	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use")
+	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget")
+	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
+	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage")
+	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
+	newCmd.Flags().DurationVar(&newOptions.timeout, "timeout", 30*time.Minute, "maximum workflow runtime")
+}
+
+func runNew(cmd *cobra.Command, args []string) error {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return err
+	}
+	if cfg.AgentPreset != "" && cfg.AgentPreset != agent.DefaultPreset {
+		return fmt.Errorf("unsupported agent_preset %q (supported: %s)", cfg.AgentPreset, agent.DefaultPreset)
+	}
+
+	maxSteps := newOptions.maxSteps
+	if maxSteps <= 0 {
+		maxSteps = cfg.MaxSteps
+	}
+	plan, err := workflow.Plan(workflow.PlanOptions{
+		Prompt:     args[0],
+		Out:        newOptions.out,
+		Model:      firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
+		MaxSteps:   maxSteps,
+		MaxRetries: newOptions.maxRetries,
+		FromStage:  newOptions.fromStage,
+	})
+	if err != nil {
+		return err
+	}
+
+	if newOptions.dryRun {
+		_, err := fmt.Fprint(cmd.OutOrStdout(), plan.DryRunString())
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(cmd.Context(), newOptions.timeout)
+	defer cancel()
+	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version})
+}
+
+func resetNewOptions() {
+	newOptions.out = ""
+	newOptions.model = ""
+	newOptions.maxSteps = 0
+	newOptions.maxRetries = 1
+	newOptions.fromStage = ""
+	newOptions.dryRun = false
+	newOptions.timeout = 30 * time.Minute
 }
