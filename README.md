@@ -33,7 +33,17 @@ make build    # Binary at bin/arc-agent
 
 ```bash
 arc-agent --help
+arc-agent agent doctor
+arc-agent agent run "Design a URL shortener like Bitly"
 ```
+
+By default, `arc-agent` uses OpenCode in non-interactive run mode:
+
+```bash
+opencode run -q -m opencode/minimax-m2.5-free "<prompt>"
+```
+
+Each run injects a prompt-level step budget. The current default is 8 steps.
 
 ## Library Usage
 

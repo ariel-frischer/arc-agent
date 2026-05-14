@@ -61,7 +61,18 @@ func runConfigInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("creating config directory: %w", err)
 	}
 
-	content := "# arc-agent configuration\n# All fields are optional. CLI flags always override these values.\n\n# Add your config fields here, e.g.:\n# output_format: json\n# no_color: false\n"
+	content := `# arc-agent configuration
+# All fields are optional. CLI flags always override these values.
+
+# Default agent runtime. Currently supported: opencode.
+agent_preset: opencode
+
+# Default free OpenCode model for non-interactive agent sessions.
+model: opencode/minimax-m2.5-free
+
+# Prompt-level step budget injected into each agent session.
+max_steps: 8
+`
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}

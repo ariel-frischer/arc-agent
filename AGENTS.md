@@ -15,6 +15,8 @@ make build          # Build binary → ./bin/arc-agent
 make test           # Run tests
 make lint           # Run linters (golangci-lint)
 make format         # Format code (gofumpt)
+arc-agent agent doctor # Check OpenCode runtime
+arc-agent agent run "prompt" # Run one non-interactive OpenCode session
 ```
 
 ## Architecture
@@ -26,6 +28,7 @@ cmd/arc-agent/      # CLI entry point (cobra)
   version.go          # Version subcommand
   help.go             # Custom help formatting
 internal/
+  agent/              # OpenCode non-interactive agent runner
   version/            # Version info injected via ldflags
 pkg/arcagent/      # Public library package
   testdata/           # Test fixtures

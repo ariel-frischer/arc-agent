@@ -35,6 +35,7 @@ Thumbs.db
 .claude/
 !.claude/
 !.claude/skills/
+.claude/skills/*
 !.claude/skills/polish/
 !.claude/skills/polish/SKILL.md
 

@@ -11,12 +11,15 @@ make build          # Build binary
 make test           # Run tests
 make lint           # Run linters
 make format         # Format code
+arc-agent agent doctor # Check OpenCode runtime
+arc-agent agent run "prompt" # Run one non-interactive OpenCode session
 ```
 
 ## Architecture
 
 ```
 cmd/arc-agent/      # CLI entry point (cobra)
+internal/agent/      # OpenCode non-interactive agent runner
 internal/version/    # Version info (ldflags)
 pkg/arcagent/      # Public library package
   testdata/          # Test fixtures

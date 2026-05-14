@@ -1,0 +1,103 @@
+// Package agent contains CLI agent integrations for arc-agent.
+package agent
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"strings"
+)
+
+const (
+	DefaultPreset   = "opencode"
+	DefaultModel    = "opencode/minimax-m2.5-free"
+	DefaultMaxSteps = 8
+)
+
+type OpenCode struct {
+	Command string
+}
+
+type RunOptions struct {
+	Model    string
+	WorkDir  string
+	Quiet    bool
+	MaxSteps int
+}
+
+func NewOpenCode() OpenCode {
+	return OpenCode{Command: "opencode"}
+}
+
+func (o OpenCode) commandName() string {
+	if o.Command == "" {
+		return "opencode"
+	}
+	return o.Command
+}
+
+func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) *exec.Cmd {
+	args := []string{"run"}
+	if opts.Quiet {
+		args = append(args, "-q")
+	}
+	if model := EffectiveModel(opts.Model); model != "" {
+		args = append(args, "-m", model)
+	}
+	args = append(args, withStepBudget(prompt, opts.MaxSteps))
+
+	cmd := exec.CommandContext(ctx, o.commandName(), args...)
+	if opts.WorkDir != "" {
+		cmd.Dir = opts.WorkDir
+	}
+	return cmd
+}
+
+func (o OpenCode) Validate(ctx context.Context) error {
+	if _, err := exec.LookPath(o.commandName()); err != nil {
+		return fmt.Errorf("%s not found in PATH", o.commandName())
+	}
+
+	cmd := exec.CommandContext(ctx, o.commandName(), "models")
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("listing opencode models: %w", err)
+	}
+	if !strings.Contains(string(out), DefaultModel) {
+		return fmt.Errorf("default model %q not found in opencode models", DefaultModel)
+	}
+	return nil
+}
+
+func (o OpenCode) Version(ctx context.Context) (string, error) {
+	cmd := exec.CommandContext(ctx, o.commandName(), "--version")
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("running %s --version: %w", o.commandName(), err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func EffectiveModel(model string) string {
+	if strings.TrimSpace(model) == "" {
+		return DefaultModel
+	}
+	return strings.TrimSpace(model)
+}
+
+func EffectiveMaxSteps(maxSteps int) int {
+	if maxSteps <= 0 {
+		return DefaultMaxSteps
+	}
+	return maxSteps
+}
+
+func withStepBudget(prompt string, maxSteps int) string {
+	steps := EffectiveMaxSteps(maxSteps)
+	return fmt.Sprintf(`%s
+
+Execution budget:
+- Work non-interactively.
+- Use at most %d agent steps.
+- Return the final answer directly.`, prompt, steps)
+}

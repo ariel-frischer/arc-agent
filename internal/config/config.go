@@ -26,9 +26,9 @@ func DefaultPath() string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	// Add your config fields here, e.g.:
-	// OutputFormat string `yaml:"output_format,omitempty"`
-	// NoColor      *bool  `yaml:"no_color,omitempty"`
+	AgentPreset string `yaml:"agent_preset,omitempty"`
+	Model       string `yaml:"model,omitempty"`
+	MaxSteps    int    `yaml:"max_steps,omitempty"`
 }
 
 // Load reads config from path. Returns empty config (no error) if file is missing.

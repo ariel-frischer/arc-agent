@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
+
 ## [0.0.1] - 2026-01-01
 
 ### Added

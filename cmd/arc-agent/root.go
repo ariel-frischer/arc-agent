@@ -32,6 +32,7 @@ func init() {
 
 	rootCmd.SetHelpFunc(colorizedHelp)
 
+	rootCmd.AddCommand(agentCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(configCmd)
 }

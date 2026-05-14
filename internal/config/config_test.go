@@ -18,7 +18,11 @@ func TestLoadMissing(t *testing.T) {
 
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	orig := &Config{}
+	orig := &Config{
+		AgentPreset: "opencode",
+		Model:       "opencode/minimax-m2.5-free",
+		MaxSteps:    8,
+	}
 
 	if err := Save(orig, path); err != nil {
 		t.Fatalf("Save() error = %v", err)
@@ -28,7 +32,15 @@ func TestSaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	_ = got // compare fields once you've added them to Config
+	if got.AgentPreset != orig.AgentPreset {
+		t.Errorf("AgentPreset = %q, want %q", got.AgentPreset, orig.AgentPreset)
+	}
+	if got.Model != orig.Model {
+		t.Errorf("Model = %q, want %q", got.Model, orig.Model)
+	}
+	if got.MaxSteps != orig.MaxSteps {
+		t.Errorf("MaxSteps = %d, want %d", got.MaxSteps, orig.MaxSteps)
+	}
 }
 
 func TestLoadInvalidYAML(t *testing.T) {
