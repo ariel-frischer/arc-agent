@@ -143,10 +143,30 @@ func parseFromStage(value string) (StageName, error) {
 		return "", nil
 	}
 	name := StageName(strings.TrimSpace(value))
-	if _, ok := FindStage(name); !ok {
-		return "", fmt.Errorf("unknown stage %q", value)
+	if !isResumeStage(name) {
+		return "", fmt.Errorf("unknown stage %q (valid stages: %s)", value, strings.Join(validResumeStageNames(), ", "))
 	}
 	return name, nil
+}
+
+func isResumeStage(name StageName) bool {
+	for _, stage := range DefaultStages() {
+		if stage.Name == name && stage.AgentGenerated {
+			return true
+		}
+	}
+	return false
+}
+
+func validResumeStageNames() []string {
+	stages := DefaultStages()
+	names := make([]string, 0, len(stages))
+	for _, stage := range stages {
+		if stage.AgentGenerated {
+			names = append(names, string(stage.Name))
+		}
+	}
+	return names
 }
 
 func priorContext(workspace string, dependencies []StageName) (string, error) {

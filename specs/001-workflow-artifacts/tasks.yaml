@@ -340,7 +340,7 @@ phases:
       tasks:
         - id: "T028"
           title: "Add repair prompt rendering tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-004"
@@ -351,7 +351,7 @@ phases:
             - "Tests assert repair prompts still instruct the agent to write only the requested artifact."
         - id: "T029"
           title: "Implement repair prompt renderer and retry policy"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-004"
@@ -362,7 +362,7 @@ phases:
             - "Retry policy respects --max-retries and preserves validation errors for user-facing reporting."
         - id: "T030"
           title: "Add fake-agent repair and exhausted-repair integration tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-004"
@@ -373,7 +373,7 @@ phases:
             - "One test proves invalid repair output stops the workflow, marks the stage failed, and reports validation errors."
         - id: "T031"
           title: "Integrate repair loop into sequential orchestrator"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-004"
@@ -384,7 +384,7 @@ phases:
             - "Persistent validation failures leave explicit failed state in arc.yaml and do not advance dependent stages."
         - id: "T032"
           title: "Add resume-from-stage integration tests"
-          status: "Pending"
+          status: "Completed"
           type: "test"
           parallel: true
           story_id: "US-004"
@@ -395,7 +395,7 @@ phases:
             - "Tests verify unknown stages fail before agent execution and list valid stage names."
         - id: "T033"
           title: "Implement resume support from explicit manifest state"
-          status: "Pending"
+          status: "Completed"
           type: "implementation"
           parallel: false
           story_id: "US-004"

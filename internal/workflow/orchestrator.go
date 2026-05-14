@@ -45,6 +45,9 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	if err != nil {
 		return err
 	}
+	if err := validateResumePrerequisites(plan, manifest); err != nil {
+		return err
+	}
 	if err := savePlanManifest(plan, manifest); err != nil {
 		return err
 	}
@@ -100,6 +103,40 @@ func runnableStages(plan PlanResult) []StageDefinition {
 		}
 	}
 	return stages
+}
+
+func validateResumePrerequisites(plan PlanResult, manifest arcagent.Manifest) error {
+	if plan.FromStage == "" {
+		return nil
+	}
+	stage, ok := FindStage(plan.FromStage)
+	if !ok {
+		return fmt.Errorf("unknown resume stage %q", plan.FromStage)
+	}
+	for _, dependency := range stage.Dependencies {
+		if dependency == StageManifest {
+			continue
+		}
+		if err := validateResumeDependency(plan.Workspace, manifest, dependency); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateResumeDependency(workspace string, manifest arcagent.Manifest, dependency StageName) error {
+	status, err := StageStatus(manifest, dependency)
+	if err != nil {
+		return fmt.Errorf("checking resume dependency %s: %w", dependency, err)
+	}
+	if status != StageStatusComplete {
+		return fmt.Errorf("resume requires prior stage %s to be complete in manifest (status: %s)", dependency, status)
+	}
+	stage, ok := FindStage(dependency)
+	if !ok {
+		return fmt.Errorf("unknown resume dependency %q", dependency)
+	}
+	return validateGeneratedArtifact(workspace, stage)
 }
 
 func runStage(
@@ -177,26 +214,6 @@ func stagePromptForAttempt(stage StageDefinition, plan PlanResult, attempt int) 
 	return RenderRepairPrompt(stage, plan)
 }
 
-func RenderRepairPrompt(stage StageDefinition, plan PlanResult) (string, error) {
-	report, _ := arcagent.ValidateFile(filepath.Join(plan.Workspace, stage.ArtifactPath))
-	template, err := promptTemplates.ReadFile(filepath.Join("prompts", "repair.md"))
-	if err != nil {
-		return "", fmt.Errorf("reading repair prompt template: %w", err)
-	}
-	context, err := priorContext(plan.Workspace, stage.Dependencies)
-	if err != nil {
-		return "", err
-	}
-	return renderTemplate(string(template), map[string]string{
-		"ArtifactPath":     stage.ArtifactPath,
-		"ArtifactContract": stageArtifactContract(stage.ArtifactPath),
-		"MaxSteps":         fmt.Sprint(plan.MaxSteps),
-		"PriorContext":     context,
-		"UserPrompt":       plan.Prompt,
-		"ValidationErrors": validationErrors(report),
-	}), nil
-}
-
 func validateAcceptedStage(workspace string, stage StageDefinition) error {
 	if err := validateGeneratedArtifact(workspace, stage); err != nil {
 		return err
@@ -228,18 +245,4 @@ func validateGeneratedArtifact(workspace string, stage StageDefinition) error {
 
 func savePlanManifest(plan PlanResult, manifest arcagent.Manifest) error {
 	return SaveManifest(filepath.Join(plan.Workspace, arcagent.ManifestFilename), manifest)
-}
-
-func validationErrors(report arcagent.ValidationReport) string {
-	if len(report.Results) == 0 {
-		return "artifact is missing or unreadable"
-	}
-	if report.Valid() {
-		return "artifact passed file validation but failed workflow validation"
-	}
-	return report.Error()
-}
-
-func stageArtifactContract(artifact string) string {
-	return fmt.Sprintf("Generate %s using the arc-agent YAML schema for this artifact.", artifact)
 }

@@ -97,11 +97,202 @@ func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
 	}
 }
 
+func TestOrchestratorRepairsInvalidStageOutput(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DeepDivesFilename:       filepath.Join(source, arcagent.DeepDivesFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+		content: map[string]string{
+			arcagent.RequirementsFilename: "not: valid: yaml:",
+		},
+		repairFixtures: map[string]string{
+			arcagent.RequirementsFilename: filepath.Join(source, arcagent.RequirementsFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design a URL shortener like Bitly",
+		Out:        dir,
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 7 {
+		t.Fatalf("agent calls = %d, want 7", len(fake.calls))
+	}
+	assertContains(t, fake.calls[1].prompt, "Stage: requirements")
+	assertContains(t, fake.calls[1].prompt, "Validation errors to fix:")
+	assertContains(t, fake.calls[1].prompt, "Write ONLY `01-requirements.yaml`")
+}
+
+func TestOrchestratorStopsAfterExhaustedRepair(t *testing.T) {
+	dir := t.TempDir()
+	fake := &fakeAgent{
+		workspace: dir,
+		content: map[string]string{
+			arcagent.RequirementsFilename: "not: valid: yaml:",
+		},
+	}
+	plan, err := Plan(PlanOptions{Prompt: "Design chat", Out: dir, MaxRetries: 1})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	err = Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"})
+	if err == nil {
+		t.Fatal("expected exhausted repair error")
+	}
+	if len(fake.calls) != 2 {
+		t.Fatalf("agent calls = %d, want 2", len(fake.calls))
+	}
+
+	manifest, loadErr := LoadManifest(filepath.Join(dir, arcagent.ManifestFilename))
+	if loadErr != nil {
+		t.Fatalf("loading manifest: %v", loadErr)
+	}
+	status, statusErr := StageStatus(manifest, StageRequirements)
+	if statusErr != nil {
+		t.Fatalf("reading stage status: %v", statusErr)
+	}
+	if status != StageStatusFailed {
+		t.Fatalf("requirements status = %q", status)
+	}
+}
+
+func TestOrchestratorResumeFromStagePreservesEarlierValidatedArtifacts(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.RequirementsFilename)
+	copyPromptFixture(t, dir, source, arcagent.EntitiesFilename)
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+	})
+	for _, stage := range []StageName{StageRequirements, StageEntities} {
+		if err := SetStageComplete(&manifest, stage, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+			t.Fatalf("marking %s complete: %v", stage, err)
+		}
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DeepDivesFilename:       filepath.Join(source, arcagent.DeepDivesFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:    "Design a URL shortener like Bitly",
+		Out:       dir,
+		FromStage: string(StageAPI),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 4 {
+		t.Fatalf("agent calls = %d, want 4", len(fake.calls))
+	}
+	assertContains(t, fake.calls[0].prompt, "Write ONLY `03-api.yaml`")
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.RequirementsFilename), "FR-001")
+
+	resumed, err := LoadManifest(filepath.Join(dir, arcagent.ManifestFilename))
+	if err != nil {
+		t.Fatalf("loading resumed manifest: %v", err)
+	}
+	for _, stage := range []StageName{StageRequirements, StageEntities, StageAPI} {
+		status, statusErr := StageStatus(resumed, stage)
+		if statusErr != nil {
+			t.Fatalf("reading %s status: %v", stage, statusErr)
+		}
+		if status != StageStatusComplete {
+			t.Fatalf("%s status = %q", stage, status)
+		}
+	}
+}
+
+func TestPlanRejectsUnknownResumeStageBeforeAgentExecution(t *testing.T) {
+	_, err := Plan(PlanOptions{
+		Prompt:    "Design chat",
+		FromStage: "unknown",
+	})
+	if err == nil {
+		t.Fatal("expected unknown resume stage error")
+	}
+	if !strings.Contains(err.Error(), "valid stages:") {
+		t.Fatalf("error %q does not list valid stages", err)
+	}
+}
+
+func TestOrchestratorResumeRequiresCompletedPriorManifestState(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.RequirementsFilename)
+	copyPromptFixture(t, dir, source, arcagent.EntitiesFilename)
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+	})
+	if err := SetStageComplete(&manifest, StageRequirements, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+		t.Fatalf("marking requirements complete: %v", err)
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{workspace: dir}
+	plan, err := Plan(PlanOptions{
+		Prompt:    "Design a URL shortener like Bitly",
+		Out:       dir,
+		FromStage: string(StageAPI),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	err = Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"})
+	if err == nil {
+		t.Fatal("expected incomplete prior stage error")
+	}
+	if len(fake.calls) != 0 {
+		t.Fatalf("agent calls = %d, want 0", len(fake.calls))
+	}
+	if !strings.Contains(err.Error(), "entities") {
+		t.Fatalf("error %q does not identify incomplete prior stage", err)
+	}
+}
+
 type fakeAgent struct {
-	workspace string
-	fixtures  map[string]string
-	content   map[string]string
-	calls     []fakeAgentCall
+	workspace      string
+	fixtures       map[string]string
+	repairFixtures map[string]string
+	content        map[string]string
+	calls          []fakeAgentCall
 }
 
 type fakeAgentCall struct {
@@ -115,14 +306,23 @@ func (f *fakeAgent) Run(ctx context.Context, prompt string, opts agent.RunOption
 	if artifact == "" {
 		return nil
 	}
-	if source := f.fixtures[artifact]; source != "" {
-		data, err := os.ReadFile(source)
-		if err != nil {
-			return err
+	if len(f.calls) > 1 && strings.Contains(prompt, "Validation errors to fix:") {
+		if source := f.repairFixtures[artifact]; source != "" {
+			return copyFakeAgentFixture(f.workspace, artifact, source)
 		}
-		return os.WriteFile(filepath.Join(f.workspace, artifact), data, 0o600)
+	}
+	if source := f.fixtures[artifact]; source != "" {
+		return copyFakeAgentFixture(f.workspace, artifact, source)
 	}
 	return os.WriteFile(filepath.Join(f.workspace, artifact), []byte(f.content[artifact]), 0o600)
+}
+
+func copyFakeAgentFixture(workspace string, artifact string, source string) error {
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(workspace, artifact), data, 0o600)
 }
 
 func expectedWriteArtifact(prompt string) string {
