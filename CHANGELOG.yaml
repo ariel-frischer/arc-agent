@@ -3,6 +3,7 @@ versions:
     unreleased:
         added:
             - OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
+            - Workflow buildout roadmap for staged system design generation.
     0.0.1:
         date: "2026-01-01"
         added:

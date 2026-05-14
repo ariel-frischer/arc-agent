@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
+- Workflow buildout roadmap for staged system design generation.
 
 ## [0.0.1] - 2026-01-01
 

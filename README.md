@@ -105,6 +105,12 @@ make lint           # Run linters
 make format         # Format code
 ```
 
+## Workflow Roadmap
+
+See [docs/workflow-buildout.md](docs/workflow-buildout.md) for the planned
+system design workflow, stages, schemas, prompts, validation loop, and relevant
+agent skills.
+
 ## Shell Completion
 
 ```bash
