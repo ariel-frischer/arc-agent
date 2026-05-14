@@ -1,0 +1,112 @@
+<div align="center">
+
+**arc-agent**
+
+Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+
+</div>
+
+## Install
+
+**Go install**:
+
+```bash
+go install gitlab.com/ariel-frischer/arc-agent/cmd/arc-agent@latest
+```
+
+**Go get** (library):
+
+```bash
+go get gitlab.com/ariel-frischer/arc-agent
+```
+
+**From source**:
+
+```bash
+git clone https://gitlab.com/ariel-frischer/arc-agent.git
+cd arc-agent
+make build    # Binary at bin/arc-agent
+```
+
+## Usage
+
+```bash
+arc-agent --help
+```
+
+## Library Usage
+
+```go
+import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+```
+
+### AI Agent Skill
+
+This project ships a [SKILL.md](.skills/default/SKILL.md) following the [Agent Skills open standard](https://agentskills.io). Install it so your coding agent knows all commands and options.
+
+**Quick install with [`skills`](https://skills.sh) CLI** (by Vercel Labs):
+
+```bash
+npx skills add ariel-frischer/arc-agent
+```
+
+<details>
+<summary><strong>Manual install</strong></summary>
+
+**Claude Code** — Skills live in `~/.claude/skills/` (global) or `.claude/skills/` (project-local).
+
+```bash
+# Global — available in all projects
+mkdir -p ~/.claude/skills/arc-agent
+curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+  -o ~/.claude/skills/arc-agent/SKILL.md
+
+# Project-local — checked into this repo only
+mkdir -p .claude/skills/arc-agent
+curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+  -o .claude/skills/arc-agent/SKILL.md
+```
+
+**Codex CLI** — reads skills from `~/.codex/skills/` (global) or `.codex/skills/` (project-local).
+
+```bash
+# Global
+mkdir -p ~/.codex/skills/arc-agent
+curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+  -o ~/.codex/skills/arc-agent/SKILL.md
+
+# Project-local
+mkdir -p .codex/skills/arc-agent
+curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+  -o .codex/skills/arc-agent/SKILL.md
+```
+
+Or pass directly: `codex --instructions .skills/default/SKILL.md`
+
+</details>
+
+## Development
+
+```bash
+make build          # Build binary
+make test           # Run tests
+make lint           # Run linters
+make format         # Format code
+```
+
+## Shell Completion
+
+```bash
+# Bash
+source <(arc-agent completion bash)
+
+# Zsh
+source <(arc-agent completion zsh)
+
+# Fish
+arc-agent completion fish > ~/.config/fish/completions/arc-agent.fish
+```
+
+## License
+[MIT](LICENSE)

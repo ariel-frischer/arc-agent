@@ -1,0 +1,49 @@
+---
+name: arc-agent
+description: >
+  Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+license: MIT
+compatibility:
+  - Claude Code
+  - Cursor
+  - Codex
+  - Gemini CLI
+  - VS Code
+metadata:
+  author: Ariel Frischer
+  version: 0.0.1
+  tags: go, cli, library
+allowed-tools: Bash Read Write Edit
+---
+
+# arc-agent
+
+Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+
+## Commands
+
+```bash
+arc-agent --help              # Show available commands
+arc-agent version             # Show version info
+arc-agent completion bash     # Shell completion: bash|zsh|fish|powershell
+```
+
+## Library Usage
+
+```go
+import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+```
+
+## Project Structure
+
+Includes: Makefile, CI pipelines, CHANGELOG.yaml + CHANGELOG.md, TODO.md, assets/ directory, .gitignore, LICENSE.
+Test fixtures live in `pkg/arcagent/testdata/`.
+
+## Development
+
+```bash
+make build          # Build binary
+make test           # Run tests
+make lint           # Run linters
+make format         # Format code
+```

@@ -1,0 +1,5 @@
+# Sample test fixture for arc-agent.
+# Place your test data files in this directory.
+# Access them in tests with: os.ReadFile("testdata/sample.yaml")
+name: example
+value: 42

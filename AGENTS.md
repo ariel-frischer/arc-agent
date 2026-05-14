@@ -1,0 +1,53 @@
+# AGENTS.md
+
+## Project: arc-agent
+
+Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+
+- **Language:** Go
+- **Module:** `gitlab.com/ariel-frischer/arc-agent`
+- **Type:** CLI + Library
+
+## Commands
+
+```bash
+make build          # Build binary → ./bin/arc-agent
+make test           # Run tests
+make lint           # Run linters (golangci-lint)
+make format         # Format code (gofumpt)
+```
+
+## Architecture
+
+```
+cmd/arc-agent/      # CLI entry point (cobra)
+  main.go             # Binary entry point
+  root.go             # Root command + flag setup
+  version.go          # Version subcommand
+  help.go             # Custom help formatting
+internal/
+  version/            # Version info injected via ldflags
+pkg/arcagent/      # Public library package
+  testdata/           # Test fixtures
+assets/               # Demo content (GIFs, screenshots)
+.gitlab-ci.yml        # GitLab CI + release
+```
+
+## Dependencies
+- cobra — CLI framework
+- goreleaser — release automation
+- chlog — changelog management
+
+## Coding Standards
+
+- Functions under 40 lines
+- Errors wrapped with context: `fmt.Errorf("doing X: %w", err)`
+- Map-based table tests: `map[string]struct{}`
+- Accept interfaces, return concrete types
+
+## File Conventions
+
+- Templates use `[% %]` delimiters (avoids conflicts with goreleaser `{{ }}`)
+- Shell scripts in `scripts/` are `chmod +x`
+- Test fixtures in `pkg/arcagent/testdata/`
+- Environment variable prefix: `ARC_AGENT`

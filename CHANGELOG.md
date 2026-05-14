@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to arc-agent will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.0.1] - 2026-01-01
+
+### Added
+
+- Initial project scaffolding
+
+[Unreleased]: https://gitlab.com/ariel-frischer/arc-agent/-/compare/v0.0.1...HEAD
