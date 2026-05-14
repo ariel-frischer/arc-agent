@@ -410,7 +410,7 @@ phases:
       tasks:
         - id: "T034"
           title: "Update README and command help for workflow commands"
-          status: "Pending"
+          status: "Completed"
           type: "documentation"
           parallel: true
           story_id: null
@@ -421,7 +421,7 @@ phases:
             - "Command help text includes defaults for --out, --model, --max-steps, --max-retries, --from-stage, and --format."
         - id: "T035"
           title: "Run real OpenCode MVP prompt and refine prompts or validators for common YAML failures"
-          status: "Pending"
+          status: "Completed"
           type: "refactor"
           parallel: false
           story_id: null
@@ -432,7 +432,7 @@ phases:
             - "Any recurring YAML shape failures from the real run are addressed in prompt templates or validators without weakening validation rules."
         - id: "T036"
           title: "Run final quality checks and update changelog"
-          status: "Pending"
+          status: "Completed"
           type: "documentation"
           parallel: false
           story_id: null

@@ -57,7 +57,7 @@ Useful local references:
 Current agent runtime:
 
 ```bash
-opencode run -q -m opencode/minimax-m2.5-free "<prompt>"
+opencode run -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Current CLI checks:

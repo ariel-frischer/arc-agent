@@ -30,15 +30,15 @@ func TestOpenCodeBuildCommandOptions(t *testing.T) {
 		MaxSteps: 3,
 	})
 
-	wantArgs := []string{"opencode", "run", "-q", "-m", "opencode/big-pickle"}
-	if !reflect.DeepEqual(cmd.Args[:5], wantArgs) {
-		t.Fatalf("args prefix = %#v, want %#v", cmd.Args[:5], wantArgs)
+	wantArgs := []string{"opencode", "run", "-m", "opencode/big-pickle"}
+	if !reflect.DeepEqual(cmd.Args[:4], wantArgs) {
+		t.Fatalf("args prefix = %#v, want %#v", cmd.Args[:4], wantArgs)
 	}
 	if cmd.Dir != "/tmp/example" {
 		t.Errorf("Dir = %q, want /tmp/example", cmd.Dir)
 	}
-	if !strings.Contains(cmd.Args[5], "Use at most 3 agent steps") {
-		t.Errorf("prompt missing custom step budget: %q", cmd.Args[5])
+	if !strings.Contains(cmd.Args[4], "Use at most 3 agent steps") {
+		t.Errorf("prompt missing custom step budget: %q", cmd.Args[4])
 	}
 }
 

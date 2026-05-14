@@ -4,6 +4,11 @@ versions:
         added:
             - OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
             - Workflow buildout roadmap for staged system design generation.
+            - Workflow commands for generating, validating, rendering, repairing, and resuming staged design artifacts.
+            - Deterministic Markdown and Mermaid outputs from validated workflow YAML artifacts.
+            - Prompt and repair-contract hardening from a real Bitly-style OpenCode MVP run.
+        fixed:
+            - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
     0.0.1:
         date: "2026-01-01"
         added:

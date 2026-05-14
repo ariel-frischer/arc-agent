@@ -14,8 +14,32 @@ Prior validated YAML context:
 [% .PriorContext %]
 
 Produce YAML matching the deep-dives contract:
-- `schema_version`
-- 2-3 `deep_dives`
-- each item maps to an NFR ID or an identified bottleneck
-- choose from scaling bottlenecks, latency targets, failure modes, consistency concerns, cost control, or security/compliance concerns
-- include `summary`, `risks`, and `mitigations`
+- Use exactly these top-level keys: `schema_version`, `deep_dives`.
+- Include 2-3 `deep_dives`.
+- Each deep dive item must use `id`, `title`, `addresses`, `summary`, `risks`,
+  and `mitigations`.
+- `addresses` must be a list of strings containing known FR-* or NFR-* IDs, not
+  objects.
+- Every `addresses` value must appear exactly in prior requirements as an
+  `FR-*` or `NFR-*` ID. Do not use `CAP_choice`, bottleneck names, categories,
+  or free-form labels in `addresses`.
+- `risks` and `mitigations` must be lists of strings.
+- Choose topics from scaling bottlenecks, latency targets, failure modes,
+  consistency concerns, cost control, or security/compliance concerns.
+
+Minimal shape example:
+
+```yaml
+schema_version: "1.0"
+deep_dives:
+  - id: DD-001
+    title: Redirect latency
+    addresses:
+      - NFR-001
+      - FR-002
+    summary: Keep redirects fast with regional caches.
+    risks:
+      - Cold cache misses can exceed the latency target.
+    mitigations:
+      - Warm hot mappings asynchronously.
+```

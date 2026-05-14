@@ -42,6 +42,27 @@ func TestRenderRepairPromptIncludesFailureContextAndWriteBoundary(t *testing.T) 
 	assertContains(t, prompt, "schema_version: \"1.0\"")
 }
 
+func TestRenderRepairPromptIncludesSpecificAPIContract(t *testing.T) {
+	stage, ok := FindStage(StageAPI)
+	if !ok {
+		t.Fatal("api stage not found")
+	}
+	plan := PlanResult{
+		Prompt:     "Design a URL shortener like Bitly",
+		Workspace:  filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
+		MaxSteps:   7,
+		MaxRetries: 1,
+	}
+
+	prompt, err := RenderRepairPrompt(stage, plan)
+	if err != nil {
+		t.Fatalf("rendering repair prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "endpoint_groups items must use name, requirement_ids, and endpoints")
+	assertContains(t, prompt, "Do not use api_endpoints")
+}
+
 func copyPromptFixture(t *testing.T, dir string, source string, name string) {
 	t.Helper()
 

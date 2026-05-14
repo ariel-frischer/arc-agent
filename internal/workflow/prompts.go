@@ -86,7 +86,7 @@ func (p PlanResult) DryRunString() string {
 			fmt.Fprintf(&b, "    depends_on: %s\n", joinStageNames(stage.Dependencies))
 		}
 		if stage.AgentGenerated {
-			fmt.Fprintf(&b, "    agent: opencode run -q -m %s\n", p.Model)
+			fmt.Fprintf(&b, "    agent: opencode run -m %s\n", p.Model)
 		}
 	}
 	return b.String()

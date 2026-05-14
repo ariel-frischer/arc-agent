@@ -36,24 +36,90 @@ arc-agent --help
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent new "Design a URL shortener like Bitly" --dry-run
 arc-agent validate designs/bitly
+arc-agent render designs/bitly --format all
 arc-agent agent doctor
-arc-agent agent run "Design a URL shortener like Bitly"
+arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 ```
 
 By default, `arc-agent` uses OpenCode in non-interactive run mode:
 
 ```bash
-opencode run -q -m opencode/minimax-m2.5-free "<prompt>"
+opencode run -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Each run injects a prompt-level step budget. The current default is 8 steps.
 
-The workflow command creates an explicit `arc.yaml` manifest, runs each design
-stage as a separate non-interactive OpenCode session, validates the generated
-YAML artifact before continuing, and retries invalid stage output once by
-default. Use `--from-stage <name>` to resume from a named stage, or `--dry-run`
-to inspect the planned stages, artifact paths, dependencies, model, step budget,
-and retry policy without generating stage artifacts.
+## Design Workflow
+
+`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design
+stage as a separate non-interactive OpenCode session. Each generated YAML
+artifact is validated by the CLI before the next stage starts. Invalid stage
+output gets one repair attempt by default, using the validation errors as repair
+context.
+
+```bash
+arc-agent new "Design a URL shortener like Bitly"
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
+arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-free --max-steps 8
+arc-agent new "Design a URL shortener like Bitly" --max-retries 0
+```
+
+If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
+the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses
+`~/.config/arc-agent/config.yaml` when present, then falls back to
+`opencode/minimax-m2.5-free` and 8 steps. `--max-retries` defaults to 1.
+
+Use `--dry-run` to inspect the planned workspace, stages, dependencies, expected
+artifact paths, model, step budget, and retry policy without generating stage
+artifacts:
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --dry-run
+```
+
+Use `--from-stage <name>` to resume from a generated stage after fixing a failed
+workspace. Valid resume stages are `requirements`, `entities`, `api`,
+`high-level-design`, `deep-dives`, and `diagram`.
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --from-stage api
+```
+
+## Validate and Render
+
+Validate either a single YAML artifact or a complete design workspace without
+starting an agent:
+
+```bash
+arc-agent validate designs/bitly
+arc-agent validate designs/bitly/03-api.yaml
+```
+
+Validation failures name the affected artifact, violated rule, and actionable
+message. Rendering refuses invalid workspaces and writes deterministic outputs
+from validated YAML:
+
+```bash
+arc-agent render designs/bitly
+arc-agent render designs/bitly --format markdown
+arc-agent render designs/bitly --format mermaid
+```
+
+`--format` defaults to `all`, which writes both `DESIGN.md` and `diagram.mmd`.
+
+## Troubleshooting
+
+Use the low-level agent commands to verify OpenCode independently of the design
+workflow:
+
+```bash
+arc-agent agent doctor
+arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
+```
+
+If a workflow stops after repair is exhausted, run `arc-agent validate` against
+the workspace or failed artifact, fix the reported YAML issue, then resume with
+`arc-agent new --from-stage <stage>`.
 
 ## Library Usage
 

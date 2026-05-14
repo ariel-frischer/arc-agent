@@ -39,5 +39,65 @@ func validationErrors(report arcagent.ValidationReport) string {
 }
 
 func stageArtifactContract(artifact string) string {
-	return fmt.Sprintf("Generate %s using the arc-agent YAML schema for this artifact.", artifact)
+	switch artifact {
+	case arcagent.RequirementsFilename:
+		return requirementsContract()
+	case arcagent.APIFilename:
+		return apiContract()
+	case arcagent.HighLevelDesignFilename:
+		return highLevelDesignContract()
+	case arcagent.DeepDivesFilename:
+		return deepDivesContract()
+	case arcagent.DiagramFilename:
+		return diagramContract()
+	default:
+		return fmt.Sprintf("Generate %s using the arc-agent YAML schema for this artifact.", artifact)
+	}
+}
+
+func requirementsContract() string {
+	return `Generate 01-requirements.yaml with schema_version, problem, functional_requirements, non_functional_requirements, cap_choice, latency_targets, throughput, scalability, durability, out_of_scope, and assumptions.
+functional_requirements items use id and description.
+non_functional_requirements items use id, category, description, and measurable_target.
+cap_choice must be an object with choice and rationale.
+latency_targets items use operation and target.`
+}
+
+func apiContract() string {
+	return `Generate 03-api.yaml with only schema_version, interface_style, and endpoint_groups.
+interface_style must be REST, GraphQL, or gRPC.
+endpoint_groups items must use name, requirement_ids, and endpoints.
+Every endpoint group must include at least one known FR-* requirement_id.
+endpoint items must use method, path, description, response, and status_codes.
+request and response must be scalar type names, not maps.
+response must be a known entity name from 02-entities.yaml, <EntityName>Page, or a name ending in Response.
+response must not be a primitive name such as string, object, array, or boolean.
+status_codes must be unquoted integers.
+Do not use api_endpoints, request_body, path_params, or top-level status_codes.`
+}
+
+func highLevelDesignContract() string {
+	return `Generate 04-high-level-design.yaml with schema_version, components, data_stores, request_flows, solution_progression, summary, and key_decisions.
+components items use name, description, and responsibilities; responsibilities is a list of strings.
+data_stores items use name, type, and description only.
+request_flows items use name and steps; steps is a list of strings.
+solution_progression items use requirement_id, bad, good, and great.
+bad, good, and great each use summary and tradeoffs; tradeoffs is a list of strings.
+key_decisions must be a list of strings, not objects.`
+}
+
+func deepDivesContract() string {
+	return `Generate 05-deep-dives.yaml with schema_version and deep_dives.
+deep_dives items must use id, title, addresses, summary, risks, and mitigations.
+addresses must be a list of known FR-* or NFR-* ID strings, not objects.
+addresses must not include CAP_choice, categories, bottleneck names, or free-form labels.
+risks and mitigations must be lists of strings.`
+}
+
+func diagramContract() string {
+	return `Generate 06-diagram.yaml with schema_version, mermaid, referenced_components, and optional notes.
+mermaid is required and must be a YAML block scalar containing Mermaid syntax, usually flowchart LR.
+Do not use diagram, ASCII art, connections, or prose diagrams.
+referenced_components must only list component names from 04-high-level-design.yaml, not data stores or Mermaid-only node labels.
+notes, if present, must be a list of strings.`
 }

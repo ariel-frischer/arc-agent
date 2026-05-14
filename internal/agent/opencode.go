@@ -38,9 +38,6 @@ func (o OpenCode) commandName() string {
 
 func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) *exec.Cmd {
 	args := []string{"run"}
-	if opts.Quiet {
-		args = append(args, "-q")
-	}
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
 	}

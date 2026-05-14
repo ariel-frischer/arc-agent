@@ -30,7 +30,7 @@ arc-agent version             # Show version info
 arc-agent completion bash     # Shell completion: bash|zsh|fish|powershell
 ```
 
-Default runtime: `opencode run -q -m opencode/minimax-m2.5-free`.
+Default runtime: `opencode run -m opencode/minimax-m2.5-free`.
 
 ## Library Usage
 

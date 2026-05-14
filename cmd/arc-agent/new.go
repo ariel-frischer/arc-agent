@@ -30,11 +30,11 @@ var newOptions = struct {
 }{}
 
 func init() {
-	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory")
-	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use")
-	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget")
+	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory (default designs/<slug>)")
+	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
+	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 8)")
 	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
-	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage")
+	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
 	newCmd.Flags().DurationVar(&newOptions.timeout, "timeout", 30*time.Minute, "maximum workflow runtime")
 }

@@ -19,7 +19,7 @@ var renderCmd = &cobra.Command{
 }
 
 func init() {
-	renderCmd.Flags().StringVar(&renderFormat, "format", "all", "output format: markdown, mermaid, or all")
+	renderCmd.Flags().StringVar(&renderFormat, "format", "all", "output format: markdown, mermaid, or all (default all)")
 }
 
 func runRender(cmd *cobra.Command, args []string, format string) error {

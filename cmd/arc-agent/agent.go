@@ -42,7 +42,7 @@ var agentRunOptions struct {
 func init() {
 	agentRunCmd.Flags().StringVarP(&agentRunOptions.model, "model", "m", "", "model to use")
 	agentRunCmd.Flags().StringVar(&agentRunOptions.workDir, "workdir", "", "working directory for the agent")
-	agentRunCmd.Flags().BoolVarP(&agentRunOptions.quiet, "quiet", "q", true, "run opencode in quiet mode")
+	agentRunCmd.Flags().BoolVarP(&agentRunOptions.quiet, "quiet", "q", true, "deprecated; OpenCode run output is controlled by OpenCode")
 	agentRunCmd.Flags().BoolVar(&agentRunOptions.dryRun, "dry-run", false, "print the opencode command without executing it")
 	agentRunCmd.Flags().IntVar(&agentRunOptions.maxSteps, "max-steps", 0, "agent step budget injected into the prompt")
 	agentRunCmd.Flags().DurationVar(&agentRunOptions.timeout, "timeout", 30*time.Minute, "maximum runtime")
