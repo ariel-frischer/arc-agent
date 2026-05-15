@@ -51,6 +51,26 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 	}
 }
 
+func TestNewCommandDefaultRunnerKeepsAgentModel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+
+	for _, want := range []string{
+		"runner: agent",
+		"model: opencode/minimax-m2.5-free",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
 func TestNewCommandDryRunUsesRepairModelFlag(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{
@@ -82,7 +102,7 @@ func TestNewCommandDryRunSupportsDirectRunner(t *testing.T) {
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"--runner", "direct",
-		"--model", "opencode-go/kimi-k2.6",
+		"--model", "kimi-k2.6",
 		"Design chat",
 	})
 	if err != nil {
@@ -91,7 +111,7 @@ func TestNewCommandDryRunSupportsDirectRunner(t *testing.T) {
 
 	for _, want := range []string{
 		"runner: direct",
-		"model: opencode-go/kimi-k2.6",
+		"model: kimi-k2.6",
 		"direct: OpenCode Go structured output",
 	} {
 		if !strings.Contains(output, want) {
@@ -113,7 +133,7 @@ func TestNewCommandDirectShorthandSelectsDefaultDirectModel(t *testing.T) {
 
 	for _, want := range []string{
 		"runner: direct",
-		"model: opencode-go/kimi-k2.6",
+		"model: kimi-k2.6",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)

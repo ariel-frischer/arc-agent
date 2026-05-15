@@ -43,14 +43,14 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	})
 
 	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
-		Model:   "opencode-go/kimi-k2.6",
+		Model:   "kimi-k2.6",
 		WorkDir: dir,
 	})
 	if err != nil {
 		t.Fatalf("running direct stage: %v", err)
 	}
 
-	if request.Model != "opencode-go/kimi-k2.6" {
+	if request.Model != "kimi-k2.6" {
 		t.Fatalf("model = %q", request.Model)
 	}
 	if request.ResponseFormat.Type != "json_schema" || request.ResponseFormat.JSONSchema.Name != "requirements" {
@@ -65,6 +65,40 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	}
 	if !report.Valid() {
 		t.Fatalf("requirements should validate: %s", report.Error())
+	}
+}
+
+func TestDirectRunnerNormalizesProviderPrefixedModelForAPI(t *testing.T) {
+	dir := t.TempDir()
+	var request directChatRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatalf("decoding request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"1.0\",\"problem\":\"Design chat\",\"functional_requirements\":[{\"id\":\"FR-001\",\"description\":\"Users can send messages\"}],\"non_functional_requirements\":[{\"id\":\"NFR-001\",\"category\":\"latency\",\"description\":\"Messages should arrive quickly\",\"measurable_target\":\"p95 under 200ms\"}],\"cap_choice\":{\"choice\":\"AP\",\"rationale\":\"Availability matters for chat delivery\"},\"latency_targets\":[{\"operation\":\"send message\",\"target\":\"p95 under 200ms\"}],\"throughput\":\"10000 messages per second\",\"scalability\":\"Scale chat services horizontally by room partition\",\"durability\":\"Persist accepted messages before fanout\",\"out_of_scope\":[\"payments\"],\"assumptions\":[\"authenticated users\"]}"
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL,
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "opencode-go/kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err != nil {
+		t.Fatalf("running direct stage: %v", err)
+	}
+	if request.Model != "kimi-k2.6" {
+		t.Fatalf("model = %q, want kimi-k2.6", request.Model)
 	}
 }
 

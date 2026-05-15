@@ -21,7 +21,7 @@ import (
 
 const (
 	DirectRunnerName         = "direct"
-	DefaultDirectModel       = "opencode-go/kimi-k2.6"
+	DefaultDirectModel       = "kimi-k2.6"
 	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
 	defaultDirectMaxTokens   = 6000
 	defaultDirectTemperature = 0
@@ -194,7 +194,7 @@ func directModel(model string) string {
 	if strings.TrimSpace(model) == "" || strings.TrimSpace(model) == agent.DefaultModel {
 		return DefaultDirectModel
 	}
-	return strings.TrimSpace(model)
+	return strings.TrimPrefix(strings.TrimSpace(model), "opencode-go/")
 }
 
 var artifactPromptPattern = regexp.MustCompile("Write ONLY `([^`]+)`")

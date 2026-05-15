@@ -74,10 +74,10 @@ For schema-first generation without a provider CLI session, use the direct OpenC
 
 ```bash
 OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --runner direct --model opencode-go/kimi-k2.6
+arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
 ```
 
-Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `opencode-go/kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
+Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
 
 ## Design Workflow
 

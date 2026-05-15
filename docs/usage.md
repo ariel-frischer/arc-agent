@@ -40,14 +40,14 @@ OpenCode Go's structured-output API for each generated stage:
 
 ```bash
 OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --runner direct --model opencode-go/kimi-k2.6
+arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
 ```
 
 Direct mode sends the same stage prompts with a JSON schema response format,
 decodes the returned JSON into the artifact structs, writes canonical YAML, and
 then uses the same local validation, repair, resume, and render flow as the
 agent runner. It currently supports OpenCode Go chat-completions models known to
-honor strict schema output. Prefer the default `opencode-go/kimi-k2.6`; fall back
+honor strict schema output. Prefer the default `kimi-k2.6`; fall back
 to `--runner agent` for models that reject `response_format` or do not reliably
 fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
 `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
@@ -84,9 +84,9 @@ Useful generation flags:
 |---|---:|---|
 | `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
 | `--runner` | `agent` | Workflow runner: `agent` provider CLI sessions or `direct` OpenCode Go structured output. |
-| `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `opencode-go/kimi-k2.6` when no model is configured. |
+| `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `kimi-k2.6` when no model is configured. |
 | `--agent` | config or `opencode` | Provider: `opencode`, `codex`, or `claude`. |
-| `--model` | config, `opencode/minimax-m2.5-free`, or `opencode-go/kimi-k2.6` in direct mode | Provider or direct model. |
+| `--model` | config, `opencode/minimax-m2.5-free`, or `kimi-k2.6` in direct mode | Provider or direct model. |
 | `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
 | `--max-retries` | config or `2` | Repair attempts after validation failure. |
