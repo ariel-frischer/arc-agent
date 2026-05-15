@@ -27,6 +27,7 @@ go.work
 # Environment
 .env
 .env*
+!.env.example
 
 # Temporary files
 *.tmp
