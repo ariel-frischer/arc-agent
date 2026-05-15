@@ -50,6 +50,7 @@ versions:
             - Keep default test runs fast by using fake Mermaid CLI binaries and making real mmdc SVG-layout checks opt-in with ARC_AGENT_EXTERNAL_TESTS=1.
             - Update GoReleaser archive settings for v2 check compatibility.
             - Split artifact schema structs into focused files.
+            - Added prompt contract regression tests for workflow stage and repair prompts.
     0.0.1:
         date: 2026-01-01
         added:
