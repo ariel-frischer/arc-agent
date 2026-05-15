@@ -36,6 +36,7 @@ go.work
 designs/*
 benchmark/
 benchmarks/
+.worktrees/
 
 # OS
 .DS_Store
