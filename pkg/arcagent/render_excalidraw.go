@@ -96,6 +96,11 @@ type mermaidEdge struct {
 	label string
 }
 
+type excalidrawRoute struct {
+	points []excalidrawPoint
+	label  excalidrawPoint
+}
+
 func renderExcalidraw(item DiagramArtifact, options ExcalidrawRenderOptions) ([]byte, error) {
 	graph, err := parseArcMermaid(item.Mermaid)
 	if err != nil {
@@ -378,6 +383,7 @@ func rankMermaidGraph(graph mermaidGraph) map[string]int {
 
 func renderExcalidrawElements(item DiagramArtifact, graph mermaidGraph, layout map[string]excalidrawPoint, theme excalidrawTheme) []excalidrawElement {
 	var elements []excalidrawElement
+	routes := routeExcalidrawEdges(graph, layout)
 	for _, id := range graph.order {
 		node := graph.nodes[id]
 		point := layout[id]
@@ -385,9 +391,10 @@ func renderExcalidrawElements(item DiagramArtifact, graph mermaidGraph, layout m
 		elements = append(elements, excalidrawCenteredText("text_"+id, point, node.label, 18, theme.text))
 	}
 	for i, edge := range graph.edges {
-		elements = append(elements, excalidrawArrow(i, edge, layout, theme))
+		route := routes[i]
+		elements = append(elements, excalidrawArrow(i, route, theme))
 		if edge.label != "" {
-			elements = append(elements, excalidrawEdgeLabel(i, edge, layout, theme))
+			elements = append(elements, excalidrawEdgeLabel(i, edge.label, route, theme))
 		}
 	}
 	if title := strings.TrimSpace(item.Title); title != "" {
@@ -399,6 +406,108 @@ func renderExcalidrawElements(item DiagramArtifact, graph mermaidGraph, layout m
 	}
 	normalizeExcalidrawElementPositions(elements, 80, 40)
 	return elements
+}
+
+func routeExcalidrawEdges(graph mermaidGraph, layout map[string]excalidrawPoint) map[int]excalidrawRoute {
+	pairIndexes := map[string][]int{}
+	for i, edge := range graph.edges {
+		pairIndexes[edgePairKey(edge)] = append(pairIndexes[edgePairKey(edge)], i)
+	}
+
+	routes := map[int]excalidrawRoute{}
+	pairOrdinal := map[string]int{}
+	for i, edge := range graph.edges {
+		key := edgePairKey(edge)
+		ordinal := pairOrdinal[key]
+		pairOrdinal[key]++
+		offset := centeredOffset(ordinal, len(pairIndexes[key]), 24)
+		routes[i] = routeExcalidrawEdge(edge, layout, offset)
+	}
+	return routes
+}
+
+func edgePairKey(edge mermaidEdge) string {
+	if edge.from < edge.to {
+		return edge.from + "\x00" + edge.to
+	}
+	return edge.to + "\x00" + edge.from
+}
+
+func centeredOffset(index int, count int, gap float64) float64 {
+	return (float64(index) - float64(count-1)/2) * gap
+}
+
+func routeExcalidrawEdge(edge mermaidEdge, layout map[string]excalidrawPoint, offset float64) excalidrawRoute {
+	from := layout[edge.from]
+	to := layout[edge.to]
+	if edge.from == edge.to {
+		return routeSelfLoop(from)
+	}
+
+	fromCenter := excalidrawPoint{x: from.x + excalidrawNodeWidth/2, y: from.y + excalidrawNodeHeight/2}
+	toCenter := excalidrawPoint{x: to.x + excalidrawNodeWidth/2, y: to.y + excalidrawNodeHeight/2}
+	if absFloat(toCenter.x-fromCenter.x) >= absFloat(toCenter.y-fromCenter.y) {
+		return routeHorizontalEdge(from, to, offset)
+	}
+	return routeVerticalEdge(from, to, offset)
+}
+
+func routeHorizontalEdge(from excalidrawPoint, to excalidrawPoint, offset float64) excalidrawRoute {
+	startX := from.x + excalidrawNodeWidth
+	endX := to.x
+	if to.x < from.x {
+		startX = from.x
+		endX = to.x + excalidrawNodeWidth
+	}
+	startY := from.y + excalidrawNodeHeight/2 + offset
+	endY := to.y + excalidrawNodeHeight/2 + offset
+	midX := startX + (endX-startX)/2
+	points := []excalidrawPoint{
+		{x: startX, y: startY},
+		{x: midX, y: startY},
+		{x: midX, y: endY},
+		{x: endX, y: endY},
+	}
+	return excalidrawRoute{
+		points: points,
+		label:  excalidrawPoint{x: midX, y: (startY + endY) / 2},
+	}
+}
+
+func routeVerticalEdge(from excalidrawPoint, to excalidrawPoint, offset float64) excalidrawRoute {
+	startY := from.y + excalidrawNodeHeight
+	endY := to.y
+	if to.y < from.y {
+		startY = from.y
+		endY = to.y + excalidrawNodeHeight
+	}
+	startX := from.x + excalidrawNodeWidth/2 + offset
+	endX := to.x + excalidrawNodeWidth/2 + offset
+	midY := startY + (endY-startY)/2
+	points := []excalidrawPoint{
+		{x: startX, y: startY},
+		{x: startX, y: midY},
+		{x: endX, y: midY},
+		{x: endX, y: endY},
+	}
+	return excalidrawRoute{
+		points: points,
+		label:  excalidrawPoint{x: (startX + endX) / 2, y: midY},
+	}
+}
+
+func routeSelfLoop(node excalidrawPoint) excalidrawRoute {
+	start := excalidrawPoint{x: node.x + excalidrawNodeWidth, y: node.y + excalidrawNodeHeight*0.35}
+	points := []excalidrawPoint{
+		start,
+		{x: node.x + excalidrawNodeWidth + 54, y: node.y - 28},
+		{x: node.x + excalidrawNodeWidth + 54, y: node.y + excalidrawNodeHeight + 28},
+		{x: node.x + excalidrawNodeWidth, y: node.y + excalidrawNodeHeight*0.65},
+	}
+	return excalidrawRoute{
+		points: points,
+		label:  excalidrawPoint{x: node.x + excalidrawNodeWidth + 58, y: node.y + excalidrawNodeHeight/2},
+	}
 }
 
 func excalidrawShape(node *mermaidNode, point excalidrawPoint, theme excalidrawTheme) excalidrawElement {
@@ -414,36 +523,29 @@ func excalidrawShape(node *mermaidNode, point excalidrawPoint, theme excalidrawT
 	})
 }
 
-func excalidrawArrow(index int, edge mermaidEdge, layout map[string]excalidrawPoint, theme excalidrawTheme) excalidrawElement {
-	from := layout[edge.from]
-	to := layout[edge.to]
-	startX := from.x + excalidrawNodeWidth
-	startY := from.y + excalidrawNodeHeight/2
-	endX := to.x
-	endY := to.y + excalidrawNodeHeight/2
-	if to.x < from.x {
-		startX = from.x
-		endX = to.x + excalidrawNodeWidth
-	}
-	if to.y > from.y && absFloat(to.x-from.x) < excalidrawNodeWidth {
-		startX = from.x + excalidrawNodeWidth/2
-		startY = from.y + excalidrawNodeHeight
-		endX = to.x + excalidrawNodeWidth/2
-		endY = to.y
-	}
-	return baseElement(fmt.Sprintf("arrow_%d", index), "arrow", startX, startY, endX-startX, endY-startY, map[string]any{
-		"points":       [][]float64{{0, 0}, {endX - startX, endY - startY}},
+func excalidrawArrow(index int, route excalidrawRoute, theme excalidrawTheme) excalidrawElement {
+	start := route.points[0]
+	end := route.points[len(route.points)-1]
+	return baseElement(fmt.Sprintf("arrow_%d", index), "arrow", start.x, start.y, end.x-start.x, end.y-start.y, map[string]any{
+		"points":       relativeExcalidrawPoints(route.points),
 		"endArrowhead": "arrow",
 		"strokeColor":  theme.arrow,
 	})
 }
 
-func excalidrawEdgeLabel(index int, edge mermaidEdge, layout map[string]excalidrawPoint, theme excalidrawTheme) excalidrawElement {
-	from := layout[edge.from]
-	to := layout[edge.to]
-	label := cleanMermaidLabel(edge.label)
-	x := (from.x+excalidrawNodeWidth+to.x)/2 - textWidth(label, 14)/2
-	y := (from.y+to.y)/2 + excalidrawNodeHeight/2 - 24
+func relativeExcalidrawPoints(points []excalidrawPoint) [][]float64 {
+	origin := points[0]
+	relative := make([][]float64, 0, len(points))
+	for _, point := range points {
+		relative = append(relative, []float64{point.x - origin.x, point.y - origin.y})
+	}
+	return relative
+}
+
+func excalidrawEdgeLabel(index int, label string, route excalidrawRoute, theme excalidrawTheme) excalidrawElement {
+	label = cleanMermaidLabel(label)
+	x := route.label.x - textWidth(label, 14)/2
+	y := route.label.y - 20
 	return excalidrawText(fmt.Sprintf("edge_label_%d", index), x, y, label, 14, theme.mutedText)
 }
 

@@ -16,7 +16,7 @@ func TestRenderExcalidrawImageUsesExcalirender(t *testing.T) {
 	}
 
 	output := readFile(t, filepath.Join(dir, ExcalidrawPNGFilename))
-	if !strings.Contains(output, "format=.png") {
+	if !strings.Contains(output, "format=png") {
 		t.Fatalf("output = %q", output)
 	}
 	if !strings.Contains(output, "dark=true") {

@@ -190,6 +190,45 @@ func TestRenderExcalidrawKeepsCyclicGraphsCompact(t *testing.T) {
 	}
 }
 
+func TestRenderExcalidrawOffsetsDenseMultiEdgeConnectors(t *testing.T) {
+	item := DiagramArtifact{
+		Title: "Dense Multi-Edge",
+		Mermaid: "flowchart LR\n" +
+			"  Client[Client] -->|create| API[API]\n" +
+			"  Client -->|read| API\n" +
+			"  Client -->|update| API\n" +
+			"  API -->|invalidate| Client\n" +
+			"  API --> Store[(Store)]\n" +
+			"  API --> Cache[(Cache)]\n",
+	}
+
+	got, err := renderExcalidraw(item, ExcalidrawRenderOptions{})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	scene := parseExcalidrawScene(t, got)
+	var routedArrows []excalidrawElement
+	var labelYs []float64
+	for _, element := range scene.Elements {
+		id, _ := element["id"].(string)
+		if strings.HasPrefix(id, "arrow_") {
+			points, _ := element["points"].([]any)
+			if len(points) >= 3 {
+				routedArrows = append(routedArrows, element)
+			}
+		}
+		if strings.HasPrefix(id, "edge_label_") {
+			labelYs = append(labelYs, elementFloat(element, "y"))
+		}
+	}
+
+	if len(routedArrows) < 4 {
+		t.Fatalf("expected dense multi-edge graph to use routed connector paths, got %d", len(routedArrows))
+	}
+	assertDistinctFloatValues(t, labelYs, 8)
+}
+
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 
@@ -276,4 +315,16 @@ func graphElementCenter(elements []excalidrawElement) float64 {
 	}
 	bounds := excalidrawElementsBounds(graphElements)
 	return bounds.minX + bounds.width()/2
+}
+
+func assertDistinctFloatValues(t *testing.T, values []float64, minimumGap float64) {
+	t.Helper()
+
+	for i, value := range values {
+		for _, other := range values[i+1:] {
+			if absFloat(value-other) < minimumGap {
+				t.Fatalf("values are too close: %v", values)
+			}
+		}
+	}
 }
