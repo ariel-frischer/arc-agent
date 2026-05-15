@@ -52,7 +52,7 @@ Rendered artifacts:
 | `DESIGN.md` | Validated YAML workspace |
 | `diagram.svg` | Optional Mermaid SVG render from `diagram.mmd` via `mmdc` |
 | `diagram.png` | Optional Mermaid PNG render from `diagram.mmd` via `mmdc` |
-| `diagram.excalidraw` | Optional editable Excalidraw scene rendered from the canonical Mermaid subset |
+| `diagram.excalidraw` | Optional editable Excalidraw scene rendered from Mermaid SVG geometry when available, with pure-Go fallback |
 | `diagram.excalidraw.svg` | Optional Excalidraw SVG image export via `excalirender` |
 | `diagram.excalidraw.png` | Optional Excalidraw PNG image export via `excalirender` |
 

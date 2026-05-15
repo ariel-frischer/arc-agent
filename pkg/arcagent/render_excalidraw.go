@@ -106,9 +106,12 @@ func renderExcalidraw(item DiagramArtifact, options ExcalidrawRenderOptions) ([]
 	if err != nil {
 		return nil, err
 	}
-	layout := layoutMermaidGraph(graph)
 	theme := normalizeExcalidrawTheme(options.Theme)
-	elements := renderExcalidrawElements(item, graph, layout, theme)
+	elements, ok := renderExcalidrawWithMermaidSVG(item, theme)
+	if !ok {
+		layout := layoutMermaidGraph(graph)
+		elements = renderExcalidrawElements(item, graph, layout, theme)
+	}
 	scene := excalidrawScene{
 		Type:     "excalidraw",
 		Version:  2,

@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Increase the default validation repair attempts from 1 to 2.
 - Document excalirender installation and config-driven Excalidraw PNG/SVG auto-export.
 - Improved Mermaid-to-Excalidraw connector routing with offset multi-edge paths and route-based labels for denser diagrams.
+- Use Mermaid CLI SVG geometry when available to produce cleaner Excalidraw layouts, with the pure-Go converter retained as fallback.
 
 ## [0.0.1] - 2026-01-01
 

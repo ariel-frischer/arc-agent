@@ -170,7 +170,7 @@ Formats:
 | `mermaid` | `diagram.mmd` |
 | `svg` | `diagram.svg` rendered with `mmdc` |
 | `png` | `diagram.png` rendered with `mmdc` |
-| `excalidraw` | `diagram.excalidraw` rendered directly from the canonical Mermaid subset |
+| `excalidraw` | `diagram.excalidraw` rendered from Mermaid SVG geometry when `mmdc` is available, with pure-Go fallback |
 | `excalidraw-svg` | `diagram.excalidraw.svg` exported from `diagram.excalidraw` with `excalirender` |
 | `excalidraw-png` | `diagram.excalidraw.png` exported from `diagram.excalidraw` with `excalirender` |
 | `all` | Both outputs. |
@@ -180,6 +180,11 @@ Set `render_formats` in config to change what `arc-agent render <workspace>`
 writes by default. Set `excalidraw_theme: dark` in config, or pass
 `--excalidraw-theme dark`, to render dark Excalidraw scenes. Use `--json` to
 emit the workspace, effective format, and rendered file list.
+
+When `mmdc` is on `PATH`, Excalidraw rendering reuses Mermaid's SVG node
+positions, edge paths, and label positions before writing editable Excalidraw
+elements. If SVG rendering or parsing fails, arc-agent falls back to its
+deterministic Go converter for the supported `flowchart LR` subset.
 
 Excalidraw image export is optional and uses
 [`excalirender`](https://github.com/JonRC/excalirender). Install it when you

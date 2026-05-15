@@ -167,10 +167,11 @@ arc-agent render designs/bitly --json
 
 `--format` defaults to `all`, which writes both `DESIGN.md` and `diagram.mmd`.
 Optional formats write `diagram.svg`, `diagram.png`, and `diagram.excalidraw`.
-SVG and PNG use `mmdc`; Excalidraw is rendered directly in Go from arc-agent's
-canonical `flowchart LR` Mermaid subset. Set `render_formats` in config to
-change the default render outputs, and set `excalidraw_theme` or
-`--excalidraw-theme` to choose `light` or `dark`.
+SVG and PNG use `mmdc`. Excalidraw rendering also uses `mmdc` when available to
+reuse Mermaid's SVG layout geometry for cleaner editable scenes, then falls back
+to arc-agent's pure-Go `flowchart LR` converter if Mermaid SVG rendering is not
+available. Set `render_formats` in config to change the default render outputs,
+and set `excalidraw_theme` or `--excalidraw-theme` to choose `light` or `dark`.
 
 For Excalidraw PNG/SVG exports, install
 [`excalirender`](https://github.com/JonRC/excalirender) and request

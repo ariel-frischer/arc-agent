@@ -3,6 +3,7 @@ package arcagent
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -227,6 +228,32 @@ func TestRenderExcalidrawOffsetsDenseMultiEdgeConnectors(t *testing.T) {
 		t.Fatalf("expected dense multi-edge graph to use routed connector paths, got %d", len(routedArrows))
 	}
 	assertDistinctFloatValues(t, labelYs, 8)
+}
+
+func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
+	if _, err := exec.LookPath("mmdc"); err != nil {
+		t.Skip("mmdc not installed")
+	}
+	mermaid := readFile(t, filepath.Join("..", "..", "designs", "bitly", MermaidFilename))
+
+	got, err := renderExcalidraw(DiagramArtifact{
+		Title:   "Bitly",
+		Mermaid: mermaid,
+	}, ExcalidrawRenderOptions{})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	scene := parseExcalidrawScene(t, got)
+	redirect := findExcalidrawElement(t, scene.Elements, "RedirectService")
+	if elementFloat(redirect, "x") > 1300 {
+		t.Fatalf("expected Mermaid SVG layout coordinates, RedirectService x=%f", elementFloat(redirect, "x"))
+	}
+	arrow := findExcalidrawElement(t, scene.Elements, "arrow_L_RedirectCache_URLDB_0")
+	points, _ := arrow["points"].([]any)
+	if len(points) < 5 {
+		t.Fatalf("expected Mermaid reflection points, got %d", len(points))
+	}
 }
 
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
