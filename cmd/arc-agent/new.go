@@ -13,11 +13,10 @@ import (
 )
 
 var newCmd = &cobra.Command{
-	Use:          "new <prompt>",
-	Short:        "Create a design workflow workspace",
-	Args:         cobra.ExactArgs(1),
-	SilenceUsage: true,
-	RunE:         runNew,
+	Use:   "new <prompt>",
+	Short: "Create a design workflow workspace",
+	Args:  cobra.ExactArgs(1),
+	RunE:  runNew,
 }
 
 var newOptions = struct {
@@ -47,6 +46,8 @@ func init() {
 }
 
 func runNew(cmd *cobra.Command, args []string) error {
+	cmd.SilenceUsage = true
+
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {
 		return err

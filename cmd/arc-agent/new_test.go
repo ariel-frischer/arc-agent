@@ -89,9 +89,22 @@ func TestNewCommandRegistersExpectedFlags(t *testing.T) {
 	}
 }
 
-func TestNewCommandSuppressesUsageForRuntimeErrors(t *testing.T) {
-	if !newCmd.SilenceUsage {
-		t.Fatal("new command should suppress usage for workflow/runtime errors")
+func TestNewCommandShowsUsageForInvocationErrors(t *testing.T) {
+	if newCmd.SilenceUsage {
+		t.Fatal("new command should allow usage for argument and flag errors")
+	}
+}
+
+func TestRunNewSuppressesUsageForRuntimeErrors(t *testing.T) {
+	cmd := &cobra.Command{}
+	resetNewOptions()
+
+	err := runNew(cmd, []string{"   "})
+	if err == nil {
+		t.Fatal("expected prompt validation error")
+	}
+	if !cmd.SilenceUsage {
+		t.Fatal("runNew should suppress usage for workflow/runtime errors")
 	}
 }
 
