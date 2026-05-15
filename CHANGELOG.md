@@ -70,6 +70,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workflow manifests and dry-run output now record provider command metadata.
 - Release automation now validates changelog sync, semver tags, quality gates, and GoReleaser dry-runs before tag publishing.
 - Document arc-agent's staged YAML workflow advantages in the README.
+- Add the CLI ASCII banner to the README.
+- Clarify workflow prompt templates with arc-agent context, source-material boundaries, examples, and self-checks.
 
 ## [0.0.1] - 2026-01-01
 

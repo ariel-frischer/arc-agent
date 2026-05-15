@@ -1,6 +1,9 @@
 <div align="center">
 
-**arc-agent**
+<pre align="center">
+▄▀█ █▀▄ █▀▀   ▄▀█ █▀▀ █▀▀ █▄ █ ▀█▀
+█▀█ █▀▄ █▄▄   █▀█ █▄█ ██▄ █ ▀█  █ 
+</pre>
 
 Validated system design workspaces from agentic workflows.
 
@@ -8,30 +11,16 @@ Validated system design workspaces from agentic workflows.
 
 </div>
 
-`arc-agent` is a Go CLI and library for generating architecture artifacts from
-system design prompts. It runs each design stage in its own non-interactive
-agent session, validates the structured output, repairs failures, and renders
-reviewable Markdown and Mermaid diagrams.
+`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage in its own non-interactive agent session, validates the structured output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
 
 ## Why arc-agent?
 
-- **Focused stages beat one giant chat**: requirements, entities, API, high-level
-  design, deep dives, and diagrams run as separate sessions with targeted
-  prompts and smaller context.
-- **YAML output is structured and programmatic**: stage artifacts can be
-  validated, diffed, rendered, benchmarked, and consumed by other tools.
-- **Validation owns quality**: the CLI checks schemas, cross-artifact
-  references, and Mermaid syntax instead of trusting the agent to self-report
-  success.
-- **Repair and resume are built in**: invalid stages get concrete validation
-  errors and retry attempts; interrupted workspaces resume from the first
-  pending or invalid stage.
-- **Output is reproducible**: `DESIGN.md`, `diagram.mmd`, optional image
-  outputs, and benchmark scorecards are generated from validated files.
-- **It complements skills**: a Skill.md can guide a single session, but it
-  cannot reliably own state, clear context between stages, validate files, or
-  orchestrate repair loops. Use skills for quick brainstorming; use `arc-agent`
-  when the design needs to be reviewable and repeatable.
+- **Focused stages beat one giant chat**: requirements, entities, API, high-level design, deep dives, and diagrams run as separate sessions with targeted prompts and smaller context.
+- **YAML output is structured and programmatic**: stage artifacts can be validated, diffed, rendered, benchmarked, and consumed by other tools.
+- **Validation owns quality**: the CLI checks schemas, cross-artifact references, and Mermaid syntax instead of trusting the agent to self-report success.
+- **Repair and resume are built in**: invalid stages get concrete validation errors and retry attempts; interrupted workspaces resume from the first pending or invalid stage.
+- **Output is reproducible**: `DESIGN.md`, `diagram.mmd`, optional image outputs, and benchmark scorecards are generated from validated files.
+- **It complements skills**: a Skill.md can guide a single session, but it cannot reliably own state, clear context between stages, validate files, or orchestrate repair loops. Use skills for quick brainstorming; use `arc-agent` when the design needs to be reviewable and repeatable.
 
 ## Install
 
@@ -71,8 +60,7 @@ arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
 ```
 
-Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`,
-and `DESIGN.md`.
+Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`, and `DESIGN.md`.
 
 By default, `arc-agent` uses OpenCode in non-interactive run mode:
 
@@ -80,20 +68,11 @@ By default, `arc-agent` uses OpenCode in non-interactive run mode:
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-The provider can be changed with `--agent opencode|codex|claude` or config
-`agent: opencode|codex|claude`. Codex uses `codex exec`; Claude Code uses
-`claude -p`. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a
-compatible wrapper instead of the provider default.
+The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec`; Claude Code uses `claude -p`. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
 
 ## Design Workflow
 
-`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design
-stage as a separate non-interactive provider CLI session. Each generated YAML
-artifact is validated by the CLI before the next stage starts, and each stage
-prompt instructs the agent to run `arc-agent validate <artifact>` before
-claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid
-stage output gets two repair attempts by default, using the validation errors as
-repair context.
+`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage as a separate non-interactive provider CLI session. Each generated YAML artifact is validated by the CLI before the next stage starts, and each stage prompt instructs the agent to run `arc-agent validate <artifact>` before claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid stage output gets two repair attempts by default, using the validation errors as repair context.
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly"
@@ -105,12 +84,7 @@ arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
 arc-agent new "Design a URL shortener like Bitly" --from-stage api
 ```
 
-If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
-the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps,
-two repair attempts, a 30 minute timeout, restricted agent permissions, and no
-deep dives. Plain reruns with an existing `arc.yaml` resume from the first
-pending, running, failed, or invalid generated stage. Use `--restart` to start
-over.
+If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
 
 See [docs/usage.md](docs/usage.md) for the full flag and config reference.
 
@@ -122,8 +96,7 @@ arc-agent status designs/bitly --json
 arc-agent inspect --no-mermaid designs/bitly
 ```
 
-`inspect` reports manifest state, validation failures, rendered outputs, the
-inferred resume point, and the next command to run. `status` is an alias.
+`inspect` reports manifest state, validation failures, rendered outputs, the inferred resume point, and the next command to run. `status` is an alias.
 
 Validate one YAML artifact or a complete workspace without starting an agent:
 
@@ -135,9 +108,7 @@ arc-agent validate --no-mermaid designs/bitly
 arc-agent validate --json designs/bitly
 ```
 
-Validation failures name the affected artifact, violated rule, and actionable
-message. Mermaid validation is strict by default; `--no-mermaid` skips only the
-external Mermaid CLI parse.
+Validation failures name the affected artifact, violated rule, and actionable message. Mermaid validation is strict by default; `--no-mermaid` skips only the external Mermaid CLI parse.
 
 Render deterministic outputs from validated YAML:
 
@@ -150,33 +121,22 @@ arc-agent render designs/bitly --format excalidraw --excalidraw-theme dark
 arc-agent render designs/bitly --json
 ```
 
-`--format all` writes `DESIGN.md` and `diagram.mmd`. Optional formats include
-`svg`, `png`, `excalidraw`, `excalidraw-png`, and `excalidraw-svg`; image export
-uses `mmdc` and, for Excalidraw exports, optional
-[`excalirender`](https://github.com/JonRC/excalirender).
+`--format all` writes `DESIGN.md` and `diagram.mmd`. Optional formats include `svg`, `png`, `excalidraw`, `excalidraw-png`, and `excalidraw-svg`; image export uses `mmdc` and, for Excalidraw exports, optional [`excalirender`](https://github.com/JonRC/excalirender).
 
 ## Benchmarking
 
-Use the fixed system-design benchmark to compare existing outputs over time
-without invoking a model:
+Use the fixed system-design benchmark to compare existing outputs over time without invoking a model:
 
 ```bash
 make benchmark
 arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
 ```
 
-The command evaluates the two benchmark prompts documented in
-[docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md).
-It validates `arc-agent` workspaces under `designs/<prompt-slug>` with the
-built-in validator, checks public-skill `diagram.mmd` files with `mmdc` when
-`--no-mermaid` is not set, and writes a comparable JSON scorecard. Scores are
-deterministic coverage and completeness metrics for regression tracking, not a
-replacement for human design review.
+The command evaluates the two benchmark prompts documented in [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md). It validates `arc-agent` workspaces under `designs/<prompt-slug>` with the built-in validator, checks public-skill `diagram.mmd` files with `mmdc` when `--no-mermaid` is not set, and writes a comparable JSON scorecard. Scores are deterministic coverage and completeness metrics for regression tracking, not a replacement for human design review.
 
 ## Troubleshooting
 
-Use the low-level agent commands to verify the selected provider independently of the design
-workflow:
+Use the low-level agent commands to verify the selected provider independently of the design workflow:
 
 ```bash
 arc-agent agent doctor
@@ -184,14 +144,9 @@ arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --agent claude
 ```
 
-`agent doctor` also reports render dependency coverage. Built-in render formats
-(`markdown`, `mermaid`, and editable `excalidraw`) are always listed. Optional
-image formats report `mmdc` and `excalirender` availability, versions when the
-tools expose them, supported formats, and install commands.
+`agent doctor` also reports render dependency coverage. Built-in render formats (`markdown`, `mermaid`, and editable `excalidraw`) are always listed. Optional image formats report `mmdc` and `excalirender` availability, versions when the tools expose them, supported formats, and install commands.
 
-If a workflow stops after repair is exhausted, run `arc-agent validate` against
-the workspace or failed artifact, fix the reported YAML issue, then resume with
-`arc-agent new --from-stage <stage>`.
+If a workflow stops after repair is exhausted, run `arc-agent validate` against the workspace or failed artifact, fix the reported YAML issue, then resume with `arc-agent new --from-stage <stage>`.
 
 ## Library Usage
 
@@ -199,10 +154,7 @@ the workspace or failed artifact, fix the reported YAML issue, then resume with
 import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 ```
 
-The public package exposes deterministic artifact names, typed YAML contracts,
-workspace validation, and rendering helpers. See
-[docs/artifacts.md](docs/artifacts.md) for artifact schemas and
-[docs/usage.md](docs/usage.md) for CLI workflows.
+The public package exposes deterministic artifact names, typed YAML contracts, workspace validation, and rendering helpers. See [docs/artifacts.md](docs/artifacts.md) for artifact schemas and [docs/usage.md](docs/usage.md) for CLI workflows.
 
 ### AI Agent Skill
 
@@ -258,14 +210,9 @@ make lint           # Run linters
 make format         # Format code
 ```
 
-CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot
-dry-run on GitLab. Keep those Make targets as the source of truth for quality
-gates. The pipeline does not install optional render tools such as `mmdc` or
-`excalirender`; install them locally when validating Mermaid syntax or exporting
-rendered diagram images end to end.
+CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry-run on GitLab. Keep those Make targets as the source of truth for quality gates. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
 
-Developer-facing architecture notes live in
-[docs/developer-guide.md](docs/developer-guide.md).
+Developer-facing architecture notes live in [docs/developer-guide.md](docs/developer-guide.md).
 
 ## More Docs
 
@@ -278,9 +225,7 @@ Developer-facing architecture notes live in
 
 ## Workflow Roadmap
 
-See [docs/workflow-buildout.md](docs/workflow-buildout.md) for the planned
-system design workflow, stages, schemas, prompts, validation loop, and relevant
-agent skills.
+See [docs/workflow-buildout.md](docs/workflow-buildout.md) for the planned system design workflow, stages, schemas, prompts, validation loop, and relevant agent skills.
 
 ## Shell Completion
 
