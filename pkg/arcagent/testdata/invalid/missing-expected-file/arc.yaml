@@ -7,6 +7,21 @@ agent:
   model: opencode/minimax-m2.5-free
   max_steps: 8
 stages:
+  - name: manifest
+    status: complete
+    artifact: arc.yaml
   - name: requirements
     status: complete
     artifact: 01-requirements.yaml
+  - name: entities
+    status: complete
+    artifact: 02-entities.yaml
+  - name: api
+    status: complete
+    artifact: 03-api.yaml
+  - name: high-level-design
+    status: complete
+    artifact: 04-high-level-design.yaml
+  - name: diagram
+    status: complete
+    artifact: 06-diagram.yaml

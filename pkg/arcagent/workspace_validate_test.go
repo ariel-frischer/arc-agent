@@ -154,6 +154,8 @@ func TestValidateWorkspaceAcceptsWorkspaceWithoutDeepDives(t *testing.T) {
       - entities
       - api
       - high-level-design
+    validation_result:
+      status: pass
 `, "", 1)
 	manifest = strings.Replace(manifest, `      - deep-dives
 `, "", 1)

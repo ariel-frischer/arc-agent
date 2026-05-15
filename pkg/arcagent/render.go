@@ -109,6 +109,9 @@ func writeDiagram(b *strings.Builder, item DiagramArtifact) {
 }
 
 func writeDeepDives(b *strings.Builder, item DeepDivesArtifact) {
+	if len(item.DeepDives) == 0 {
+		return
+	}
 	writeHeading(b, "Potential Deep Dives")
 	for _, dive := range item.DeepDives {
 		writeBullet(b, dive.Title+": "+dive.Summary)

@@ -243,7 +243,7 @@ func validateManifest(artifact string, item Manifest, report *ValidationReport) 
 	requireString(report, artifact, "agent.preset", item.Agent.Preset)
 	requireString(report, artifact, "agent.model", item.Agent.Model)
 	requirePositive(report, artifact, "agent.max_steps", item.Agent.MaxSteps)
-	requireMinCount(report, artifact, "stages", len(item.Stages), len(SourceArtifacts))
+	requireMinCount(report, artifact, "stages", len(item.Stages), 6)
 	validateManifestStages(artifact, item.Stages, report)
 }
 
@@ -425,9 +425,18 @@ func validateWorkspaceManifest(workspace Manifest, report *ValidationReport) {
 		{name: "entities", artifact: EntitiesFilename},
 		{name: "api", artifact: APIFilename},
 		{name: "high-level-design", artifact: HighLevelDesignFilename},
-		{name: "deep-dives", artifact: DeepDivesFilename},
-		{name: "diagram", artifact: DiagramFilename},
 	}
+	if manifestHasStage(workspace, "deep-dives") {
+		expected = append(expected, struct {
+			name     string
+			artifact string
+		}{name: "deep-dives", artifact: DeepDivesFilename})
+	}
+	expected = append(expected, struct {
+		name     string
+		artifact string
+	}{name: "diagram", artifact: DiagramFilename})
+
 	for i, expectedStage := range expected {
 		if i >= len(workspace.Stages) {
 			report.addFail(ManifestFilename, "stage_order", expectedStage.name+" stage is missing from manifest")
@@ -436,6 +445,15 @@ func validateWorkspaceManifest(workspace Manifest, report *ValidationReport) {
 		stage := workspace.Stages[i]
 		validateExpectedStage(expectedStage.name, expectedStage.artifact, stage, report)
 	}
+}
+
+func manifestHasStage(workspace Manifest, name string) bool {
+	for _, stage := range workspace.Stages {
+		if stage.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 func validateExpectedStage(name string, artifact string, stage ManifestStage, report *ValidationReport) {
@@ -456,7 +474,9 @@ func validateWorkspaceReferences(workspace workspaceArtifacts, report *Validatio
 	components := componentNameSet(workspace.HighLevelDesign)
 	validateAPIReferences(workspace.API, requirements, entities, report)
 	validateDesignReferences(workspace.HighLevelDesign, requirements, report)
-	validateDeepDiveReferences(workspace.DeepDives, requirements, report)
+	if workspace.HasDeepDives {
+		validateDeepDiveReferences(workspace.DeepDives, requirements, report)
+	}
 	validateDiagramReferences(workspace.Diagram, components, report)
 }
 

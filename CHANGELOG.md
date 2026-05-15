@@ -13,11 +13,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workflow commands for generating, validating, rendering, repairing, and resuming staged design artifacts.
 - Deterministic Markdown and Mermaid outputs from validated workflow YAML artifacts.
 - Prompt and repair-contract hardening from a real Bitly-style OpenCode MVP run.
+- Makefile aliases for local bin builds and global installation
+- Optional deep-dives workflow stage via --deep-dives
 
 ### Fixed
 
 - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
 - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion
+- Mermaid SVG output now uses native text labels for better viewer compatibility
+- Workspace validation accepts default designs without deep dives
 
 ## [0.0.1] - 2026-01-01
 

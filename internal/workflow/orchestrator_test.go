@@ -43,8 +43,8 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 		t.Fatalf("running workflow: %v", err)
 	}
 
-	if len(fake.calls) != 6 {
-		t.Fatalf("agent calls = %d, want 6", len(fake.calls))
+	if len(fake.calls) != 5 {
+		t.Fatalf("agent calls = %d, want 5", len(fake.calls))
 	}
 	for _, call := range fake.calls {
 		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || !call.opts.Quiet {
@@ -129,8 +129,8 @@ func TestOrchestratorRepairsInvalidStageOutput(t *testing.T) {
 		t.Fatalf("running workflow: %v", err)
 	}
 
-	if len(fake.calls) != 7 {
-		t.Fatalf("agent calls = %d, want 7", len(fake.calls))
+	if len(fake.calls) != 6 {
+		t.Fatalf("agent calls = %d, want 6", len(fake.calls))
 	}
 	assertContains(t, fake.calls[1].prompt, "Stage: requirements")
 	assertContains(t, fake.calls[1].prompt, "Validation errors to fix:")
@@ -213,8 +213,8 @@ func TestOrchestratorResumeFromStagePreservesEarlierValidatedArtifacts(t *testin
 		t.Fatalf("running workflow: %v", err)
 	}
 
-	if len(fake.calls) != 4 {
-		t.Fatalf("agent calls = %d, want 4", len(fake.calls))
+	if len(fake.calls) != 3 {
+		t.Fatalf("agent calls = %d, want 3", len(fake.calls))
 	}
 	assertContains(t, fake.calls[0].prompt, "Write ONLY `03-api.yaml`")
 	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.RequirementsFilename), "FR-001")
