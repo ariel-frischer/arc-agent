@@ -136,6 +136,10 @@ func TestValidateCommandNoMermaidSkipsMermaidCLIOnly(t *testing.T) {
 	dir := copyWorkspaceForValidateCommand(t, filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"))
 	writeValidateCommandFile(t, filepath.Join(dir, arcagent.DiagramFilename), `schema_version: "1.0"
 title: Unknown Component Diagram
+intent:
+  purpose: Show the single core left-to-right architecture.
+  constraints:
+    - Keep one simple flowchart LR view.
 description: |
   Shows a diagram that references a missing high-level design component.
 mermaid: |
