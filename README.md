@@ -207,6 +207,11 @@ arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 ```
 
+`agent doctor` also reports render dependency coverage. Built-in render formats
+(`markdown`, `mermaid`, and editable `excalidraw`) are always listed. Optional
+image formats report `mmdc` and `excalirender` availability, versions when the
+tools expose them, supported formats, and install commands.
+
 If a workflow stops after repair is exhausted, run `arc-agent validate` against
 the workspace or failed artifact, fix the reported YAML issue, then resume with
 `arc-agent new --from-stage <stage>`.

@@ -156,17 +156,10 @@ func TestAgentRunConfigFlagBeatsEnvironmentPath(t *testing.T) {
 
 func TestAgentDoctorUsesConfiguredAgentCommand(t *testing.T) {
 	binDir := t.TempDir()
-	writeCLIFile(t, filepath.Join(binDir, "opencode-wrapper"), `#!/bin/sh
-case "$1" in
-  --version) echo "opencode-wrapper 1.2.3" ;;
-  models) echo "opencode/minimax-m2.5-free" ;;
-  *) exit 2 ;;
-esac
-`)
-	if err := os.Chmod(filepath.Join(binDir, "opencode-wrapper"), 0o755); err != nil {
-		t.Fatalf("chmod fake opencode: %v", err)
-	}
+	writeFakeOpenCode(t, filepath.Join(binDir, "opencode-wrapper"), "opencode-wrapper 1.2.3")
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv(config.EnvConfigPath, "")
+	t.Setenv(config.EnvAgentCommand, "")
 
 	configDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", configDir)
@@ -183,6 +176,98 @@ esac
 	}
 	if !strings.Contains(output.String(), "command: opencode-wrapper") {
 		t.Fatalf("output %q missing configured agent command", output.String())
+	}
+}
+
+func TestAgentDoctorReportsMissingRenderDependencies(t *testing.T) {
+	binDir := t.TempDir()
+	writeFakeOpenCode(t, filepath.Join(binDir, "opencode"), "opencode 1.2.3")
+	t.Setenv("PATH", binDir)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(config.EnvConfigPath, "")
+	t.Setenv(config.EnvAgentCommand, "")
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	cmd.SetOut(&output)
+	cmd.SetErr(&output)
+
+	if err := runAgentDoctor(cmd, nil); err != nil {
+		t.Fatalf("agent doctor: %v", err)
+	}
+
+	rendered := output.String()
+	for _, want := range []string{
+		"render formats: markdown, mermaid, excalidraw",
+		"render dependency mmdc: missing",
+		"enables: svg, png, excalidraw SVG layout",
+		"install: npm install -g @mermaid-js/mermaid-cli",
+		"render dependency excalirender: missing",
+		"enables: excalidraw-svg, excalidraw-png",
+		"install: curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("output %q missing %q", rendered, want)
+		}
+	}
+}
+
+func TestAgentDoctorReportsRenderDependencyVersions(t *testing.T) {
+	binDir := t.TempDir()
+	writeFakeOpenCode(t, filepath.Join(binDir, "opencode"), "opencode 1.2.3")
+	writeVersionCommand(t, filepath.Join(binDir, "mmdc"), "10.9.1")
+	writeVersionCommand(t, filepath.Join(binDir, "excalirender"), "excalirender 0.4.0")
+	t.Setenv("PATH", binDir)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(config.EnvConfigPath, "")
+	t.Setenv(config.EnvAgentCommand, "")
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	cmd.SetOut(&output)
+	cmd.SetErr(&output)
+
+	if err := runAgentDoctor(cmd, nil); err != nil {
+		t.Fatalf("agent doctor: %v", err)
+	}
+
+	rendered := output.String()
+	for _, want := range []string{
+		"render dependency mmdc: available (10.9.1)",
+		"render dependency excalirender: available (excalirender 0.4.0)",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("output %q missing %q", rendered, want)
+		}
+	}
+}
+
+func writeFakeOpenCode(t *testing.T, path string, version string) {
+	t.Helper()
+	writeCLIFile(t, path, `#!/bin/sh
+case "$1" in
+  --version) echo "`+version+`" ;;
+  models) echo "opencode/minimax-m2.5-free" ;;
+  *) exit 2 ;;
+esac
+`)
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatalf("chmod fake opencode: %v", err)
+	}
+}
+
+func writeVersionCommand(t *testing.T, path string, version string) {
+	t.Helper()
+	writeCLIFile(t, path, `#!/bin/sh
+case "$1" in
+  --version) echo "`+version+`" ;;
+  *) exit 2 ;;
+esac
+`)
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatalf("chmod fake version command: %v", err)
 	}
 }
 

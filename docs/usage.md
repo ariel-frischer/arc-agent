@@ -238,9 +238,16 @@ block regeneration.
 Use the low-level agent command to isolate OpenCode issues:
 
 ```bash
+arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 arc-agent agent run "Design a URL shortener like Bitly" --max-steps 3
 ```
+
+`agent doctor` checks the configured OpenCode runner and optional render
+dependencies. It lists always-available render formats (`markdown`, `mermaid`,
+and `excalidraw`) plus `mmdc` and `excalirender` status. Missing tools include
+the formats they enable and an install hint. Available tools include a version
+when their `--version` command succeeds.
 
 If a workflow stops after repair is exhausted:
 

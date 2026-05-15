@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Optional excalirender-backed image exports for diagram.excalidraw.svg and diagram.excalidraw.png.
 - Opt-in new_render_excalidraw config and arc-agent new --render-excalidraw flag for automatic diagram.excalidraw and diagram.excalidraw.png output.
 - Add GitLab CI quality gates for tests, lint, build, and GoReleaser snapshot dry-run.
+- agent doctor now reports Mermaid and Excalidraw render dependency availability, versions when available, supported formats, and install hints.
 
 ### Fixed
 
