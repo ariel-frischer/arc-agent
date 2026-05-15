@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
@@ -57,6 +58,9 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	if request.Model != "kimi-k2.6" {
 		t.Fatalf("model = %q", request.Model)
 	}
+	if request.MaxTokens != defaultDirectMaxTokens {
+		t.Fatalf("max tokens = %d, want %d", request.MaxTokens, defaultDirectMaxTokens)
+	}
 	if request.ResponseFormat.Type != "json_schema" || request.ResponseFormat.JSONSchema.Name != "requirements" {
 		t.Fatalf("unexpected response format: %+v", request.ResponseFormat)
 	}
@@ -69,6 +73,13 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	}
 	if !report.Valid() {
 		t.Fatalf("requirements should validate: %s", report.Error())
+	}
+}
+
+func TestDirectRunnerDefaultTimeoutAllowsLargeStagesMoreTime(t *testing.T) {
+	runner := NewDirectRunner(DirectRunnerOptions{})
+	if runner.client.Timeout != defaultDirectTimeout {
+		t.Fatalf("timeout = %s, want %s", runner.client.Timeout, defaultDirectTimeout)
 	}
 }
 
@@ -169,3 +180,22 @@ func (timeoutError) Timeout() bool   { return true }
 func (timeoutError) Temporary() bool { return true }
 
 var _ net.Error = timeoutError{}
+
+func TestAppendDirectRequestLogWritesMetadata(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "attempt.log")
+	appendDirectRequestLog(path, directRequestLogEntry{
+		Endpoint:    "https://opencode.ai/zen/go/v1/chat/completions?secret=nope",
+		Model:       "kimi-k2.6",
+		MaxTokens:   12000,
+		Temperature: 0,
+		HTTPTimeout: 5 * time.Minute,
+		RequestSize: 42,
+		PromptSize:  21,
+	})
+
+	assertWorkflowFileContains(t, path, "direct request:")
+	assertWorkflowFileContains(t, path, "endpoint: https://opencode.ai/zen/go/v1/chat/completions")
+	assertWorkflowFileContains(t, path, "model: kimi-k2.6")
+	assertWorkflowFileContains(t, path, "http_timeout: 5m0s")
+	assertWorkflowFileContains(t, path, "request_bytes: 42")
+}

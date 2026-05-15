@@ -168,7 +168,7 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) (err error) {
 				return err
 			}
 		}
-		result, err := runStage(ctx, plan, runner, stage, &manifest)
+		result, err := runStage(ctx, plan, runner, stage, &manifest, out)
 		if err != nil {
 			err = fmt.Errorf("stage %s failed (%s): %w", stage.Name, stage.ArtifactPath, err)
 			if plan.AgentOutput {
@@ -389,6 +389,16 @@ func printStageStart(w io.Writer, stage StageDefinition) error {
 	return err
 }
 
+func printStageAttempt(w io.Writer, stage StageDefinition, attempt int, maxAttempts int, model string) error {
+	_, err := fmt.Fprintf(w, "%s %s attempt %d/%d (model: %s)\n", workflowStatus(color.FgCyan, "TRY"), stage.Name, attempt+1, maxAttempts, model)
+	return err
+}
+
+func printStageRetry(w io.Writer, stage StageDefinition, nextAttempt int, maxAttempts int, reason error) error {
+	_, err := fmt.Fprintf(w, "%s %s attempt %d/%d after: %v\n", workflowStatus(color.FgYellow, "RETRY"), stage.Name, nextAttempt+1, maxAttempts, reason)
+	return err
+}
+
 func printStageComplete(w io.Writer, stage StageDefinition) error {
 	_, err := fmt.Fprintf(w, "%s %s\n", workflowStatus(color.FgGreen, "OK"), stage.Name)
 	return err
@@ -400,7 +410,7 @@ func printStageFailed(w io.Writer, stage StageDefinition, stageErr error) error 
 }
 
 func printRunSummary(w io.Writer, summary runSummary) error {
-	if _, err := fmt.Fprintln(w, workflowStatus(color.FgCyan, "summary:")); err != nil {
+	if _, err := fmt.Fprintln(w, workflowStatus(color.FgCyan, "SUMMARY:")); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(w, "%s %s\n", workflowLabel("workspace:"), summary.workspace); err != nil {
@@ -510,6 +520,7 @@ func runStage(
 	runner AgentRunner,
 	stage StageDefinition,
 	manifest *arcagent.Manifest,
+	out io.Writer,
 ) (stageRunResult, error) {
 	result := stageRunResult{name: stage.Name}
 	if err := SetStageRunning(manifest, stage.Name); err != nil {
@@ -519,7 +530,7 @@ func runStage(
 		return result, err
 	}
 
-	attempts, validationErrors, err := executeStageWithRepair(ctx, plan, runner, stage)
+	attempts, validationErrors, err := executeStageWithRepair(ctx, plan, runner, stage, out)
 	result.retries = retryCount(attempts)
 	result.errors = validationErrors
 	if err != nil {
@@ -549,9 +560,11 @@ func executeStageWithRepair(
 	plan PlanResult,
 	runner AgentRunner,
 	stage StageDefinition,
+	out io.Writer,
 ) (int, int, error) {
 	attempts := 0
 	validationErrors := 0
+	maxAttempts := plan.MaxRetries + 1
 	for attempt := 0; attempt <= plan.MaxRetries; attempt++ {
 		attempts++
 		prompt, err := stagePromptForAttempt(stage, plan, attempt)
@@ -562,6 +575,12 @@ func executeStageWithRepair(
 		if err != nil {
 			return attempts, validationErrors, err
 		}
+		if plan.AgentOutput {
+			if err := printStageAttempt(out, stage, attempt, maxAttempts, modelForAttempt(plan, attempt)); err != nil {
+				return attempts, validationErrors, err
+			}
+		}
+		started := time.Now()
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
 			Model:        modelForAttempt(plan, attempt),
 			WorkDir:      plan.Workspace,
@@ -572,19 +591,40 @@ func executeStageWithRepair(
 			CodexOutput:  plan.CodexOutput,
 			CleanOutput:  plan.CleanOutput,
 		}); err != nil {
+			elapsed := time.Since(started)
+			retryable := isRetryableRunError(err) && attempt < plan.MaxRetries
+			_ = appendStageRunLog(logPath, stageRunLogEntry{
+				Elapsed:   elapsed,
+				Error:     err,
+				Retryable: retryable,
+				Next:      retryable,
+			})
 			if isRetryableRunError(err) && attempt < plan.MaxRetries {
 				validationErrors++
+				if plan.AgentOutput {
+					if err := printStageRetry(out, stage, attempt+1, maxAttempts, err); err != nil {
+						return attempts, validationErrors, err
+					}
+				}
 				continue
 			}
 			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}
 		if err := validateGeneratedArtifact(plan.Workspace, stage); err == nil {
+			_ = appendStageRunLog(logPath, stageRunLogEntry{Elapsed: time.Since(started)})
 			return attempts, validationErrors, nil
 		} else if attempt == plan.MaxRetries {
 			validationErrors++
+			_ = appendStageRunLog(logPath, stageRunLogEntry{Elapsed: time.Since(started), Error: err})
 			return attempts, validationErrors, err
 		} else {
 			validationErrors++
+			_ = appendStageRunLog(logPath, stageRunLogEntry{Elapsed: time.Since(started), Error: err, Retryable: true, Next: true})
+			if plan.AgentOutput {
+				if err := printStageRetry(out, stage, attempt+1, maxAttempts, err); err != nil {
+					return attempts, validationErrors, err
+				}
+			}
 		}
 	}
 	return attempts, validationErrors, nil
@@ -607,11 +647,41 @@ func initializeStageRunLog(plan PlanResult, stage StageDefinition, attempt int, 
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
 		return "", fmt.Errorf("creating run log directory: %w", err)
 	}
-	content := fmt.Sprintf("stage: %s\nartifact: %s\nattempt: %d\nmodel: %s\n\nprompt:\n%s\n\nagent output:\n", stage.Name, stage.ArtifactPath, attempt+1, modelForAttempt(plan, attempt), prompt)
+	content := fmt.Sprintf("stage: %s\nartifact: %s\nattempt: %d\nmax_attempts: %d\nmodel: %s\nstarted_at: %s\n\nprompt:\n%s\n\nagent output:\n", stage.Name, stage.ArtifactPath, attempt+1, plan.MaxRetries+1, modelForAttempt(plan, attempt), time.Now().Format(time.RFC3339Nano), prompt)
 	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
 		return "", fmt.Errorf("writing run log %s: %w", logPath, err)
 	}
 	return logPath, nil
+}
+
+type stageRunLogEntry struct {
+	Elapsed   time.Duration
+	Error     error
+	Retryable bool
+	Next      bool
+}
+
+func appendStageRunLog(path string, entry stageRunLogEntry) error {
+	if path == "" {
+		return nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n\nrun result:\nfinished_at: %s\nelapsed: %s\n", time.Now().Format(time.RFC3339Nano), entry.Elapsed.Round(time.Millisecond))
+	if entry.Error == nil {
+		b.WriteString("status: ok\n")
+	} else {
+		b.WriteString("status: error\n")
+		fmt.Fprintf(&b, "retryable: %t\nretry_scheduled: %t\nerror: %s\n", entry.Retryable, entry.Next, entry.Error)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	_, err = f.WriteString(b.String())
+	return err
 }
 
 func modelForAttempt(plan PlanResult, attempt int) string {

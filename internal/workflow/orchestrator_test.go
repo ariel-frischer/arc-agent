@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -238,7 +239,7 @@ func TestOrchestratorPrintsStageDividersAndColoredStatus(t *testing.T) {
 	assertContains(t, output, "\x1b[")
 	assertContains(t, output, "RUN")
 	assertContains(t, output, "OK")
-	assertContains(t, output, "\x1b[36;1msummary:\x1b[0;22m")
+	assertContains(t, output, "\x1b[36;1mSUMMARY:\x1b[0;22m")
 	assertContains(t, output, "\x1b[1mworkspace:\x1b[22m")
 	assertContains(t, output, "\x1b[1mfiles:\x1b[22m")
 }
@@ -276,7 +277,7 @@ func TestOrchestratorPrintsRunSummary(t *testing.T) {
 	}
 
 	output := out.String()
-	assertContains(t, output, "summary:")
+	assertContains(t, output, "SUMMARY:")
 	assertContains(t, output, "workspace: "+dir)
 	assertContains(t, output, "files:")
 	assertContains(t, output, "- 01-requirements.yaml")
@@ -392,7 +393,7 @@ func TestOrchestratorUsesRepairModelOnlyForRepairAttempts(t *testing.T) {
 		t.Fatalf("planning workflow: %v", err)
 	}
 
-	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements))
+	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements), io.Discard)
 	if err != nil {
 		t.Fatalf("running stage with repair: %v", err)
 	}
@@ -431,7 +432,7 @@ func TestOrchestratorRetriesRetryableRunError(t *testing.T) {
 		t.Fatalf("planning workflow: %v", err)
 	}
 
-	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements))
+	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements), io.Discard)
 	if err != nil {
 		t.Fatalf("running stage with retryable error: %v", err)
 	}
@@ -442,6 +443,38 @@ func TestOrchestratorRetriesRetryableRunError(t *testing.T) {
 	if len(fake.calls) != 2 {
 		t.Fatalf("agent calls = %d, want 2", len(fake.calls))
 	}
+}
+
+func TestOrchestratorPrintsAttemptAndRetryVisibility(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.ManifestFilename)
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename: filepath.Join(source, arcagent.RequirementsFilename),
+		},
+		runErrors: []error{RetryableRunError{Err: fmt.Errorf("direct runner response content was empty")}},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design a URL shortener like Bitly",
+		Out:        dir,
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	_, _, err = executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements), &out)
+	if err != nil {
+		t.Fatalf("running stage with retryable error: %v", err)
+	}
+
+	output := out.String()
+	assertContains(t, output, "TRY requirements attempt 1/2")
+	assertContains(t, output, "RETRY requirements attempt 2/2 after:")
+	assertContains(t, output, "TRY requirements attempt 2/2")
 }
 
 func TestOrchestratorStopsAfterExhaustedRepair(t *testing.T) {

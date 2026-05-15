@@ -39,6 +39,10 @@ func TestOrchestratorWritesRunLogForEachStageAttempt(t *testing.T) {
 	}
 	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "Write ONLY `01-requirements.yaml`")
 	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "agent output:")
+	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "started_at:")
+	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "run result:")
+	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "elapsed:")
+	assertWorkflowFileContains(t, fake.calls[0].opts.LogPath, "status: ok")
 }
 
 func TestOrchestratorRepairsAPIWorkspaceReferenceFailuresAtAPIStage(t *testing.T) {

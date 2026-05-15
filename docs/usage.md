@@ -125,7 +125,7 @@ The dry run prints the workspace path, effective generation model, repair model,
 retry policy, timeout, effective permission policy, stage order, dependencies,
 and generated artifact paths.
 
-Successful generation runs end with a `summary:` block showing the workspace
+Successful generation runs end with a `SUMMARY:` block showing the workspace
 directory, files written during the run, stage count, total retries, and total
 validation errors that triggered repair attempts.
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,7 @@ const (
 	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
 	defaultDirectMaxTokens   = 12000
 	defaultDirectTemperature = 0
+	defaultDirectTimeout     = 5 * time.Minute
 )
 
 type DirectRunnerOptions struct {
@@ -84,7 +86,7 @@ func NewDirectRunner(opts DirectRunnerOptions) DirectRunner {
 	}
 	client := opts.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
+		client = &http.Client{Timeout: defaultDirectTimeout}
 	}
 	return DirectRunner{
 		apiKey:   strings.TrimSpace(opts.APIKey),
@@ -164,6 +166,15 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	if err != nil {
 		return fmt.Errorf("encoding direct request: %w", err)
 	}
+	appendDirectRequestLog(opts.LogPath, directRequestLogEntry{
+		Endpoint:    r.endpoint,
+		Model:       directModel(opts.Model),
+		MaxTokens:   defaultDirectMaxTokens,
+		Temperature: defaultDirectTemperature,
+		HTTPTimeout: r.client.Timeout,
+		RequestSize: len(body),
+		PromptSize:  len(prompt),
+	})
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.endpoint, bytes.NewReader(body))
 	if err != nil {
@@ -203,6 +214,37 @@ func directTransportError(err error) error {
 		return wrapped
 	}
 	return RetryableRunError{Err: wrapped}
+}
+
+type directRequestLogEntry struct {
+	Endpoint    string
+	Model       string
+	MaxTokens   int
+	Temperature float64
+	HTTPTimeout time.Duration
+	RequestSize int
+	PromptSize  int
+}
+
+func appendDirectRequestLog(path string, entry directRequestLogEntry) {
+	if path == "" {
+		return
+	}
+	endpoint := entry.Endpoint
+	if parsed, err := url.Parse(entry.Endpoint); err == nil && parsed.Host != "" {
+		endpoint = parsed.Scheme + "://" + parsed.Host + parsed.EscapedPath()
+	}
+	var b strings.Builder
+	b.WriteString("\n\ndirect request:\n")
+	fmt.Fprintf(&b, "endpoint: %s\nmodel: %s\nmax_tokens: %d\ntemperature: %.2f\nhttp_timeout: %s\nrequest_bytes: %d\nprompt_bytes: %d\n", endpoint, entry.Model, entry.MaxTokens, entry.Temperature, entry.HTTPTimeout, entry.RequestSize, entry.PromptSize)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	_, _ = f.WriteString(b.String())
 }
 
 func directModel(model string) string {

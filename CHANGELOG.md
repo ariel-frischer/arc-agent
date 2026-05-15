@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stage prompts now include stronger per-stage quality guidance for requirements, entities, APIs, high-level design, deep dives, and diagrams.
 - Direct structured-output workflow runner for arc-agent new via --runner direct and --direct, using OpenCode Go JSON schema responses and canonical YAML artifact writes.
 - arc-agent new now prints total elapsed time in successful run summaries and on failure output.
+- Workflow runs now print per-attempt TRY/RETRY lines and write attempt timing, retry, and direct request metadata into stage logs.
 
 ### Fixed
 
@@ -85,6 +86,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Claude-backed arc-agent new workflows now default to full agent permissions so non-interactive Claude Code runs can write artifacts.
 - Prompt rendering now includes explicit operating rules for instruction priority, source hierarchy, conflict handling, and private reasoning.
 - Stage and repair prompts now clarify context usage and success criteria while preserving validated artifact contracts.
+- Direct runner requests now use a longer default HTTP timeout for large structured-output stages.
+- Successful workflow summaries now use an uppercase SUMMARY header.
 
 ## [0.0.1] - 2026-01-01
 
