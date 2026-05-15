@@ -175,6 +175,60 @@ func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunDefaultsClaudeToFullPermissions(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	tests := map[string]struct {
+		args []string
+		want []string
+	}{
+		"claude defaults to full permissions": {
+			args: []string{
+				"--dry-run",
+				"--agent", "claude",
+				"Design chat",
+			},
+			want: []string{
+				"agent_permissions: full",
+				"agent_read_scope: all",
+				"agent_write_scope: all",
+				"agent_bash: allow",
+				"agent_web: allow",
+				"--dangerously-skip-permissions",
+			},
+		},
+		"explicit permission flag still wins": {
+			args: []string{
+				"--dry-run",
+				"--agent", "claude",
+				"--agent-permissions", "restricted",
+				"Design chat",
+			},
+			want: []string{
+				"agent_permissions: restricted",
+				"agent_read_scope: workspace",
+				"agent_write_scope: artifact",
+				"agent_bash: deny",
+				"agent_web: deny",
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			output, err := executeNewForTest(tt.args)
+			if err != nil {
+				t.Fatalf("new dry-run: %v\n%s", err, output)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(output, want) {
+					t.Fatalf("output %q missing %q", output, want)
+				}
+			}
+		})
+	}
+}
+
 func TestNewCommandDryRunCodexCommandUsesWorkspace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{

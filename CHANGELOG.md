@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Document arc-agent's staged YAML workflow advantages in the README.
 - Add the CLI ASCII banner to the README.
 - Clarify workflow prompt templates with arc-agent context, source-material boundaries, examples, and self-checks.
+- Claude-backed arc-agent new workflows now default to full agent permissions so non-interactive Claude Code runs can write artifacts.
 
 ## [0.0.1] - 2026-01-01
 

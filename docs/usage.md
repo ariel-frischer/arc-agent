@@ -16,7 +16,9 @@ Supported providers are `opencode`, `codex`, and `claude`. Codex uses
 `codex exec --json` by default and arc-agent formats the JSONL event stream
 into compact agent messages, command summaries, file changes, reasoning
 summaries, and useful tool labels. Set `codex_output.mode: full` to preserve
-Codex's native transcript. Claude Code uses `claude -p`.
+Codex's native transcript. Claude Code uses `claude -p`; for now,
+`arc-agent new --agent claude` defaults to full agent permissions so Claude can
+write artifacts non-interactively.
 
 Install the selected provider CLI and verify the configured model before
 running a full workflow:
@@ -70,7 +72,7 @@ Useful generation flags:
 | `--agent-output` | config or `true` | Stream provider stdout and stderr. |
 | `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
 | `--timeout` | config or `30m` | Maximum total workflow runtime. |
-| `--agent-permissions` | config or `restricted` | Permission profile: `restricted`, `workspace`, or `full`. |
+| `--agent-permissions` | config or `restricted` (`full` for Claude) | Permission profile: `restricted`, `workspace`, or `full`. |
 | `--agent-read-scope` | profile default | Read scope override: `workspace`, `repo`, or `all`. |
 | `--agent-write-scope` | profile default | Write scope override: `artifact`, `workspace`, `repo`, or `all`. |
 | `--agent-bash` | profile default | Bash permission override: `deny`, `ask`, or `allow`. |
@@ -84,6 +86,11 @@ Permission profiles:
 | `restricted` | Read the generated workspace, write only the current stage artifact, deny bash, deny web, deny external directories. |
 | `workspace` | Read/write the generated workspace, allow file listing/searching there, ask before bash, deny web and external directories. |
 | `full` | Allow broad read/write access, external directories, bash, web fetch, and web search for trusted runs. |
+
+Claude-backed `arc-agent new` runs use `full` when no `--agent-permissions` flag
+or config `agent_permissions` value is set. Pass `--agent-permissions
+restricted` or set `agent_permissions: restricted` to force the restricted
+profile for Claude.
 
 Use `--dry-run` to inspect the plan without creating generated artifacts:
 

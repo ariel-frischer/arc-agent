@@ -118,7 +118,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("resolving repo directory: %w", err)
 	}
 	accessPolicy, err := agent.ResolveAccessPolicy(agent.AccessPolicyOptions{
-		Profile:    agent.PermissionProfile(firstFlagOrConfig(cmd, "agent-permissions", newOptions.permissions, cfg.AgentPermissions)),
+		Profile:    selectedNewAgentPermissionProfile(cmd, agentName, cfg),
 		ReadScope:  agent.AccessScope(firstFlagOrConfig(cmd, "agent-read-scope", newOptions.readScope, cfg.AgentReadScope)),
 		WriteScope: agent.AccessScope(firstFlagOrConfig(cmd, "agent-write-scope", newOptions.writeScope, cfg.AgentWriteScope)),
 		Bash:       agent.PermissionAction(firstFlagOrConfig(cmd, "agent-bash", newOptions.bash, cfg.AgentBash)),
@@ -217,6 +217,17 @@ func firstFlagOrConfig(cmd *cobra.Command, name string, flagValue string, config
 		return flagValue
 	}
 	return configValue
+}
+
+func selectedNewAgentPermissionProfile(cmd *cobra.Command, agentName agent.Name, cfg *config.Config) agent.PermissionProfile {
+	profile := firstFlagOrConfig(cmd, "agent-permissions", newOptions.permissions, cfg.AgentPermissions)
+	if profile != "" {
+		return agent.PermissionProfile(profile)
+	}
+	if agentName == agent.NameClaude {
+		return agent.PermissionProfileFull
+	}
+	return ""
 }
 
 type newDryRunJSON struct {

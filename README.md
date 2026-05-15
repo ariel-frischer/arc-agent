@@ -68,7 +68,7 @@ By default, `arc-agent` uses OpenCode in non-interactive run mode:
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p`. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
+The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p`; for now, `arc-agent new --agent claude` defaults to full agent permissions so Claude can write artifacts non-interactively. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
 
 ## Design Workflow
 
@@ -84,7 +84,7 @@ arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
 arc-agent new "Design a URL shortener like Bitly" --from-stage api
 ```
 
-If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
+If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
 
 See [docs/usage.md](docs/usage.md) for the full flag and config reference.
 
