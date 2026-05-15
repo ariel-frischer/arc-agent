@@ -34,6 +34,23 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
 	}
+	if strings.Contains(output, "deep-dives -> 05-deep-dives.yaml") {
+		t.Fatalf("default dry-run should not include deep dives: %q", output)
+	}
+}
+
+func TestNewCommandIncludesDeepDivesWhenRequested(t *testing.T) {
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--deep-dives",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+	if !strings.Contains(output, "deep-dives -> 05-deep-dives.yaml") {
+		t.Fatalf("output %q missing deep-dives stage", output)
+	}
 }
 
 func TestNewCommandRejectsInvalidInput(t *testing.T) {
@@ -65,7 +82,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "dry-run"} {
+	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "deep-dives", "dry-run"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}

@@ -32,13 +32,43 @@ func TestPlanDerivesWorkspaceAndStageOrder(t *testing.T) {
 		StageEntities,
 		StageAPI,
 		StageHighLevelDesign,
+		StageDiagram,
+		StageAssemble,
+	}
+	assertStageNames(t, names, want)
+}
+
+func TestPlanIncludesDeepDivesWhenRequested(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt:           "Design a URL shortener like Bitly",
+		IncludeDeepDives: true,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	names := stageNames(plan.Stages)
+	want := []StageName{
+		StageManifest,
+		StageRequirements,
+		StageEntities,
+		StageAPI,
+		StageHighLevelDesign,
 		StageDeepDives,
 		StageDiagram,
 		StageAssemble,
 	}
+	assertStageNames(t, names, want)
+}
+
+func assertStageNames(t *testing.T, got []StageName, want []StageName) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("stage count = %d, want %d: %v", len(got), len(want), got)
+	}
 	for i, name := range want {
-		if names[i] != name {
-			t.Fatalf("stage %d = %q, want %q", i, names[i], name)
+		if got[i] != name {
+			t.Fatalf("stage %d = %q, want %q", i, got[i], name)
 		}
 	}
 }

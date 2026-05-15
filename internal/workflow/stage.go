@@ -24,7 +24,15 @@ type StageDefinition struct {
 	PromptTemplate  string
 }
 
+type WorkflowStageOptions struct {
+	IncludeDeepDives bool
+}
+
 func DefaultStages() []StageDefinition {
+	return WorkflowStages(WorkflowStageOptions{IncludeDeepDives: true})
+}
+
+func WorkflowStages(opts WorkflowStageOptions) []StageDefinition {
 	stages := []StageDefinition{
 		manifestStage(),
 		agentStage(StageRequirements, arcagent.RequirementsFilename, "requirements.md", StageManifest),
@@ -38,27 +46,36 @@ func DefaultStages() []StageDefinition {
 			StageEntities,
 			StageAPI,
 		),
-		agentStage(
-			StageDeepDives,
-			arcagent.DeepDivesFilename,
-			"deep_dives.md",
-			StageRequirements,
-			StageEntities,
-			StageAPI,
-			StageHighLevelDesign,
-		),
+	}
+
+	if opts.IncludeDeepDives {
+		stages = append(stages,
+			agentStage(
+				StageDeepDives,
+				arcagent.DeepDivesFilename,
+				"deep_dives.md",
+				StageRequirements,
+				StageEntities,
+				StageAPI,
+				StageHighLevelDesign,
+			),
+		)
+	}
+
+	diagramDependencies := []StageName{StageRequirements, StageEntities, StageAPI, StageHighLevelDesign}
+	if opts.IncludeDeepDives {
+		diagramDependencies = append(diagramDependencies, StageDeepDives)
+	}
+
+	stages = append(stages,
 		agentStage(
 			StageDiagram,
 			arcagent.DiagramFilename,
 			"diagram.md",
-			StageRequirements,
-			StageEntities,
-			StageAPI,
-			StageHighLevelDesign,
-			StageDeepDives,
+			diagramDependencies...,
 		),
 		assembleStage(),
-	}
+	)
 
 	return stages
 }

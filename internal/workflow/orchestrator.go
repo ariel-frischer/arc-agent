@@ -85,6 +85,7 @@ func initializeOrLoadManifest(plan PlanResult, toolVersion string) (arcagent.Man
 		ToolVersion: toolVersion,
 		Model:       plan.Model,
 		MaxSteps:    plan.MaxSteps,
+		Stages:      plan.Stages,
 	}), nil
 }
 

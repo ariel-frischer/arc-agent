@@ -98,16 +98,48 @@ type workspaceArtifacts struct {
 	HighLevelDesign HighLevelDesignArtifact
 	DeepDives       DeepDivesArtifact
 	Diagram         DiagramArtifact
+	HasDeepDives    bool
 }
 
 func loadWorkspace(path string, report *ValidationReport) (workspaceArtifacts, error) {
 	workspace := workspaceArtifacts{}
-	for _, spec := range SourceArtifacts {
-		if err := loadWorkspaceArtifact(path, spec.Filename, &workspace, report); err != nil {
+	if err := loadWorkspaceArtifact(path, ManifestFilename, &workspace, report); err != nil {
+		return workspaceArtifacts{}, err
+	}
+	if !report.Valid() {
+		return workspace, nil
+	}
+	for _, artifact := range requiredWorkspaceArtifacts(workspace.Manifest) {
+		if artifact == ManifestFilename {
+			continue
+		}
+		if err := loadWorkspaceArtifact(path, artifact, &workspace, report); err != nil {
 			return workspaceArtifacts{}, err
 		}
 	}
 	return workspace, nil
+}
+
+func requiredWorkspaceArtifacts(manifest Manifest) []string {
+	artifacts := []string{ManifestFilename}
+	for _, stage := range manifest.Stages {
+		if stage.Artifact == "" || stage.Artifact == ManifestFilename {
+			continue
+		}
+		if isSourceArtifact(stage.Artifact) {
+			artifacts = append(artifacts, stage.Artifact)
+		}
+	}
+	return artifacts
+}
+
+func isSourceArtifact(artifact string) bool {
+	for _, spec := range SourceArtifacts {
+		if spec.Filename == artifact {
+			return true
+		}
+	}
+	return false
 }
 
 func validateRenderedMermaid(workspacePath string, report *ValidationReport) {
@@ -153,6 +185,9 @@ func decodeWorkspaceArtifact(artifact string, data []byte, workspace *workspaceA
 	}
 	if err := yaml.Unmarshal(data, targets[artifact]); err != nil {
 		return fmt.Errorf("decoding validated artifact %s: %w", artifact, err)
+	}
+	if artifact == DeepDivesFilename {
+		workspace.HasDeepDives = true
 	}
 	return nil
 }

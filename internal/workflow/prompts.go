@@ -16,23 +16,25 @@ import (
 var promptTemplates embed.FS
 
 type PlanOptions struct {
-	Prompt     string
-	Out        string
-	Model      string
-	MaxSteps   int
-	MaxRetries int
-	FromStage  string
+	Prompt           string
+	Out              string
+	Model            string
+	MaxSteps         int
+	MaxRetries       int
+	FromStage        string
+	IncludeDeepDives bool
 }
 
 type PlanResult struct {
-	Prompt     string
-	Workspace  string
-	Slug       string
-	Model      string
-	MaxSteps   int
-	MaxRetries int
-	FromStage  StageName
-	Stages     []StageDefinition
+	Prompt           string
+	Workspace        string
+	Slug             string
+	Model            string
+	MaxSteps         int
+	MaxRetries       int
+	FromStage        StageName
+	Stages           []StageDefinition
+	IncludeDeepDives bool
 }
 
 type PromptOptions struct {
@@ -59,14 +61,15 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	}
 
 	return PlanResult{
-		Prompt:     prompt,
-		Workspace:  workspace,
-		Slug:       slug,
-		Model:      agent.EffectiveModel(opts.Model),
-		MaxSteps:   agent.EffectiveMaxSteps(opts.MaxSteps),
-		MaxRetries: effectiveMaxRetries(opts.MaxRetries),
-		FromStage:  fromStage,
-		Stages:     DefaultStages(),
+		Prompt:           prompt,
+		Workspace:        workspace,
+		Slug:             slug,
+		Model:            agent.EffectiveModel(opts.Model),
+		MaxSteps:         agent.EffectiveMaxSteps(opts.MaxSteps),
+		MaxRetries:       effectiveMaxRetries(opts.MaxRetries),
+		FromStage:        fromStage,
+		Stages:           WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
+		IncludeDeepDives: opts.IncludeDeepDives,
 	}, nil
 }
 

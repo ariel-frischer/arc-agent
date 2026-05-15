@@ -25,6 +25,7 @@ type ManifestOptions struct {
 	ToolVersion string
 	Model       string
 	MaxSteps    int
+	Stages      []StageDefinition
 }
 
 func NewManifest(opts ManifestOptions) arcagent.Manifest {
@@ -43,7 +44,7 @@ func NewManifest(opts ManifestOptions) arcagent.Manifest {
 			Model:    agent.EffectiveModel(opts.Model),
 			MaxSteps: agent.EffectiveMaxSteps(opts.MaxSteps),
 		},
-		Stages: initialManifestStages(),
+		Stages: initialManifestStages(opts.Stages),
 	}
 }
 
@@ -91,8 +92,10 @@ func StageStatus(manifest arcagent.Manifest, name StageName) (string, error) {
 	return manifest.Stages[index].Status, nil
 }
 
-func initialManifestStages() []arcagent.ManifestStage {
-	stages := DefaultStages()
+func initialManifestStages(stages []StageDefinition) []arcagent.ManifestStage {
+	if len(stages) == 0 {
+		stages = WorkflowStages(WorkflowStageOptions{})
+	}
 	items := make([]arcagent.ManifestStage, 0, len(stages)-1)
 	for _, stage := range stages {
 		if stage.Name == StageAssemble {

@@ -25,6 +25,7 @@ var newOptions = struct {
 	maxSteps   int
 	maxRetries int
 	fromStage  string
+	deepDives  bool
 	dryRun     bool
 	timeout    time.Duration
 }{}
@@ -35,6 +36,7 @@ func init() {
 	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 8)")
 	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
+	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
 	newCmd.Flags().DurationVar(&newOptions.timeout, "timeout", 30*time.Minute, "maximum workflow runtime")
 }
@@ -53,12 +55,13 @@ func runNew(cmd *cobra.Command, args []string) error {
 		maxSteps = cfg.MaxSteps
 	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
-		Prompt:     args[0],
-		Out:        newOptions.out,
-		Model:      firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
-		MaxSteps:   maxSteps,
-		MaxRetries: newOptions.maxRetries,
-		FromStage:  newOptions.fromStage,
+		Prompt:           args[0],
+		Out:              newOptions.out,
+		Model:            firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
+		MaxSteps:         maxSteps,
+		MaxRetries:       newOptions.maxRetries,
+		FromStage:        newOptions.fromStage,
+		IncludeDeepDives: newOptions.deepDives,
 	})
 	if err != nil {
 		return err
@@ -80,6 +83,7 @@ func resetNewOptions() {
 	newOptions.maxSteps = 0
 	newOptions.maxRetries = 1
 	newOptions.fromStage = ""
+	newOptions.deepDives = false
 	newOptions.dryRun = false
 	newOptions.timeout = 30 * time.Minute
 }

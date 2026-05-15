@@ -140,6 +140,34 @@ func TestValidateWorkspaceRejectsInvalidRenderedMermaidFile(t *testing.T) {
 	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
 }
 
+func TestValidateWorkspaceAcceptsWorkspaceWithoutDeepDives(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	if err := os.Remove(filepath.Join(dir, DeepDivesFilename)); err != nil {
+		t.Fatalf("removing deep dives: %v", err)
+	}
+	manifest := readFile(t, filepath.Join(dir, ManifestFilename))
+	manifest = strings.Replace(manifest, `  - name: deep-dives
+    status: complete
+    artifact: 05-deep-dives.yaml
+    dependencies:
+      - requirements
+      - entities
+      - api
+      - high-level-design
+`, "", 1)
+	manifest = strings.Replace(manifest, `      - deep-dives
+`, "", 1)
+	writeFile(t, filepath.Join(dir, ManifestFilename), manifest)
+
+	report, err := ValidateWorkspace(dir)
+	if err != nil {
+		t.Fatalf("validating workspace: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("expected workspace without deep dives to be valid, got %#v", report.Results)
+	}
+}
+
 func TestValidateWorkspaceSourcesIgnoresStaleRenderedMermaidFile(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, MermaidFilename), `flowchart LR

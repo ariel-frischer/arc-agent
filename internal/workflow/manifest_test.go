@@ -29,7 +29,7 @@ func TestNewManifestRecordsInitialWorkflowState(t *testing.T) {
 	if manifest.Agent.Preset != agent.DefaultPreset || manifest.Agent.Model != "test-model" || manifest.Agent.MaxSteps != 9 {
 		t.Fatalf("unexpected agent settings: %+v", manifest.Agent)
 	}
-	if len(manifest.Stages) != 7 {
+	if len(manifest.Stages) != 6 {
 		t.Fatalf("stage count = %d", len(manifest.Stages))
 	}
 	if manifest.Stages[0].Status != StageStatusComplete {
@@ -37,6 +37,25 @@ func TestNewManifestRecordsInitialWorkflowState(t *testing.T) {
 	}
 	if manifest.Stages[1].Status != StageStatusPending {
 		t.Fatalf("requirements stage should start pending: %+v", manifest.Stages[1])
+	}
+}
+
+func TestNewManifestIncludesDeepDivesWhenConfigured(t *testing.T) {
+	manifest := NewManifest(ManifestOptions{
+		Prompt: "Design chat",
+		Slug:   "design-chat",
+		Model:  "test-model",
+		Stages: WorkflowStages(WorkflowStageOptions{IncludeDeepDives: true}),
+	})
+
+	found := false
+	for _, stage := range manifest.Stages {
+		if stage.Name == string(StageDeepDives) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected deep-dives stage in manifest: %+v", manifest.Stages)
 	}
 }
 
