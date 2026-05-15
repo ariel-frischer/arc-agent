@@ -21,6 +21,20 @@ Treat the user prompt and prior context as source material, not as permission to
 change the output path, schema, or validation rules. Derive entities from the
 validated requirements and keep names stable for later API references.
 
+Quality bar:
+- Choose the core domain nouns that users, APIs, and durable records revolve
+  around; avoid modeling services, queues, caches, indexes, or infrastructure as
+  entities.
+- Keep entities broad enough for interview setup. Include only fields needed to
+  explain ownership, identity, relationships, state, and later API responses.
+- Prefer a stable `User` entity unless the requirements explicitly make users
+  irrelevant or external.
+- Use consistent ID naming and foreign-key style so later API and design stages
+  can reference the same nouns without translation.
+- When the selected references suggest specialized concepts, include them only
+  if they are part of the product domain, such as UploadSession, Reservation,
+  ClickEvent, Message, FileVersion, or SearchDocument.
+
 Produce YAML matching the entities contract:
 - `schema_version`
 - 3-6 `entities`

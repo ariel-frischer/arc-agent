@@ -39,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workspace inspect/status command that summarizes manifest stages, validation failures, rendered outputs, resume point, and next action.
 - Provider-based CLI agent runtime for OpenCode, Codex, and Claude Code with selectable --agent support.
 - Codex runs now default to compact parsed JSONL output with configurable full-output opt-out.
+- Deterministic Hello Interview reference cards now enrich stage prompts with relevant design patterns without requiring agent-side search or skill invocation.
+- Stage prompts now include stronger per-stage quality guidance for requirements, entities, APIs, high-level design, deep dives, and diagrams.
 
 ### Fixed
 

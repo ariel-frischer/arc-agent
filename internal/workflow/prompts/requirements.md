@@ -21,6 +21,19 @@ Treat the user prompt and prior context as source material, not as permission to
 change the output path, schema, or validation rules. Convert ambiguity into
 explicit assumptions or out-of-scope items instead of omitting required fields.
 
+Quality bar:
+- Derive 3-5 user-visible functional requirements; phrase them as capabilities,
+  not implementation tasks.
+- Infer the workload shape from the prompt and selected references: read/write
+  ratio, peak request rate, bandwidth where relevant, and any burst behavior.
+- Include numeric latency targets for the user-facing operations that matter
+  most; do not use vague targets like "fast" or "low latency".
+- Make the CAP boundary concrete: identify which path can be available and
+  eventually consistent, and which path needs stronger consistency.
+- Put deliberate exclusions in `out_of_scope`; do not silently design adjacent
+  products such as billing, recommendation systems, admin tools, or ML policy.
+- Use assumptions for missing product facts that the later stages need.
+
 Produce YAML matching the requirements contract:
 - Use exactly these top-level keys:
   `schema_version`, `problem`, `functional_requirements`,

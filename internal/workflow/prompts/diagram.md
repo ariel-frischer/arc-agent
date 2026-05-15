@@ -21,6 +21,19 @@ Treat the user prompt and prior context as source material, not as permission to
 change the output path, schema, or validation rules. Reuse exact component names
 from the high-level design when filling `referenced_components`.
 
+Quality bar:
+- Render one readable left-to-right architecture view, not multiple diagrams or
+  a dense implementation map.
+- Make the primary user/API flow obvious from left to right, then add async
+  paths separately with clear labels.
+- Number labels to match functional requirements where it improves scanability.
+- Show the components implied by selected references when they are part of the
+  validated high-level design: cache, CDN, queue, worker, object storage,
+  search index, reservation store, pub/sub, or reconciliation worker.
+- Preserve source-of-truth relationships visually: caches and indexes should
+  have fallback or update paths, not appear as independent authorities.
+- Prefer short edge labels that describe intent, not raw URLs or payload shapes.
+
 Produce YAML matching the diagram contract:
 - Use exactly these top-level keys: `schema_version`, `title`, `intent`,
   `description`, `mermaid`, `referenced_components`, and optional `notes`.

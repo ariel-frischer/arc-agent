@@ -21,6 +21,21 @@ Treat the user prompt and prior context as source material, not as permission to
 change the output path, schema, or validation rules. Reuse exact requirement IDs
 and entity names from prior artifacts.
 
+Quality bar:
+- Walk through functional requirements one by one and expose only the public
+  client-facing interface needed to satisfy each requirement.
+- Default to REST for product-style systems, but use gRPC, GraphQL, WebSocket,
+  or SSE only when the prompt or selected references make that interface
+  materially better.
+- Keep authentication/authorization implicit in headers or gateway policy unless
+  the prompt is specifically about auth; do not pass user identity in mutable
+  request bodies.
+- Use cursor pagination for list/read-history endpoints.
+- For long-running work, return `202` with an async status URL instead of
+  pretending the operation finishes synchronously.
+- Avoid internal service-to-service APIs, worker queue payloads, database
+  schemas, and nested request/response body specs.
+
 Produce YAML matching the API contract:
 - Use exactly these top-level keys: `schema_version`, `interface_style`,
   `endpoint_groups`.

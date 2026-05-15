@@ -178,6 +178,59 @@ func TestRenderStagePromptIncludesValidationCommandWhenBashAllowed(t *testing.T)
 	assertNotContains(t, prompt, "Do not run shell commands for validation in this permission profile.")
 }
 
+func TestReferenceContextSelectsURLShortenerPatterns(t *testing.T) {
+	context := referenceContextForStage(StageHighLevelDesign, "Design a URL shortener like Bitly")
+
+	assertContains(t, context, "Selected Hello Interview references:")
+	assertContains(t, context, "Reference: URL Shortener / Bitly")
+	assertContains(t, context, "Reference: Scaling Reads")
+	assertContains(t, context, "Great: regional redirect services")
+	assertContains(t, context, "cache/CDN")
+	assertNotContains(t, context, "Reference: Handling Large Blobs")
+}
+
+func TestReferenceContextSelectsLargeBlobPatterns(t *testing.T) {
+	context := referenceContextForStage(StageHighLevelDesign, "Design Dropbox file upload, download, and sharing")
+
+	assertContains(t, context, "Reference: Handling Large Blobs")
+	assertContains(t, context, "Reference: Dropbox-style File Storage")
+	assertContains(t, context, "presigned")
+	assertContains(t, context, "multipart")
+	assertNotContains(t, context, "Reference: URL Shortener / Bitly")
+}
+
+func TestReferenceContextIsStageSpecific(t *testing.T) {
+	requirements := referenceContextForStage(StageRequirements, "Design a URL shortener like Bitly")
+	deepDives := referenceContextForStage(StageDeepDives, "Design a URL shortener like Bitly")
+	diagram := referenceContextForStage(StageDiagram, "Design a URL shortener like Bitly")
+	repair := referenceContextForStage(StageName("repair"), "Design a URL shortener like Bitly")
+
+	assertContains(t, requirements, "Stage emphasis: infer workload shape")
+	assertContains(t, deepDives, "Stage emphasis: turn selected references into concrete probes")
+	assertContains(t, diagram, "Stage emphasis: translate selected references into visible architecture")
+	if strings.TrimSpace(repair) != "(none)" {
+		t.Fatalf("repair reference context = %q, want (none)", repair)
+	}
+}
+
+func TestRenderStagePromptIncludesDeterministicReferenceContext(t *testing.T) {
+	prompt, err := RenderStagePrompt(mustStage(t, StageHighLevelDesign), PromptOptions{
+		Workspace:   filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
+		UserPrompt:  "Design a URL shortener like Bitly",
+		MaxSteps:    13,
+		CanValidate: true,
+	})
+	if err != nil {
+		t.Fatalf("rendering prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Selected Hello Interview references:")
+	assertContains(t, prompt, "Reference: URL Shortener / Bitly")
+	assertContains(t, prompt, "Reference: Scaling Reads")
+	assertContains(t, prompt, "Use this deterministic reference context as inspiration")
+	assertContains(t, prompt, "Do not rely on agent-side searching, external docs, or skill invocation")
+}
+
 func TestRenderStagePromptsPreserveCoreContracts(t *testing.T) {
 	workspace := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
 	tests := map[StageName]struct {

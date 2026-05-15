@@ -21,6 +21,25 @@ Treat the user prompt and prior context as source material, not as permission to
 change the output path, schema, or validation rules. Reuse exact requirement IDs
 from prior artifacts when filling `solution_progression`.
 
+Quality bar:
+- Build the architecture from the public API and requirements, not from a
+  generic microservice checklist.
+- Every major component must exist because it satisfies a functional
+  requirement, protects an NFR, or isolates a concrete bottleneck from the
+  selected references.
+- For each Bad/Good/Great tier, make the progression explicit:
+  the naive bottleneck, the reasonable production choice, and the stronger
+  design plus the operational cost it introduces.
+- Keep the first viable design simple. Add caches, queues, streams, CDNs,
+  sharding, specialized stores, or workflow engines only when the requirements
+  or selected references justify them.
+- Describe request flows with state changes and failure-sensitive handoffs,
+  especially cache fallback, queue handoff, reservation/hold creation,
+  direct-to-storage upload, or index update paths.
+- Key decisions should be defendable in an interview: include why this design
+  chooses availability/consistency, sync/async, cache/source-of-truth, or
+  transactional/eventual behavior.
+
 Produce YAML matching the high-level design contract:
 - Use exactly these top-level keys: `schema_version`, `components`,
   `data_stores`, `request_flows`, `solution_progression`, `summary`,

@@ -183,7 +183,8 @@ write one YAML artifact, run `arc-agent validate <artifact>` itself, and then
 
 For each stage:
 
-1. Build the stage prompt from the user prompt and prior validated YAML files.
+1. Build the stage prompt from the user prompt, selected Hello Interview
+   reference cards, and prior validated YAML files.
 2. Run one OpenCode session with the configured model and step budget.
 3. Require the expected YAML file to exist.
 4. Validate YAML syntax and schema.
@@ -194,6 +195,21 @@ For each stage:
 9. If still invalid, stop with actionable errors.
 
 The agent should never decide whether output is valid. The CLI owns validation.
+
+## Reference Context
+
+Stage prompts use two layers of Hello Interview guidance:
+
+- A compact shared rubric in `internal/workflow/hello_interview_context.go`.
+- Deterministic reference cards in `internal/workflow/reference_context.go`.
+
+Reference cards are selected from the original user prompt before each stage is
+rendered. They summarize reusable patterns from the local Hello Interview
+corpus, including URL shorteners, scaling reads, large blobs, Dropbox-style file
+storage, long-running tasks, contention, realtime updates, and search indexes.
+The selected cards are prompt context only; schema and cross-artifact correctness
+still belong in validators. Stage agents should not depend on external doc
+search, `kb`, web access, or skill invocation while producing artifacts.
 
 ## Prompt Templates
 
@@ -493,7 +509,8 @@ Defer until Mermaid MVP is stable.
 
 - Should `assemble` be fully deterministic, agent-polished, or both behind a flag?
 - Should stage repair use the same model or optionally a stronger model?
-- Should references to similar Hello Interview examples be selected automatically?
+- Should deterministic Hello Interview reference cards eventually be replaceable
+  or supplemented by an external reference path or local FTS index?
 - Should designs be stored under a default `designs/` directory or current directory?
 - Should `arc-agent new` initialize a git commit per completed design?
 
