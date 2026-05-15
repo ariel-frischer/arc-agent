@@ -16,35 +16,39 @@ import (
 var promptTemplates embed.FS
 
 type PlanOptions struct {
-	Prompt           string
-	Out              string
-	AgentCommand     string
-	Model            string
-	RepairModel      string
-	MaxSteps         int
-	MaxRetries       int
-	FromStage        string
-	Restart          bool
-	IncludeDeepDives bool
-	AgentOutput      *bool
-	AccessPolicy     agent.AccessPolicy
+	Prompt                 string
+	Out                    string
+	AgentCommand           string
+	Model                  string
+	RepairModel            string
+	MaxSteps               int
+	MaxRetries             int
+	FromStage              string
+	Restart                bool
+	IncludeDeepDives       bool
+	RenderExcalidraw       bool
+	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
+	AgentOutput            *bool
+	AccessPolicy           agent.AccessPolicy
 }
 
 type PlanResult struct {
-	Prompt           string
-	Workspace        string
-	Slug             string
-	AgentCommand     string
-	Model            string
-	RepairModel      string
-	MaxSteps         int
-	MaxRetries       int
-	FromStage        StageName
-	Restart          bool
-	Stages           []StageDefinition
-	IncludeDeepDives bool
-	AgentOutput      bool
-	AccessPolicy     agent.AccessPolicy
+	Prompt                 string
+	Workspace              string
+	Slug                   string
+	AgentCommand           string
+	Model                  string
+	RepairModel            string
+	MaxSteps               int
+	MaxRetries             int
+	FromStage              StageName
+	Restart                bool
+	Stages                 []StageDefinition
+	IncludeDeepDives       bool
+	RenderExcalidraw       bool
+	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
+	AgentOutput            bool
+	AccessPolicy           agent.AccessPolicy
 }
 
 type PromptOptions struct {
@@ -83,20 +87,22 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	}
 
 	return PlanResult{
-		Prompt:           prompt,
-		Workspace:        workspace,
-		Slug:             slug,
-		AgentCommand:     agent.EffectiveCommand(opts.AgentCommand),
-		Model:            model,
-		RepairModel:      repairModel,
-		MaxSteps:         agent.EffectiveMaxSteps(opts.MaxSteps),
-		MaxRetries:       effectiveMaxRetries(opts.MaxRetries),
-		FromStage:        fromStage,
-		Restart:          opts.Restart,
-		Stages:           WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
-		IncludeDeepDives: opts.IncludeDeepDives,
-		AgentOutput:      boolValue(opts.AgentOutput, true),
-		AccessPolicy:     accessPolicy,
+		Prompt:                 prompt,
+		Workspace:              workspace,
+		Slug:                   slug,
+		AgentCommand:           agent.EffectiveCommand(opts.AgentCommand),
+		Model:                  model,
+		RepairModel:            repairModel,
+		MaxSteps:               agent.EffectiveMaxSteps(opts.MaxSteps),
+		MaxRetries:             effectiveMaxRetries(opts.MaxRetries),
+		FromStage:              fromStage,
+		Restart:                opts.Restart,
+		Stages:                 WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
+		IncludeDeepDives:       opts.IncludeDeepDives,
+		RenderExcalidraw:       opts.RenderExcalidraw,
+		ExcalidrawImageOptions: opts.ExcalidrawImageOptions,
+		AgentOutput:            boolValue(opts.AgentOutput, true),
+		AccessPolicy:           accessPolicy,
 	}, nil
 }
 
@@ -111,6 +117,7 @@ func (p PlanResult) DryRunString() string {
 	}
 	fmt.Fprintf(&b, "max_steps: %d\n", p.MaxSteps)
 	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
+	fmt.Fprintf(&b, "render_excalidraw: %t\n", p.RenderExcalidraw)
 	fmt.Fprintf(&b, "agent_output: %t\n", p.AgentOutput)
 	fmt.Fprintf(&b, "agent_permissions: %s\n", p.AccessPolicy.Profile)
 	fmt.Fprintf(&b, "agent_read_scope: %s\n", p.AccessPolicy.ReadScope)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -87,7 +88,83 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 	if _, err := fmt.Fprintln(out, "mode: non-interactive opencode run"); err != nil {
 		return err
 	}
+	return writeRenderDoctor(ctx, out, *cfg)
+}
+
+type renderDoctorDependency struct {
+	Name        string
+	Command     string
+	Formats     []string
+	InstallHint string
+}
+
+func writeRenderDoctor(ctx context.Context, out interface {
+	Write([]byte) (int, error)
+}, cfg config.Config) error {
+	if _, err := fmt.Fprintln(out, "render formats: markdown, mermaid, excalidraw"); err != nil {
+		return err
+	}
+	for _, dep := range renderDoctorDependencies(cfg) {
+		if err := writeRenderDependencyStatus(ctx, out, dep); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func renderDoctorDependencies(cfg config.Config) []renderDoctorDependency {
+	excalirenderCommand := strings.TrimSpace(cfg.ExcalidrawExportCommand)
+	if excalirenderCommand == "" {
+		excalirenderCommand = "excalirender"
+	}
+	return []renderDoctorDependency{
+		{
+			Name:        "mmdc",
+			Command:     "mmdc",
+			Formats:     []string{"svg", "png", "excalidraw SVG layout"},
+			InstallHint: "npm install -g @mermaid-js/mermaid-cli",
+		},
+		{
+			Name:        "excalirender",
+			Command:     excalirenderCommand,
+			Formats:     []string{"excalidraw-svg", "excalidraw-png"},
+			InstallHint: "curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh",
+		},
+	}
+}
+
+func writeRenderDependencyStatus(ctx context.Context, out interface {
+	Write([]byte) (int, error)
+}, dep renderDoctorDependency) error {
+	path, err := exec.LookPath(dep.Command)
+	if err != nil {
+		if _, writeErr := fmt.Fprintf(out, "render dependency %s: missing\n", dep.Name); writeErr != nil {
+			return writeErr
+		}
+		if _, writeErr := fmt.Fprintf(out, "  enables: %s\n", strings.Join(dep.Formats, ", ")); writeErr != nil {
+			return writeErr
+		}
+		_, writeErr := fmt.Fprintf(out, "  install: %s\n", dep.InstallHint)
+		return writeErr
+	}
+
+	version := dependencyVersion(ctx, dep.Command)
+	if version == "" {
+		version = "version unavailable"
+	}
+	if _, writeErr := fmt.Fprintf(out, "render dependency %s: available (%s) at %s\n", dep.Name, version, path); writeErr != nil {
+		return writeErr
+	}
+	_, writeErr := fmt.Fprintf(out, "  enables: %s\n", strings.Join(dep.Formats, ", "))
+	return writeErr
+}
+
+func dependencyVersion(ctx context.Context, command string) string {
+	out, err := exec.CommandContext(ctx, command, "--version").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func runAgentRun(cmd *cobra.Command, args []string) error {

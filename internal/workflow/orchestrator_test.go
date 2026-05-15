@@ -71,6 +71,49 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	}
 	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Understanding the Problem")
 	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
+	assertWorkflowFileMissing(t, filepath.Join(dir, arcagent.ExcalidrawFilename))
+	assertWorkflowFileMissing(t, filepath.Join(dir, arcagent.ExcalidrawPNGFilename))
+}
+
+func TestOrchestratorCanRenderExcalidrawPNGAfterMermaid(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename:    filepath.Join(source, arcagent.RequirementsFilename),
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	excalirender := fakeWorkflowExcalirender(t)
+
+	plan, err := Plan(PlanOptions{
+		Prompt:                 "Design a URL shortener like Bitly",
+		Out:                    dir,
+		MaxRetries:             0,
+		RenderExcalidraw:       true,
+		ExcalidrawImageOptions: arcagent.ExcalidrawImageRenderOptions{Command: excalirender, Theme: "dark"},
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{
+		Runner:      fake,
+		ToolVersion: "0.0.0-test",
+		Output:      &out,
+	}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"type": "excalidraw"`)
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.ExcalidrawPNGFilename), "scale=2")
+	assertContains(t, out.String(), "- diagram.excalidraw")
+	assertContains(t, out.String(), "- diagram.excalidraw.png")
 }
 
 func TestOrchestratorCanDisableAgentOutput(t *testing.T) {
@@ -773,6 +816,44 @@ func assertWorkflowFileContains(t *testing.T, path string, want string) {
 	if !strings.Contains(string(data), want) {
 		t.Fatalf("%s missing %q:\n%s", path, want, data)
 	}
+}
+
+func assertWorkflowFileMissing(t *testing.T, path string) {
+	t.Helper()
+
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("%s exists or stat failed: %v", path, err)
+	}
+}
+
+func fakeWorkflowExcalirender(t *testing.T) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "excalirender")
+	script := `#!/bin/sh
+out=""
+scale=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o)
+      out="$2"
+      shift 2
+      ;;
+    -s)
+      scale="$2"
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+printf 'scale=%s\n' "$scale" > "$out"
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake excalirender: %v", err)
+	}
+	return path
 }
 
 func boolPtr(value bool) *bool {

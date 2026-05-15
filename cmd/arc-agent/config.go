@@ -93,6 +93,9 @@ deep_dives: false
 # Base directory for generated workspaces. The prompt slug is appended.
 output_dir: designs
 
+# Render diagram.excalidraw and diagram.excalidraw.png after arc-agent new completes.
+new_render_excalidraw: false
+
 # Stream OpenCode stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true
 

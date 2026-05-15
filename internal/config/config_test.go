@@ -31,6 +31,7 @@ func TestSaveAndLoad(t *testing.T) {
 		Timeout:                 45 * time.Minute,
 		DeepDives:               true,
 		OutputDir:               "custom-designs",
+		NewRenderExcalidraw:     true,
 		AgentOutput:             BoolPtr(false),
 		AgentPermissions:        "workspace",
 		AgentReadScope:          "repo",
@@ -81,6 +82,9 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.OutputDir != orig.OutputDir {
 		t.Errorf("OutputDir = %q, want %q", got.OutputDir, orig.OutputDir)
+	}
+	if got.NewRenderExcalidraw != orig.NewRenderExcalidraw {
+		t.Errorf("NewRenderExcalidraw = %v, want %v", got.NewRenderExcalidraw, orig.NewRenderExcalidraw)
 	}
 	if BoolVal(got.AgentOutput, true) {
 		t.Error("AgentOutput = true, want false")
@@ -189,7 +193,7 @@ func TestLoadExcalidrawExportOptionsFromYAML(t *testing.T) {
 
 func TestLoadWorkflowDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	data := []byte("timeout: 45m\nmax_retries: 4\ndeep_dives: true\noutput_dir: configured-designs\n")
+	data := []byte("timeout: 45m\nmax_retries: 4\ndeep_dives: true\noutput_dir: configured-designs\nnew_render_excalidraw: true\n")
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -209,6 +213,9 @@ func TestLoadWorkflowDefaults(t *testing.T) {
 	}
 	if got.OutputDir != "configured-designs" {
 		t.Errorf("OutputDir = %q, want configured-designs", got.OutputDir)
+	}
+	if !got.NewRenderExcalidraw {
+		t.Error("NewRenderExcalidraw = false, want true")
 	}
 }
 

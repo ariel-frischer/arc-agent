@@ -122,21 +122,30 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 			}
 		}
 	}
-	if err := renderCompletedWorkspace(plan.Workspace); err != nil {
+	rendered, err := renderCompletedWorkspace(plan)
+	if err != nil {
 		return err
 	}
-	summary.files = append(summary.files, arcagent.MarkdownFilename, arcagent.MermaidFilename)
+	summary.files = append(summary.files, rendered...)
 	return printRunSummary(out, summary)
 }
 
-func renderCompletedWorkspace(workspace string) error {
-	if err := arcagent.RenderMarkdown(workspace); err != nil {
-		return fmt.Errorf("rendering markdown: %w", err)
+func renderCompletedWorkspace(plan PlanResult) ([]string, error) {
+	if err := arcagent.RenderMarkdown(plan.Workspace); err != nil {
+		return nil, fmt.Errorf("rendering markdown: %w", err)
 	}
-	if err := arcagent.RenderMermaid(workspace); err != nil {
-		return fmt.Errorf("rendering mermaid: %w", err)
+	if err := arcagent.RenderMermaid(plan.Workspace); err != nil {
+		return nil, fmt.Errorf("rendering mermaid: %w", err)
 	}
-	return nil
+	rendered := []string{arcagent.MarkdownFilename, arcagent.MermaidFilename}
+	if !plan.RenderExcalidraw {
+		return rendered, nil
+	}
+	if err := arcagent.RenderExcalidrawPNG(plan.Workspace, plan.ExcalidrawImageOptions); err != nil {
+		return nil, fmt.Errorf("rendering excalidraw png: %w", err)
+	}
+	rendered = append(rendered, arcagent.ExcalidrawFilename, arcagent.ExcalidrawPNGFilename)
+	return rendered, nil
 }
 
 func alignPlanWithExistingManifest(plan PlanResult) PlanResult {

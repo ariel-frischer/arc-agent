@@ -231,6 +231,7 @@ func TestRenderExcalidrawOffsetsDenseMultiEdgeConnectors(t *testing.T) {
 }
 
 func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
+	requireExternalMermaidTest(t)
 	if _, err := exec.LookPath("mmdc"); err != nil {
 		t.Skip("mmdc not installed")
 	}
@@ -257,6 +258,7 @@ func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
 }
 
 func TestRenderExcalidrawPreservesMermaidQueueShapesFromSVGLayout(t *testing.T) {
+	requireExternalMermaidTest(t)
 	if _, err := exec.LookPath("mmdc"); err != nil {
 		t.Skip("mmdc not installed")
 	}
@@ -276,6 +278,38 @@ func TestRenderExcalidrawPreservesMermaidQueueShapesFromSVGLayout(t *testing.T) 
 		if elementFloat(element, "width") <= 0 || elementFloat(element, "height") <= 0 {
 			t.Fatalf("queue node %q has invalid bounds: %+v", id, element)
 		}
+	}
+}
+
+func TestParseMermaidSVGLayoutSupportsGroupedPathNodeContainers(t *testing.T) {
+	layout, err := parseMermaidSVGLayout([]byte(`<svg>
+<g class="node default queue" id="my-svg-flowchart-FanoutQ-1" transform="translate(100, 200)">
+  <g class="basic label-container outer-path" transform="translate(4,0)">
+    <path d="M-61.8 -16 C-59 -12, -57 -8, -53.8 0 C-55 4, -58 8, -61.8 16 C-34 16, -6 16, 53.8 16 C53.8 4, 53.8 -6, 53.8 -16 C15 -16, -22 -16, -61.8 -16"/>
+  </g>
+  <g class="label"><text><tspan>Fanout</tspan><tspan> Queue</tspan></text></g>
+</g>
+<path data-edge="true" data-id="L_A_B_0" data-points="W3sieCI6MCwieSI6MH0seyJ4IjoxLCJ5IjoxfV0="/>
+</svg>`))
+	if err != nil {
+		t.Fatalf("parsing SVG layout: %v", err)
+	}
+
+	node := svgLayoutNode{}
+	for _, candidate := range layout.nodes {
+		if candidate.id == "FanoutQ" {
+			node = candidate
+			break
+		}
+	}
+	if node.id == "" {
+		t.Fatalf("FanoutQ missing from layout: %+v", layout.nodes)
+	}
+	if node.width <= 0 || node.height <= 0 {
+		t.Fatalf("FanoutQ has invalid bounds: %+v", node)
+	}
+	if node.text != "Fanout Queue" {
+		t.Fatalf("FanoutQ text = %q, want Fanout Queue", node.text)
 	}
 }
 
@@ -376,5 +410,13 @@ func assertDistinctFloatValues(t *testing.T, values []float64, minimumGap float6
 				t.Fatalf("values are too close: %v", values)
 			}
 		}
+	}
+}
+
+func requireExternalMermaidTest(t *testing.T) {
+	t.Helper()
+
+	if os.Getenv("ARC_AGENT_EXTERNAL_TESTS") != "1" {
+		t.Skip("set ARC_AGENT_EXTERNAL_TESTS=1 to run tests that invoke real mmdc")
 	}
 }

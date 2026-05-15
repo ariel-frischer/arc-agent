@@ -61,6 +61,7 @@ type Config struct {
 	Timeout                 time.Duration `yaml:"-"`
 	DeepDives               bool          `yaml:"deep_dives,omitempty"`
 	OutputDir               string        `yaml:"output_dir,omitempty"`
+	NewRenderExcalidraw     bool          `yaml:"new_render_excalidraw,omitempty"`
 	AgentOutput             *bool         `yaml:"agent_output,omitempty"`
 	AgentPermissions        string        `yaml:"agent_permissions,omitempty"`
 	AgentReadScope          string        `yaml:"agent_read_scope,omitempty"`
@@ -85,6 +86,7 @@ type configYAML struct {
 	Timeout                 string   `yaml:"timeout,omitempty"`
 	DeepDives               bool     `yaml:"deep_dives,omitempty"`
 	OutputDir               string   `yaml:"output_dir,omitempty"`
+	NewRenderExcalidraw     bool     `yaml:"new_render_excalidraw,omitempty"`
 	AgentOutput             *bool    `yaml:"agent_output,omitempty"`
 	AgentPermissions        string   `yaml:"agent_permissions,omitempty"`
 	AgentReadScope          string   `yaml:"agent_read_scope,omitempty"`
@@ -109,6 +111,7 @@ func (c Config) MarshalYAML() (interface{}, error) {
 		WorkDir:                 c.WorkDir,
 		DeepDives:               c.DeepDives,
 		OutputDir:               c.OutputDir,
+		NewRenderExcalidraw:     c.NewRenderExcalidraw,
 		AgentOutput:             c.AgentOutput,
 		AgentPermissions:        c.AgentPermissions,
 		AgentReadScope:          c.AgentReadScope,
@@ -142,6 +145,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.WorkDir = raw.WorkDir
 	c.DeepDives = raw.DeepDives
 	c.OutputDir = raw.OutputDir
+	c.NewRenderExcalidraw = raw.NewRenderExcalidraw
 	c.AgentOutput = raw.AgentOutput
 	c.AgentPermissions = raw.AgentPermissions
 	c.AgentReadScope = raw.AgentReadScope

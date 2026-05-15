@@ -1,6 +1,7 @@
 package arcagent
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -233,8 +234,13 @@ problem: "broken
 }
 
 func TestValidateFileRejectsInvalidMermaidSyntax(t *testing.T) {
+	useFakeMMDC(t, 1, "Parse error")
 	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
 title: URL Shortener Architecture
+intent:
+  purpose: Show an invalid Mermaid diagram.
+  constraints:
+    - Keep this fixture intentionally invalid.
 description: |
   Shows the write path, redirect path, and asynchronous analytics path.
 mermaid: |
@@ -340,6 +346,7 @@ func TestValidateFileWithOptionalMermaidValidatorSkipsCLIParse(t *testing.T) {
 }
 
 func TestValidateFileRejectsInvalidMermaidFile(t *testing.T) {
+	useFakeMMDC(t, 1, "Parse error")
 	path := writeTestArtifact(t, MermaidFilename, `flowchart LR
   Client -->|5 Request redirect /{code}| LB
   LB --> Redirect Service
@@ -354,6 +361,7 @@ func TestValidateFileRejectsInvalidMermaidFile(t *testing.T) {
 }
 
 func TestValidateFileAcceptsArbitraryMermaidFile(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	path := writeTestArtifact(t, "portable.mmd", `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
   User[User] --> API[API]
@@ -377,6 +385,18 @@ func writeTestArtifact(t *testing.T, name string, content string) string {
 	}
 
 	return path
+}
+
+func useFakeMMDC(t *testing.T, exitCode int, message string) {
+	t.Helper()
+
+	dir := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' %q\nexit %d\n", message, exitCode)
+	path := filepath.Join(dir, "mmdc")
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake mmdc: %v", err)
+	}
+	t.Setenv("PATH", dir)
 }
 
 func assertInvalidResult(t *testing.T, report ValidationReport, artifact string, rule string, messagePart string) {

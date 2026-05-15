@@ -127,6 +127,21 @@ requirements:
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --restart
 ```
 
+## New Render Outputs
+
+After the generated stages complete, `arc-agent new` always renders `DESIGN.md`
+and `diagram.mmd`. Excalidraw export is opt-in:
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
+```
+
+Set `new_render_excalidraw: true` in config to make that the default for new
+workflows. When enabled, `arc-agent new` writes `diagram.excalidraw` with the Go
+converter and exports `diagram.excalidraw.png` through `excalirender`.
+`excalidraw_theme`, `excalidraw_exporter`, `excalidraw_export_command`, and
+`excalidraw_export_scale` apply to this automatic export.
+
 ## Validate
 
 Validation is deterministic and agent-free. It checks YAML syntax, artifact

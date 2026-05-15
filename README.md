@@ -77,6 +77,7 @@ arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-
 arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
 arc-agent new "Design a URL shortener like Bitly" --max-retries 0
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
+arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
 arc-agent new "Design a URL shortener like Bitly" --quiet
 arc-agent new "Design a URL shortener like Bitly" --agent-permissions workspace
 arc-agent new "Design a URL shortener like Bitly" --agent-permissions full --agent-web deny
@@ -97,6 +98,13 @@ supplied. Set `agent_command` in that config, or
 `agent run`, and workflow generation. `agent run` also honors `workdir` and
 `timeout` config defaults, or `ARC_AGENT_WORKDIR` and `ARC_AGENT_TIMEOUT`;
 command flags take precedence.
+
+By default, `arc-agent new` writes only `DESIGN.md` and `diagram.mmd` after the
+agent-generated stages complete. Set `new_render_excalidraw: true` in config, or
+pass `--render-excalidraw`, to also write `diagram.excalidraw` and
+`diagram.excalidraw.png`. The PNG export uses the existing `excalirender`
+settings: `excalidraw_exporter`, `excalidraw_export_command`, and
+`excalidraw_export_scale`.
 
 `arc-agent new` defaults to `--agent-permissions restricted`: OpenCode can read
 the generated workspace, edit only the current stage artifact, and cannot use

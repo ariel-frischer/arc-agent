@@ -20,6 +20,7 @@ func TestValidateWorkspaceAcceptsValidWorkspace(t *testing.T) {
 }
 
 func TestValidateWorkspaceRequiresExpectedFiles(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	report, err := ValidateWorkspace(filepath.Join("testdata", "invalid", "missing-expected-file"))
 	if err != nil {
 		t.Fatalf("validating workspace: %v", err)
@@ -29,6 +30,7 @@ func TestValidateWorkspaceRequiresExpectedFiles(t *testing.T) {
 }
 
 func TestValidateWorkspaceValidatesManifestStageOrderAndState(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, ManifestFilename), `prompt: Design a URL shortener like Bitly
 slug: bitly
@@ -72,6 +74,7 @@ stages:
 }
 
 func TestValidateWorkspaceRejectsUnknownRequirementReferences(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	design := readFile(t, filepath.Join(dir, HighLevelDesignFilename))
 	writeFile(t, filepath.Join(dir, HighLevelDesignFilename), strings.Replace(design, "requirement_id: FR-001", "requirement_id: FR-999", 1))
@@ -85,6 +88,7 @@ func TestValidateWorkspaceRejectsUnknownRequirementReferences(t *testing.T) {
 }
 
 func TestValidateWorkspaceRejectsUnknownEntityReferences(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, APIFilename), `schema_version: "1.0"
 interface_style: REST
@@ -108,6 +112,7 @@ endpoint_groups:
 }
 
 func TestValidateWorkspaceRejectsUnknownComponentReferences(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
 title: Unknown Component Diagram
@@ -133,16 +138,15 @@ referenced_components:
 }
 
 func TestValidateWorkspaceRejectsInvalidRenderedMermaidFile(t *testing.T) {
-	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	useFakeMMDC(t, 1, "Parse error")
+	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, MermaidFilename), `flowchart LR
   Client -->|5 Request redirect /{code}| LB
-  LB --> Redirect Service
+  LB --> Broken Node
 `)
 
-	report, err := ValidateWorkspace(dir)
-	if err != nil {
-		t.Fatalf("validating workspace: %v", err)
-	}
+	report := ValidationReport{}
+	validateRenderedMermaid(dir, ValidationOptions{}, &report)
 
 	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
 }
@@ -179,6 +183,7 @@ referenced_components:
 }
 
 func TestValidateWorkspaceAcceptsWorkspaceWithoutDeepDives(t *testing.T) {
+	useFakeMMDC(t, 0, "")
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	if err := os.Remove(filepath.Join(dir, DeepDivesFilename)); err != nil {
 		t.Fatalf("removing deep dives: %v", err)

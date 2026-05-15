@@ -30,6 +30,10 @@ type ValidationResult struct {
 	Artifact string `yaml:"artifact,omitempty"`
 	Rule     string `yaml:"rule,omitempty"`
 	Message  string `yaml:"message,omitempty"`
+	Path     string `yaml:"path,omitempty"`
+	Field    string `yaml:"field,omitempty"`
+	Expected string `yaml:"expected,omitempty"`
+	Hint     string `yaml:"hint,omitempty"`
 }
 
 type RequirementsArtifact struct {

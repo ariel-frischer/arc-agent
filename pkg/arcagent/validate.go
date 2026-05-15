@@ -55,7 +55,11 @@ func (r ValidationReport) Error() string {
 		if result.Status != ValidationFail {
 			continue
 		}
-		messages = append(messages, fmt.Sprintf("%s: %s: %s", result.Artifact, result.Rule, result.Message))
+		message := fmt.Sprintf("%s: %s: %s", result.Artifact, result.Rule, result.Message)
+		if result.Hint != "" {
+			message += " (" + result.Hint + ")"
+		}
+		messages = append(messages, message)
 	}
 	return strings.Join(messages, "\n")
 }
@@ -75,6 +79,11 @@ func ValidateFileWithOptions(path string, options ValidationOptions) (Validation
 
 	report := ValidationReport{}
 	validateArtifact(path, artifact, data, normalizeValidationOptions(options), &report)
+	for i := range report.Results {
+		if report.Results[i].Path == "" {
+			report.Results[i].Path = path
+		}
+	}
 	if report.Valid() {
 		report.addPass(artifact)
 	}
@@ -747,10 +756,29 @@ func (r *ValidationReport) addPass(artifact string) {
 }
 
 func (r *ValidationReport) addFail(artifact string, rule string, message string) {
-	r.Results = append(r.Results, ValidationResult{
+	result := ValidationResult{
 		Status:   ValidationFail,
 		Artifact: artifact,
 		Rule:     rule,
 		Message:  message,
-	})
+	}
+	populateDiagnostic(&result)
+	r.Results = append(r.Results, result)
+}
+
+func populateDiagnostic(result *ValidationResult) {
+	switch result.Rule {
+	case "required":
+		if field, ok := strings.CutSuffix(result.Message, " is required"); ok {
+			result.Field = field
+			result.Expected = "non-empty string"
+			result.Hint = "Add " + field
+		}
+	case "enum":
+		if strings.HasPrefix(result.Message, "interface_style must be ") {
+			result.Field = "interface_style"
+			result.Expected = "one of REST, GraphQL, or gRPC"
+			result.Hint = "Use one of REST, GraphQL, or gRPC"
+		}
+	}
 }

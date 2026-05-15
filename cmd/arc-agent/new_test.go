@@ -90,14 +90,15 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	}
 
 	var plan struct {
-		Prompt      string `json:"prompt"`
-		Workspace   string `json:"workspace"`
-		Slug        string `json:"slug"`
-		Model       string `json:"model"`
-		RepairModel string `json:"repair_model"`
-		MaxSteps    int    `json:"max_steps"`
-		MaxRetries  int    `json:"max_retries"`
-		Access      struct {
+		Prompt           string `json:"prompt"`
+		Workspace        string `json:"workspace"`
+		Slug             string `json:"slug"`
+		Model            string `json:"model"`
+		RepairModel      string `json:"repair_model"`
+		MaxSteps         int    `json:"max_steps"`
+		MaxRetries       int    `json:"max_retries"`
+		RenderExcalidraw bool   `json:"render_excalidraw"`
+		Access           struct {
 			Profile    string `json:"profile"`
 			ReadScope  string `json:"read_scope"`
 			WriteScope string `json:"write_scope"`
@@ -123,6 +124,9 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	}
 	if plan.MaxSteps != 5 || plan.MaxRetries != 2 || plan.Timeout != "12m0s" {
 		t.Fatalf("unexpected execution settings: %+v", plan)
+	}
+	if plan.RenderExcalidraw {
+		t.Fatalf("RenderExcalidraw = true, want false by default")
 	}
 	if plan.Access.Profile != "restricted" || plan.Access.ReadScope != "workspace" || plan.Access.WriteScope != "artifact" || plan.Access.Bash != "deny" || plan.Access.Web != "deny" {
 		t.Fatalf("unexpected access policy: %+v", plan.Access)
@@ -205,10 +209,11 @@ func TestNewCommandIncludesDeepDivesWhenRequested(t *testing.T) {
 func TestNewCommandDryRunUsesConfiguredWorkflowDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "custom-config.yaml")
 	if err := config.Save(&config.Config{
-		MaxRetries: 4,
-		Timeout:    45 * time.Minute,
-		DeepDives:  true,
-		OutputDir:  "configured-designs",
+		MaxRetries:          4,
+		Timeout:             45 * time.Minute,
+		DeepDives:           true,
+		OutputDir:           "configured-designs",
+		NewRenderExcalidraw: true,
 	}, path); err != nil {
 		t.Fatalf("saving config: %v", err)
 	}
@@ -226,6 +231,7 @@ func TestNewCommandDryRunUsesConfiguredWorkflowDefaults(t *testing.T) {
 		"workspace: configured-designs/design-chat",
 		"max_retries: 4",
 		"timeout: 45m0s",
+		"render_excalidraw: true",
 		"deep-dives -> 05-deep-dives.yaml",
 	} {
 		if !strings.Contains(output, want) {
@@ -270,10 +276,11 @@ func TestNewCommandPermissionFlagsOverrideConfiguredDefaults(t *testing.T) {
 func TestNewCommandFlagsOverrideConfiguredWorkflowDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "custom-config.yaml")
 	if err := config.Save(&config.Config{
-		MaxRetries: 4,
-		Timeout:    45 * time.Minute,
-		DeepDives:  true,
-		OutputDir:  "configured-designs",
+		MaxRetries:          4,
+		Timeout:             45 * time.Minute,
+		DeepDives:           true,
+		OutputDir:           "configured-designs",
+		NewRenderExcalidraw: true,
 	}, path); err != nil {
 		t.Fatalf("saving config: %v", err)
 	}
@@ -285,6 +292,7 @@ func TestNewCommandFlagsOverrideConfiguredWorkflowDefaults(t *testing.T) {
 		"--max-retries", "0",
 		"--timeout", "12m",
 		"--deep-dives=false",
+		"--render-excalidraw=false",
 		"Design chat",
 	})
 	if err != nil {
@@ -295,6 +303,7 @@ func TestNewCommandFlagsOverrideConfiguredWorkflowDefaults(t *testing.T) {
 		"workspace: flag-designs/chat",
 		"max_retries: 0",
 		"timeout: 12m0s",
+		"render_excalidraw: false",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
@@ -335,7 +344,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-bash", "agent-web"} {
+	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "render-excalidraw", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-bash", "agent-web"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}

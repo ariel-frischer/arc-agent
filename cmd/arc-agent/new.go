@@ -14,6 +14,7 @@ import (
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/internal/version"
 	"gitlab.com/ariel-frischer/arc-agent/internal/workflow"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 var newCmd = &cobra.Command{
@@ -24,24 +25,25 @@ var newCmd = &cobra.Command{
 }
 
 var newOptions = struct {
-	out         string
-	model       string
-	repairModel string
-	maxSteps    int
-	maxRetries  int
-	fromStage   string
-	restart     bool
-	deepDives   bool
-	agentOut    bool
-	quiet       bool
-	dryRun      bool
-	json        bool
-	timeout     time.Duration
-	permissions string
-	readScope   string
-	writeScope  string
-	bash        string
-	web         string
+	out              string
+	model            string
+	repairModel      string
+	maxSteps         int
+	maxRetries       int
+	fromStage        string
+	restart          bool
+	deepDives        bool
+	renderExcalidraw bool
+	agentOut         bool
+	quiet            bool
+	dryRun           bool
+	json             bool
+	timeout          time.Duration
+	permissions      string
+	readScope        string
+	writeScope       string
+	bash             string
+	web              string
 }{}
 
 func init() {
@@ -53,6 +55,7 @@ func init() {
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
 	newCmd.Flags().BoolVar(&newOptions.restart, "restart", false, "overwrite any existing workflow state and start from requirements")
 	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
+	newCmd.Flags().BoolVar(&newOptions.renderExcalidraw, "render-excalidraw", false, "render diagram.excalidraw and diagram.excalidraw.png after workflow completion")
 	newCmd.Flags().BoolVar(&newOptions.agentOut, "agent-output", true, "stream agent stdout/stderr while workflow stages run")
 	newCmd.Flags().BoolVar(&newOptions.quiet, "quiet", false, "disable agent stdout/stderr while workflow stages run; explicit --agent-output takes precedence")
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
@@ -87,6 +90,10 @@ func runNew(cmd *cobra.Command, args []string) error {
 	deepDives := cfg.DeepDives
 	if commandFlagChanged(cmd, "deep-dives") {
 		deepDives = newOptions.deepDives
+	}
+	renderExcalidraw := cfg.NewRenderExcalidraw
+	if commandFlagChanged(cmd, "render-excalidraw") {
+		renderExcalidraw = newOptions.renderExcalidraw
 	}
 	output := newOptions.out
 	if output == "" && cfg.OutputDir != "" {
@@ -129,8 +136,15 @@ func runNew(cmd *cobra.Command, args []string) error {
 		FromStage:        newOptions.fromStage,
 		Restart:          newOptions.restart,
 		IncludeDeepDives: deepDives,
-		AgentOutput:      config.BoolPtr(agentOutput),
-		AccessPolicy:     accessPolicy,
+		RenderExcalidraw: renderExcalidraw,
+		ExcalidrawImageOptions: arcagent.ExcalidrawImageRenderOptions{
+			Exporter: cfg.ExcalidrawExporter,
+			Command:  cfg.ExcalidrawExportCommand,
+			Scale:    cfg.ExcalidrawExportScale,
+			Theme:    cfg.ExcalidrawTheme,
+		},
+		AgentOutput:  config.BoolPtr(agentOutput),
+		AccessPolicy: accessPolicy,
 	})
 	if err != nil {
 		return err
@@ -173,6 +187,7 @@ func resetNewOptions() {
 	newOptions.fromStage = ""
 	newOptions.restart = false
 	newOptions.deepDives = false
+	newOptions.renderExcalidraw = false
 	newOptions.agentOut = true
 	newOptions.quiet = false
 	newOptions.dryRun = false
@@ -210,6 +225,7 @@ type newDryRunJSON struct {
 	FromStage        string               `json:"from_stage,omitempty"`
 	Restart          bool                 `json:"restart"`
 	IncludeDeepDives bool                 `json:"include_deep_dives"`
+	RenderExcalidraw bool                 `json:"render_excalidraw"`
 	AgentOutput      bool                 `json:"agent_output"`
 	AccessPolicy     newDryRunAccessJSON  `json:"access_policy"`
 	Timeout          string               `json:"timeout"`
@@ -253,6 +269,7 @@ func newDryRunJSONPlan(plan workflow.PlanResult, timeout time.Duration) newDryRu
 		FromStage:        string(plan.FromStage),
 		Restart:          plan.Restart,
 		IncludeDeepDives: plan.IncludeDeepDives,
+		RenderExcalidraw: plan.RenderExcalidraw,
 		AgentOutput:      plan.AgentOutput,
 		AccessPolicy: newDryRunAccessJSON{
 			Profile:    string(plan.AccessPolicy.Profile),
