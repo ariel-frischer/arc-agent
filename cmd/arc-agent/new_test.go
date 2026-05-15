@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 func TestNewCommandDryRunPrintsPlan(t *testing.T) {
@@ -399,6 +402,91 @@ func TestNewCommandUsesOutputDirectory(t *testing.T) {
 	}
 }
 
+func TestNewCommandRunsFullWorkflowWithFakeAgentBinaryAndRepair(t *testing.T) {
+	workspace := filepath.Join(t.TempDir(), "bitly")
+	fixtures, err := filepath.Abs(filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"))
+	if err != nil {
+		t.Fatalf("resolving fixtures: %v", err)
+	}
+	fakeAgent := writeFakeWorkflowAgent(t, fixtures)
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(&config.Config{
+		AgentCommand: fakeAgent,
+		Model:        "test-model",
+		MaxRetries:   1,
+	}, configPath); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", configPath)
+
+	output, err := executeNewForTest([]string{
+		"--out", workspace,
+		"--deep-dives",
+		"--agent-output=false",
+		"--max-steps", "5",
+		"Design a URL shortener like Bitly",
+	})
+	if err != nil {
+		t.Fatalf("new workflow: %v\n%s", err, output)
+	}
+
+	report, err := arcagent.ValidateWorkspace(workspace)
+	if err != nil {
+		t.Fatalf("validating workspace: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("workspace invalid: %s", report.Error())
+	}
+	for _, filename := range []string{
+		arcagent.ManifestFilename,
+		arcagent.RequirementsFilename,
+		arcagent.EntitiesFilename,
+		arcagent.APIFilename,
+		arcagent.HighLevelDesignFilename,
+		arcagent.DeepDivesFilename,
+		arcagent.DiagramFilename,
+		arcagent.MarkdownFilename,
+		arcagent.MermaidFilename,
+	} {
+		if _, err := os.Stat(filepath.Join(workspace, filename)); err != nil {
+			t.Fatalf("expected workflow output %s: %v", filename, err)
+		}
+	}
+
+	log := readCLIFile(t, filepath.Join(workspace, "fake-agent.log"))
+	if got := strings.Count(log, "Write ONLY `01-requirements.yaml`"); got != 2 {
+		t.Fatalf("requirements attempts = %d, want initial attempt plus repair\n%s", got, log)
+	}
+	for _, want := range []string{
+		"Write ONLY `02-entities.yaml`",
+		"Write ONLY `03-api.yaml`",
+		"Write ONLY `04-high-level-design.yaml`",
+		"Write ONLY `05-deep-dives.yaml`",
+		"Write ONLY `06-diagram.yaml`",
+		"Validation errors to fix:",
+	} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("fake agent log missing %q:\n%s", want, log)
+		}
+	}
+	for _, want := range []string{
+		"agent: " + fakeAgent,
+		"model: test-model",
+		"repair_model: test-model",
+		"agent_output: false",
+		"stages_run: 6",
+		"retries: 1",
+		"errors: 1",
+		"- 05-deep-dives.yaml",
+		"- DESIGN.md",
+		"- diagram.mmd",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output missing %q:\n%s", want, output)
+		}
+	}
+}
+
 func TestNewCommandDryRunUsesSelectedConfigPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "custom-config.yaml")
 	if err := config.Save(&config.Config{Model: "custom/model", RepairModel: "custom/repair-model", MaxSteps: 11}, path); err != nil {
@@ -424,6 +512,7 @@ func TestNewCommandDryRunUsesSelectedConfigPath(t *testing.T) {
 func executeNewForTest(args []string) (string, error) {
 	var output bytes.Buffer
 	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
 	cmd.Flags().AddFlagSet(newCmd.Flags())
 	cmd.SetOut(&output)
 	cmd.SetErr(&output)
@@ -436,4 +525,66 @@ func executeNewForTest(args []string) (string, error) {
 	remaining := flags.Args()
 	err := runNew(cmd, remaining)
 	return output.String(), err
+}
+
+func writeFakeWorkflowAgent(t *testing.T, fixtures string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "fake-opencode")
+	script := `#!/bin/sh
+workdir=""
+prompt=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --dir)
+      workdir="$2"
+      shift 2
+      ;;
+    *)
+      prompt="$1"
+      shift
+      ;;
+  esac
+done
+if [ -z "$workdir" ]; then
+  workdir="$(pwd)"
+fi
+log="$workdir/fake-agent.log"
+printf '%s\n---\n' "$prompt" >> "$log"
+write_fixture() {
+  cp ` + shellScriptQuote(fixtures) + `/"$1" "$workdir/$1"
+}
+if printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `01-requirements.yaml` + "`" + `'; then
+  count_file="$workdir/.requirements-attempts"
+  count=0
+  if [ -f "$count_file" ]; then
+    count="$(cat "$count_file")"
+  fi
+  count=$((count + 1))
+  printf '%s\n' "$count" > "$count_file"
+  if [ "$count" -eq 1 ]; then
+    printf 'not: valid: yaml:\n' > "$workdir/01-requirements.yaml"
+  else
+    write_fixture "01-requirements.yaml"
+  fi
+elif printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `02-entities.yaml` + "`" + `'; then
+  write_fixture "02-entities.yaml"
+elif printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `03-api.yaml` + "`" + `'; then
+  write_fixture "03-api.yaml"
+elif printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `04-high-level-design.yaml` + "`" + `'; then
+  write_fixture "04-high-level-design.yaml"
+elif printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `05-deep-dives.yaml` + "`" + `'; then
+  write_fixture "05-deep-dives.yaml"
+elif printf '%s' "$prompt" | grep -q 'Write ONLY ` + "`" + `06-diagram.yaml` + "`" + `'; then
+  write_fixture "06-diagram.yaml"
+fi
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake workflow agent: %v", err)
+	}
+	return path
+}
+
+func shellScriptQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
 }

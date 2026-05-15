@@ -61,8 +61,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Use Mermaid CLI SVG geometry when available to produce cleaner Excalidraw layouts, with the pure-Go converter retained as fallback.
 - Keep default test runs fast by using fake Mermaid CLI binaries and making real mmdc SVG-layout checks opt-in with ARC_AGENT_EXTERNAL_TESTS=1.
 - Update GoReleaser archive settings for v2 check compatibility.
+- Split artifact schema structs into focused files.
 - Added prompt contract regression tests for workflow stage and repair prompts.
 - Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
+- Add fake-agent golden integration coverage for arc-agent new workflow runs.
 
 ## [0.0.1] - 2026-01-01
 
