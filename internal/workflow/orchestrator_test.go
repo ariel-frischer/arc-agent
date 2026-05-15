@@ -147,6 +147,9 @@ func TestOrchestratorPrintsStageDividersAndColoredStatus(t *testing.T) {
 	assertContains(t, output, "\x1b[")
 	assertContains(t, output, "RUN")
 	assertContains(t, output, "OK")
+	assertContains(t, output, "\x1b[36;1msummary:\x1b[0;22m")
+	assertContains(t, output, "\x1b[1mworkspace:\x1b[22m")
+	assertContains(t, output, "\x1b[1mfiles:\x1b[22m")
 }
 
 func TestOrchestratorPrintsRunSummary(t *testing.T) {

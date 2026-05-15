@@ -326,13 +326,13 @@ func printStageFailed(w io.Writer, stage StageDefinition, stageErr error) error 
 }
 
 func printRunSummary(w io.Writer, summary runSummary) error {
-	if _, err := fmt.Fprintln(w, "summary:"); err != nil {
+	if _, err := fmt.Fprintln(w, workflowStatus(color.FgCyan, "summary:")); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "workspace: %s\n", summary.workspace); err != nil {
+	if _, err := fmt.Fprintf(w, "%s %s\n", workflowLabel("workspace:"), summary.workspace); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(w, "files:"); err != nil {
+	if _, err := fmt.Fprintln(w, workflowLabel("files:")); err != nil {
 		return err
 	}
 	for _, file := range uniqueStrings(summary.files) {
@@ -342,13 +342,13 @@ func printRunSummary(w io.Writer, summary runSummary) error {
 	}
 
 	stagesRun, retries, errors := summarizeStageRuns(summary.stages)
-	if _, err := fmt.Fprintf(w, "stages_run: %d\n", stagesRun); err != nil {
+	if _, err := fmt.Fprintf(w, "%s %d\n", workflowLabel("stages_run:"), stagesRun); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "retries: %d\n", retries); err != nil {
+	if _, err := fmt.Fprintf(w, "%s %d\n", workflowLabel("retries:"), retries); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "errors: %d\n", errors); err != nil {
+	if _, err := fmt.Fprintf(w, "%s %d\n", workflowLabel("errors:"), errors); err != nil {
 		return err
 	}
 	for _, stage := range summary.stages {
@@ -402,6 +402,10 @@ func pluralize(count int, singular string) string {
 
 func workflowStatus(attribute color.Attribute, label string) string {
 	return color.New(attribute, color.Bold).Sprint(label)
+}
+
+func workflowLabel(label string) string {
+	return color.New(color.Bold).Sprint(label)
 }
 
 func workflowDivider(label string, width int) string {

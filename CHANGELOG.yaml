@@ -9,7 +9,7 @@ versions:
             - Prompt and repair-contract hardening from a real Bitly-style OpenCode MVP run.
             - Makefile aliases for local bin builds and global installation
             - Optional deep-dives workflow stage via --deep-dives
-            - Color-coded workflow stage dividers and completion status output while arc-agent new runs
+            - Color-coded workflow stage dividers, completion status, and final summary output while arc-agent new runs
             - Final workflow run summary showing workspace path, generated files, stage count, retries, and repair-triggering validation errors
             - Public usage, artifact contract, and internal developer documentation under docs/
         fixed:

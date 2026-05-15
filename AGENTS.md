@@ -142,9 +142,11 @@ syntax where applicable.
   `docs/workflow-buildout.md`, and relevant tests.
 - Do not use `git stash`, `git reset --hard`, broad checkout, or broad staging.
 - Stage files explicitly if asked to commit.
-- Create or update a dedicated bead for each unit of work, new task, or new
-  user prompt before starting the work. Use the `beads-cli` skill for bd command
-  details, and keep the bead updated through claim, progress, and close.
+- Create or update a dedicated bead for standalone or substantial units of work.
+  Do not create beads for small in-session followups such as one-line doc
+  corrections, wording tweaks, formatting fixes, or direct adjustments to work
+  already underway. Use the `beads-cli` skill for bd command details when a bead
+  is warranted, and keep that bead updated through claim, progress, and close.
 - For substantial implementation work, add acceptance criteria and relevant
   context as bead comments before editing code.
 - After any feature, bugfix, refactor, or code change, run the project-local
@@ -156,7 +158,7 @@ syntax where applicable.
 <!-- BEGIN BEADS INTEGRATION -->
 ## Issue Tracking with bd (beads)
 
-**IMPORTANT**: This project uses **bd (beads)** for ALL issue tracking. Do NOT use markdown TODOs, task lists, or other tracking methods.
+**IMPORTANT**: This project uses **bd (beads)** for substantive issue tracking. Do NOT use markdown TODOs, task lists, or other tracking methods.
 
 ### Why bd?
 
@@ -228,7 +230,8 @@ bd automatically syncs via Dolt:
 
 ### Important Rules
 
-- ✅ Use bd for ALL task tracking
+- ✅ Use bd for standalone or substantial task tracking
+- ✅ Skip bd for small in-session followups and direct adjustments to active work
 - ✅ Always use `--json` flag for programmatic use
 - ✅ Link discovered work with `discovered-from` dependencies
 - ✅ Check `bd ready` before asking "what should I work on?"
@@ -250,7 +253,6 @@ For more details, see README.md and docs/QUICKSTART.md.
 4. **PUSH TO REMOTE** - This is MANDATORY:
    ```bash
    git pull --rebase
-   bd sync
    git push
    git status  # MUST show "up to date with origin"
    ```
