@@ -142,11 +142,16 @@ syntax where applicable.
   `docs/workflow-buildout.md`, and relevant tests.
 - Do not use `git stash`, `git reset --hard`, broad checkout, or broad staging.
 - Stage files explicitly if asked to commit.
-- For substantial implementation work, create or update a tracked task before
-  starting.
-- After implementation work, run the project-local polish flow before handing
-  the repo back. At minimum, run focused tests plus `make format`, `make test`,
-  and `make lint` when the required tools are available.
+- Create or update a dedicated bead for each unit of work, new task, or new
+  user prompt before starting the work. Use the `beads-cli` skill for bd command
+  details, and keep the bead updated through claim, progress, and close.
+- For substantial implementation work, add acceptance criteria and relevant
+  context as bead comments before editing code.
+- After any feature, bugfix, refactor, or code change, run the project-local
+  polish flow before handing the repo back. Use the `chlog` skill for
+  `CHANGELOG.yaml`/`CHANGELOG.md` updates as part of polish, update relevant
+  docs, then run focused tests plus `make format`, `make test`, and `make lint`
+  when the required tools are available.
 
 <!-- BEGIN BEADS INTEGRATION -->
 ## Issue Tracking with bd (beads)

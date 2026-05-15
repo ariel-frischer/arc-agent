@@ -2,7 +2,7 @@
 
 **arc-agent**
 
-Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 </div>

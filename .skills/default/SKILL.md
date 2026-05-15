@@ -1,7 +1,7 @@
 ---
 name: arc-agent
 description: >
-  Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+  Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams
 license: MIT
 compatibility:
   - Claude Code
@@ -18,7 +18,7 @@ allowed-tools: Bash Read Write Edit
 
 # arc-agent
 
-Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams
 
 ## Commands
 
