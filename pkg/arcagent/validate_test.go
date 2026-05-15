@@ -147,6 +147,9 @@ problem: "broken
 
 func TestValidateFileRejectsInvalidMermaidSyntax(t *testing.T) {
 	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Shows the write path, redirect path, and asynchronous analytics path.
 mermaid: |
   flowchart LR
     Client -->|5 Request redirect /{code}| LB
@@ -161,6 +164,60 @@ referenced_components:
 	}
 
 	assertInvalidResult(t, report, DiagramFilename, "mermaid_syntax", "Parse error")
+}
+
+func TestValidateFileRejectsDiagramWithoutPresentationMetadata(t *testing.T) {
+	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    User[User] --> API[API]
+referenced_components:
+  - API Gateway
+`)
+
+	report, err := ValidateFileWithOptions(path, ValidationOptions{
+		MermaidValidation: MermaidValidationOptional,
+	})
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, DiagramFilename, "required", "title")
+	assertInvalidResult(t, report, DiagramFilename, "required", "description")
+}
+
+func TestValidateFileRejectsDiagramDescriptionOverFiveParagraphs(t *testing.T) {
+	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Paragraph one.
+
+  Paragraph two.
+
+  Paragraph three.
+
+  Paragraph four.
+
+  Paragraph five.
+
+  Paragraph six.
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    User[User] --> API[API]
+referenced_components:
+  - API Gateway
+`)
+
+	report, err := ValidateFileWithOptions(path, ValidationOptions{
+		MermaidValidation: MermaidValidationOptional,
+	})
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, DiagramFilename, "max_count", "description paragraphs")
 }
 
 func TestValidateFileReportsMissingMermaidValidatorByDefault(t *testing.T) {

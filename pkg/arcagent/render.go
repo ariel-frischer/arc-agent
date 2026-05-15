@@ -2,8 +2,10 @@ package arcagent
 
 import (
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -26,7 +28,7 @@ func RenderMermaid(workspacePath string) error {
 	if err != nil {
 		return err
 	}
-	content := strings.TrimRight(workspace.Diagram.Mermaid, "\n") + "\n"
+	content := renderMermaid(workspace.Diagram)
 	if err := os.WriteFile(filepath.Join(workspacePath, MermaidFilename), []byte(content), 0o600); err != nil {
 		return fmt.Errorf("writing %s: %w", MermaidFilename, err)
 	}
@@ -108,9 +110,60 @@ func writeDesign(b *strings.Builder, item HighLevelDesignArtifact) {
 
 func writeDiagram(b *strings.Builder, item DiagramArtifact) {
 	writeHeading(b, "Mermaid Diagram")
+	writeCenteredDiagramMetadata(b, item)
 	b.WriteString("```mermaid\n")
 	b.WriteString(strings.TrimRight(item.Mermaid, "\n"))
 	b.WriteString("\n```\n\n")
+}
+
+func writeCenteredDiagramMetadata(b *strings.Builder, item DiagramArtifact) {
+	title := strings.TrimSpace(item.Title)
+	if title != "" {
+		b.WriteString(`<h3 align="center">`)
+		b.WriteString(html.EscapeString(title))
+		b.WriteString("</h3>\n\n")
+	}
+	for _, paragraph := range descriptionParagraphs(item.Description) {
+		b.WriteString(`<p align="center"><sub>`)
+		b.WriteString(html.EscapeString(paragraph))
+		b.WriteString("</sub></p>\n\n")
+	}
+}
+
+func renderMermaid(item DiagramArtifact) string {
+	var b strings.Builder
+	if strings.TrimSpace(item.Title) != "" {
+		b.WriteString("---\n")
+		b.WriteString("title: ")
+		b.WriteString(strconv.Quote(strings.TrimSpace(item.Title)))
+		b.WriteString("\n---\n")
+	}
+	b.WriteString(strings.TrimRight(item.Mermaid, "\n"))
+	b.WriteString("\n")
+	return b.String()
+}
+
+func descriptionParagraphs(description string) []string {
+	var paragraphs []string
+	var lines []string
+	for _, line := range strings.Split(description, "\n") {
+		if strings.TrimSpace(line) == "" {
+			if paragraph := normalizeParagraph(lines); paragraph != "" {
+				paragraphs = append(paragraphs, paragraph)
+			}
+			lines = nil
+			continue
+		}
+		lines = append(lines, line)
+	}
+	if paragraph := normalizeParagraph(lines); paragraph != "" {
+		paragraphs = append(paragraphs, paragraph)
+	}
+	return paragraphs
+}
+
+func normalizeParagraph(lines []string) string {
+	return strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
 }
 
 func writeDeepDives(b *strings.Builder, item DeepDivesArtifact) {

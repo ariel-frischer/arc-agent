@@ -17,8 +17,13 @@ Prior validated YAML context:
 [% .PriorContext %]
 
 Produce YAML matching the diagram contract:
-- Use exactly these top-level keys: `schema_version`, `mermaid`,
-  `referenced_components`, and optional `notes`.
+- Use exactly these top-level keys: `schema_version`, `title`, `description`,
+  `mermaid`, `referenced_components`, and optional `notes`.
+- `title` is required. Make it a short, specific diagram title centered on the
+  system being designed, for example `URL Shortener Architecture`.
+- `description` is required. Write 1-2 concise paragraphs by default, and use up
+  to 5 short paragraphs only when the prompt or design complexity needs more
+  context. Describe what the diagram shows, not how Mermaid works.
 - `mermaid` is required and must be a YAML block scalar containing Mermaid
   syntax. Do not use `diagram`, ASCII art, `connections`, or prose diagrams.
 - The Mermaid block must start with this init directive so rendered SVG uses
@@ -49,6 +54,9 @@ Minimal shape example:
 
 ```yaml
 schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Shows the write path, redirect path, cache fallback, and asynchronous analytics flow.
 mermaid: |
   %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
   flowchart LR

@@ -453,6 +453,9 @@ func validateDeepDives(artifact string, item DeepDivesArtifact, report *Validati
 
 func validateDiagram(artifact string, item DiagramArtifact, options ValidationOptions, report *ValidationReport) {
 	requireSchemaVersion(report, artifact, item.SchemaVersion)
+	requireString(report, artifact, "title", item.Title)
+	requireString(report, artifact, "description", item.Description)
+	requireMaxCount(report, artifact, "description paragraphs", len(descriptionParagraphs(item.Description)), 5)
 	requireString(report, artifact, "mermaid", item.Mermaid)
 	requireMinCount(report, artifact, "referenced_components", len(item.ReferencedComponents), 1)
 	validateMermaidSyntax(artifact, item.Mermaid, options, report)
@@ -671,6 +674,12 @@ func requirePositive(report *ValidationReport, artifact string, field string, va
 func requireMinCount(report *ValidationReport, artifact string, field string, count int, min int) {
 	if count < min {
 		report.addFail(artifact, "count", fmt.Sprintf("%s must contain at least %d item(s)", field, min))
+	}
+}
+
+func requireMaxCount(report *ValidationReport, artifact string, field string, count int, max int) {
+	if count > max {
+		report.addFail(artifact, "max_count", fmt.Sprintf("%s must contain at most %d item(s)", field, max))
 	}
 }
 

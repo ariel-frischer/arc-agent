@@ -135,6 +135,9 @@ func TestValidateCommandNoMermaidSkipsMermaidCLIOnly(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	dir := copyWorkspaceForValidateCommand(t, filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"))
 	writeValidateCommandFile(t, filepath.Join(dir, arcagent.DiagramFilename), `schema_version: "1.0"
+title: Unknown Component Diagram
+description: |
+  Shows a diagram that references a missing high-level design component.
 mermaid: |
   flowchart LR
     Missing[Missing Component]

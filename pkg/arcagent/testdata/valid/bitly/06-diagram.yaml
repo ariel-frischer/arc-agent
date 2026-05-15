@@ -1,4 +1,7 @@
 schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Shows link creation, redirect resolution, cache fallback, and asynchronous analytics.
 mermaid: |
   flowchart LR
     User[User] -->|1 Create link| LinkAPI[Link API]

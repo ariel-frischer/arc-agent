@@ -110,6 +110,9 @@ endpoint_groups:
 func TestValidateWorkspaceRejectsUnknownComponentReferences(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
+title: Unknown Component Diagram
+description: |
+  Shows a diagram that references a missing high-level design component.
 mermaid: |
   flowchart LR
     Missing[Missing Component]
@@ -144,6 +147,9 @@ func TestValidateWorkspaceWithOptionalMermaidValidatorStillChecksReferences(t *t
 	t.Setenv("PATH", t.TempDir())
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
+title: Unknown Component Diagram
+description: |
+  Shows a diagram that references a missing high-level design component.
 mermaid: |
   flowchart LR
     Missing[Missing Component]

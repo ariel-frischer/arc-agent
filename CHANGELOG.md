@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Configurable repair_model and --repair-model for validation repair attempts, defaulting to the generation model when unset.
 - Quiet workflow runs can now use arc-agent new --quiet as an alias for --agent-output=false.
 - Machine-readable --json output for validate reports, render outcomes, and new --dry-run plans.
+- Diagram artifacts now require a title and bounded description, render Mermaid title frontmatter, and show centered diagram metadata in DESIGN.md.
 
 ### Fixed
 

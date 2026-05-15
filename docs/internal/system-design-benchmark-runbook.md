@@ -42,12 +42,17 @@ go run ./cmd/arc-agent validate --no-mermaid designs/notifications
 
 ## Public Skill Setup
 
-Install the reference skills from the comparison note:
+Installed top-three skills:
 
 ```bash
 npx skills add https://github.com/anthropics/knowledge-work-plugins --skill system-design -g -y
 npx skills add https://github.com/softaworks/agent-toolkit --skill mermaid-diagrams -g -y
 npx skills add https://github.com/aj-geddes/useful-ai-prompts --skill architecture-diagrams -g -y
+```
+
+Optional follow-up installs from the comparison note:
+
+```bash
 npx skills add https://github.com/anthropics/knowledge-work-plugins --skill architecture -g -y
 npx skills add https://github.com/jwynia/agent-skills --skill system-design -g -y
 ```
@@ -55,7 +60,148 @@ npx skills add https://github.com/jwynia/agent-skills --skill system-design -g -
 Use isolated output directories so each skill's output can be scored separately:
 
 ```bash
-mkdir -p benchmark/skills/{anthropic-system-design,softaworks-mermaid,aj-geddes-architecture-diagrams,anthropic-architecture,jwynia-system-design}/{youtube-core-video,notifications}
+mkdir -p benchmark/skills/{anthropic-system-design,softaworks-mermaid,aj-geddes-architecture-diagrams}/{youtube-core-video,notifications}
+```
+
+## OpenCode Commands
+
+Run these from the repo root. Each command uses the same DeepSeek model as the
+`arc-agent` baseline and asks OpenCode to activate one installed skill.
+
+### Anthropic System Design
+
+```bash
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the system-design skill.
+
+Create a production-grade system design for:
+Design YouTube core video platform: upload, transcoding, metadata search,
+playback delivery, and CDN cache behavior. Exclude recommendations, comments,
+live streaming, monetization, and creator analytics.
+
+Write outputs under:
+benchmark/skills/anthropic-system-design/youtube-core-video/
+
+Required outputs:
+- DESIGN.md with functional requirements, non-functional requirements,
+  constraints/assumptions, high-level architecture, APIs, data model,
+  scale/reliability analysis, and explicit trade-offs.
+- diagram.mmd with a Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the system-design skill.
+
+Create a production-grade system design for:
+Design a multi-channel notification system: event ingestion, user preferences,
+fanout, delivery retries, digests, and observability for email, push, and SMS.
+Exclude marketing campaign authoring and analytics dashboards.
+
+Write outputs under:
+benchmark/skills/anthropic-system-design/notifications/
+
+Required outputs:
+- DESIGN.md with functional requirements, non-functional requirements,
+  constraints/assumptions, high-level architecture, APIs, data model,
+  scale/reliability analysis, and explicit trade-offs.
+- diagram.mmd with a Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+```
+
+### Softaworks Mermaid Diagrams
+
+```bash
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the mermaid-diagrams skill.
+
+Create a clear architecture diagram and supporting design notes for:
+Design YouTube core video platform: upload, transcoding, metadata search,
+playback delivery, and CDN cache behavior. Exclude recommendations, comments,
+live streaming, monetization, and creator analytics.
+
+Write outputs under:
+benchmark/skills/softaworks-mermaid/youtube-core-video/
+
+Required outputs:
+- DESIGN.md with concise requirements, architecture, data flow, scale concerns,
+  reliability concerns, and trade-offs.
+- diagram.mmd with a renderable Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the mermaid-diagrams skill.
+
+Create a clear architecture diagram and supporting design notes for:
+Design a multi-channel notification system: event ingestion, user preferences,
+fanout, delivery retries, digests, and observability for email, push, and SMS.
+Exclude marketing campaign authoring and analytics dashboards.
+
+Write outputs under:
+benchmark/skills/softaworks-mermaid/notifications/
+
+Required outputs:
+- DESIGN.md with concise requirements, architecture, data flow, scale concerns,
+  reliability concerns, and trade-offs.
+- diagram.mmd with a renderable Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+```
+
+### AJ Geddes Architecture Diagrams
+
+```bash
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the architecture-diagrams skill.
+
+Create C4/container-style architecture outputs for:
+Design YouTube core video platform: upload, transcoding, metadata search,
+playback delivery, and CDN cache behavior. Exclude recommendations, comments,
+live streaming, monetization, and creator analytics.
+
+Write outputs under:
+benchmark/skills/aj-geddes-architecture-diagrams/youtube-core-video/
+
+Required outputs:
+- DESIGN.md with functional requirements, non-functional requirements,
+  containers/components, data stores, key flows, scale/reliability analysis,
+  and explicit trade-offs.
+- diagram.mmd with one renderable Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+
+opencode run -m opencode-go/deepseek-v4-pro "$(cat <<'PROMPT'
+Use the architecture-diagrams skill.
+
+Create C4/container-style architecture outputs for:
+Design a multi-channel notification system: event ingestion, user preferences,
+fanout, delivery retries, digests, and observability for email, push, and SMS.
+Exclude marketing campaign authoring and analytics dashboards.
+
+Write outputs under:
+benchmark/skills/aj-geddes-architecture-diagrams/notifications/
+
+Required outputs:
+- DESIGN.md with functional requirements, non-functional requirements,
+  containers/components, data stores, key flows, scale/reliability analysis,
+  and explicit trade-offs.
+- diagram.mmd with one renderable Mermaid architecture diagram.
+- SCORE_NOTES.md with self-identified gaps, risks, and assumptions.
+PROMPT
+)"
+```
+
+After each run, validate generated Mermaid when present:
+
+```bash
+mmdc -q -i benchmark/skills/<skill-name>/<design>/diagram.mmd -o /tmp/<skill-name>-<design>.svg
 ```
 
 ## Normalized Prompts

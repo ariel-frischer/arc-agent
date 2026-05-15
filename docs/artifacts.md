@@ -42,13 +42,13 @@ All source artifacts use `schema_version: "1.0"` except `arc.yaml`.
 | `03-api.yaml` | Public system interface and endpoint groups. | Agent |
 | `04-high-level-design.yaml` | Components, data stores, request flows, solution progression, key decisions. | Agent |
 | `05-deep-dives.yaml` | Optional risk-focused deep dives tied to requirements. | Agent |
-| `06-diagram.yaml` | Mermaid diagram source and referenced components. | Agent |
+| `06-diagram.yaml` | Mermaid diagram title, description, source, and referenced components. | Agent |
 
 Rendered artifacts:
 
 | File | Source |
 |---|---|
-| `diagram.mmd` | `mermaid` field from `06-diagram.yaml` |
+| `diagram.mmd` | `title` frontmatter plus `mermaid` field from `06-diagram.yaml` |
 | `DESIGN.md` | Validated YAML workspace |
 
 ## Manifest
@@ -204,6 +204,9 @@ Each `addresses` entry must reference a known requirement ID.
 
 ```yaml
 schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Shows the primary request flow and storage dependencies.
 mermaid: |
   flowchart TD
     Client --> API[API Gateway]
@@ -212,8 +215,12 @@ referenced_components:
 notes: []
 ```
 
+`title` and `description` are required. Descriptions should normally be 1-2
+short paragraphs and may use up to 5 paragraphs for more complex prompts.
 `referenced_components` must match component names from
-`04-high-level-design.yaml`. The Mermaid block is parsed with `mmdc`.
+`04-high-level-design.yaml`. The Mermaid block is parsed with `mmdc`. Rendered
+Markdown centers the title and shows the description in smaller text above the
+diagram; `diagram.mmd` uses Mermaid title frontmatter.
 
 ## Validation Entry Points
 

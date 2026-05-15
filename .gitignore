@@ -34,6 +34,8 @@ go.work
 
 # Generated design workspaces
 designs/*
+benchmark/
+benchmarks/
 
 # OS
 .DS_Store

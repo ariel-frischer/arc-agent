@@ -74,7 +74,10 @@ func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	}
 
 	got := readFile(t, filepath.Join(dir, MermaidFilename))
-	want := "flowchart LR\n" +
+	want := "---\n" +
+		"title: \"URL Shortener Architecture\"\n" +
+		"---\n" +
+		"flowchart LR\n" +
 		"  User[User] -->|1 Create link| LinkAPI[Link API]\n" +
 		"  LinkAPI --> LinkStore[(Link Store)]\n" +
 		"  Visitor[Visitor] -->|2 Resolve short URL| RedirectService[Redirect Service]\n" +
@@ -86,6 +89,18 @@ func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	if got != want {
 		t.Fatalf("mermaid output mismatch\nwant:\n%s\ngot:\n%s", want, got)
 	}
+}
+
+func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+
+	if err := RenderMarkdown(dir); err != nil {
+		t.Fatalf("rendering markdown: %v", err)
+	}
+
+	document := readFile(t, filepath.Join(dir, MarkdownFilename))
+	assertContains(t, document, `<h3 align="center">URL Shortener Architecture</h3>`)
+	assertContains(t, document, `<p align="center"><sub>Shows link creation, redirect resolution, cache fallback, and asynchronous analytics.</sub></p>`)
 }
 
 func TestRenderRefusesInvalidWorkspaceWithoutWritingOutput(t *testing.T) {
@@ -119,5 +134,13 @@ func assertSectionOrder(t *testing.T, document string, sections []string) {
 			t.Fatalf("section %q appears out of order", section)
 		}
 		previous = index
+	}
+}
+
+func assertContains(t *testing.T, document string, want string) {
+	t.Helper()
+
+	if !strings.Contains(document, want) {
+		t.Fatalf("document missing %q:\n%s", want, document)
 	}
 }
