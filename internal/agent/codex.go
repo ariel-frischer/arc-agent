@@ -31,9 +31,13 @@ func (c Codex) commandName(opts RunOptions) string {
 }
 
 func (c Codex) BuildCommand(ctx context.Context, prompt string, opts RunOptions) (*exec.Cmd, error) {
+	workDir, err := normalizedWorkDir(opts.WorkDir)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"exec"}
-	if opts.WorkDir != "" {
-		args = append(args, "-C", opts.WorkDir)
+	if workDir != "" {
+		args = append(args, "-C", workDir)
 	}
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
@@ -48,8 +52,8 @@ func (c Codex) BuildCommand(ctx context.Context, prompt string, opts RunOptions)
 	args = append(args, withStepBudget(prompt, opts.MaxSteps))
 
 	cmd := exec.CommandContext(ctx, c.commandName(opts), args...)
-	if opts.WorkDir != "" {
-		cmd.Dir = opts.WorkDir
+	if workDir != "" {
+		cmd.Dir = workDir
 	}
 	if opts.Stdout != nil || opts.Stderr != nil {
 		cmd.Stdout = opts.Stdout

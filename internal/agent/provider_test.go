@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -98,5 +99,34 @@ func TestProviderBuildCommandShapes(t *testing.T) {
 				t.Fatalf("args %q missing full-permission flag", joined)
 			}
 		})
+	}
+}
+
+func TestCodexBuildCommandNormalizesRelativeWorkDir(t *testing.T) {
+	provider, err := Get(NameCodex)
+	if err != nil {
+		t.Fatalf("Get(%s): %v", NameCodex, err)
+	}
+	workDir := filepath.Join("designs", "property-crm")
+	wantWorkDir, err := filepath.Abs(workDir)
+	if err != nil {
+		t.Fatalf("resolving absolute workdir: %v", err)
+	}
+
+	cmd, err := provider.BuildCommand(context.Background(), "design chat", RunOptions{
+		Model:   "gpt-5.5",
+		WorkDir: workDir,
+		Quiet:   true,
+	})
+	if err != nil {
+		t.Fatalf("BuildCommand() error = %v", err)
+	}
+
+	if cmd.Dir != wantWorkDir {
+		t.Fatalf("Dir = %q, want %q", cmd.Dir, wantWorkDir)
+	}
+	args := strings.Join(cmd.Args, " ")
+	if !strings.Contains(args, "-C "+wantWorkDir) {
+		t.Fatalf("args %q missing normalized -C %s", args, wantWorkDir)
 	}
 }

@@ -36,9 +36,13 @@ func (o OpenCode) commandName(opts RunOptions) string {
 }
 
 func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) (*exec.Cmd, error) {
+	workDir, err := normalizedWorkDir(opts.WorkDir)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"run"}
-	if opts.WorkDir != "" {
-		args = append(args, "--dir", opts.WorkDir)
+	if workDir != "" {
+		args = append(args, "--dir", workDir)
 	}
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
@@ -49,8 +53,8 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	args = append(args, withStepBudget(prompt, opts.MaxSteps))
 
 	cmd := exec.CommandContext(ctx, o.commandName(opts), args...)
-	if opts.WorkDir != "" {
-		cmd.Dir = opts.WorkDir
+	if workDir != "" {
+		cmd.Dir = workDir
 	}
 	if opts.AccessPolicy.Profile != "" && opts.AccessPolicy.Profile != PermissionProfileFull {
 		if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {

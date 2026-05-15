@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -143,6 +144,18 @@ func effectivePolicy(policy AccessPolicy) AccessPolicy {
 		policy.Profile = PermissionProfileRestricted
 	}
 	return policy
+}
+
+func normalizedWorkDir(workDir string) (string, error) {
+	value := strings.TrimSpace(workDir)
+	if value == "" {
+		return "", nil
+	}
+	absolute, err := filepath.Abs(value)
+	if err != nil {
+		return "", fmt.Errorf("resolving workdir %s: %w", value, err)
+	}
+	return absolute, nil
 }
 
 func withStepBudget(prompt string, maxSteps int) string {

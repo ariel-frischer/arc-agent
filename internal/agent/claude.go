@@ -31,6 +31,10 @@ func (c Claude) commandName(opts RunOptions) string {
 }
 
 func (c Claude) BuildCommand(ctx context.Context, prompt string, opts RunOptions) (*exec.Cmd, error) {
+	workDir, err := normalizedWorkDir(opts.WorkDir)
+	if err != nil {
+		return nil, err
+	}
 	args := []string{"-p", withStepBudget(prompt, opts.MaxSteps)}
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "--model", model)
@@ -41,8 +45,8 @@ func (c Claude) BuildCommand(ctx context.Context, prompt string, opts RunOptions
 	}
 
 	cmd := exec.CommandContext(ctx, c.commandName(opts), args...)
-	if opts.WorkDir != "" {
-		cmd.Dir = opts.WorkDir
+	if workDir != "" {
+		cmd.Dir = workDir
 	}
 	if opts.Stdout != nil || opts.Stderr != nil {
 		cmd.Stdout = opts.Stdout

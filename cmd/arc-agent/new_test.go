@@ -66,8 +66,10 @@ func TestNewCommandDryRunUsesRepairModelFlag(t *testing.T) {
 	for _, want := range []string{
 		"model: generation-model",
 		"repair_model: repair-model",
-		"agent: opencode run -m generation-model",
-		"repair_agent: opencode run -m repair-model",
+		"agent: opencode run --dir ",
+		"-m generation-model",
+		"repair_agent: opencode run --dir ",
+		"-m repair-model",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
@@ -173,6 +175,28 @@ func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunCodexCommandUsesWorkspace(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--out", "designs/chat",
+		"--agent", "codex",
+		"--model", "gpt-5.5",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+
+	workspace, err := filepath.Abs("designs/chat")
+	if err != nil {
+		t.Fatalf("resolving workspace: %v", err)
+	}
+	if !strings.Contains(output, "agent: codex exec -C "+workspace+" -m gpt-5.5") {
+		t.Fatalf("output %q missing codex workspace command", output)
+	}
+}
+
 func TestNewCommandDryRunReportsAgentOutputFlag(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
@@ -223,7 +247,7 @@ func TestNewCommandDryRunUsesConfiguredAgentCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new dry-run: %v", err)
 	}
-	if !strings.Contains(output, "agent: opencode-wrapper run -m opencode/minimax-m2.5-free") {
+	if !strings.Contains(output, "agent: opencode-wrapper run --dir ") || !strings.Contains(output, "-m opencode/minimax-m2.5-free") {
 		t.Fatalf("output %q missing configured agent command", output)
 	}
 }

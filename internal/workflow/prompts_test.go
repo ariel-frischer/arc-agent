@@ -485,7 +485,8 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "agent_web: deny")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")
 	assertContains(t, out, "depends_on: manifest")
-	assertContains(t, out, "agent: opencode-wrapper run -m test-model")
+	assertContains(t, out, "agent: opencode-wrapper run --dir ")
+	assertContains(t, out, "-m test-model")
 }
 
 func TestPlanDefaultsRepairModelToGenerationModel(t *testing.T) {
@@ -518,8 +519,10 @@ func TestDryRunStringIncludesDistinctRepairModel(t *testing.T) {
 	out := plan.DryRunString()
 	assertContains(t, out, "model: generation-model")
 	assertContains(t, out, "repair_model: repair-model")
-	assertContains(t, out, "agent: opencode-wrapper run -m generation-model")
-	assertContains(t, out, "repair_agent: opencode-wrapper run -m repair-model")
+	assertContains(t, out, "agent: opencode-wrapper run --dir ")
+	assertContains(t, out, "-m generation-model")
+	assertContains(t, out, "repair_agent: opencode-wrapper run --dir ")
+	assertContains(t, out, "-m repair-model")
 }
 
 func TestDryRunStringShowsRepairModelDefault(t *testing.T) {

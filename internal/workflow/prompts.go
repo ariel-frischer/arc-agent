@@ -160,6 +160,7 @@ func (p PlanResult) CommandLine(prompt string, model string) string {
 	line, err := agent.CommandLine(context.Background(), p.AgentName, prompt, agent.RunOptions{
 		Command:      p.AgentCommand,
 		Model:        model,
+		WorkDir:      p.Workspace,
 		Quiet:        !p.AgentOutput,
 		MaxSteps:     p.MaxSteps,
 		AccessPolicy: p.AccessPolicy,
