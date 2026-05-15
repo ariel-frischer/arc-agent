@@ -1,63 +1,109 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-}"
-if [[ -z "$VERSION" ]]; then
-  echo "Usage: $0 <version>"
-  echo "  e.g. $0 v0.1.0"
+usage() {
+  cat <<'USAGE'
+Usage: scripts/release.sh <version>
+
+Run local release preflight checks without tagging or publishing.
+
+Arguments:
+  <version>  Semver tag with a leading v, for example v0.1.0.
+
+Checks:
+  - clean git worktree, including staged and untracked files
+  - changelog YAML validity and CHANGELOG.md sync
+  - changelog release notes exist for the requested version
+  - tag does not already exist locally or on origin
+  - make test, make lint, make build
+  - goreleaser check and snapshot dry-run with publish skipped
+USAGE
+}
+
+fail() {
+  echo "Error: $*" >&2
   exit 1
-fi
+}
 
-# Strip leading v for bare semver
-BARE_VERSION="${VERSION#v}"
-# Ensure tag has v prefix
-TAG="v${BARE_VERSION}"
+require_command() {
+  local name="$1"
+  local install_hint="$2"
 
-echo "==> Pre-flight checks..."
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Error: working tree is dirty"
-  exit 1
-fi
-
-echo "==> Running tests..."
-make test
-
-echo "==> Running lint..."
-make lint
-
-echo "==> Building..."
-make build
-
-# If chlog is installed, use it for changelog management
-if command -v chlog >/dev/null 2>&1; then
-  echo "==> Checking unreleased entries..."
-  if chlog show unreleased 2>/dev/null | grep -q .; then
-    echo "==> Stamping changelog: ${BARE_VERSION}..."
-    chlog release "${BARE_VERSION}"
-
-    echo "==> Syncing CHANGELOG.md..."
-    chlog sync
-
-    echo "==> Committing changelog..."
-    git add CHANGELOG.yaml CHANGELOG.md
-    git commit -m "release: ${TAG}"
-  else
-    echo "==> No unreleased entries, skipping changelog stamp"
+  if ! command -v "${name}" >/dev/null 2>&1; then
+    fail "${name} is required. ${install_hint}"
   fi
-else
-  echo "==> chlog not installed, skipping changelog management"
+}
+
+require_clean_tree() {
+  if git diff --quiet && git diff --cached --quiet && [[ -z "$(git ls-files --others --exclude-standard)" ]]; then
+    return
+  fi
+
+  echo "Error: working tree must be clean before release checks." >&2
+  echo "Commit, remove, or intentionally ignore these files, then rerun prep-release:" >&2
+  git status --short >&2
+  exit 1
+}
+
+run_step() {
+  local description="$1"
+  shift
+
+  echo "==> ${description}"
+  "$@"
+}
+
+VERSION="${1:-}"
+if [[ -z "${VERSION}" || "${VERSION}" == "-h" || "${VERSION}" == "--help" ]]; then
+  usage
+  [[ -n "${VERSION}" ]] && exit 0
+  exit 1
 fi
 
-echo "==> Tagging ${TAG}..."
-git tag -a "${TAG}" -m "Release ${TAG}"
+if [[ ! "${VERSION}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+  fail "VERSION must be a semver tag with a leading v, for example v0.1.0."
+fi
 
-echo "==> Pushing to origin..."
-git push origin main
-git push origin "${TAG}"
+BARE_VERSION="${VERSION#v}"
+TAG="${VERSION}"
 
-echo ""
-echo "Done! ${TAG} tagged and pushed."
-echo ""
-echo "Next steps:"
-echo "  Watch the release:   gh run watch"
-echo "  View release:        gh release view ${TAG}"
+require_command chlog "Install chlog, then run: chlog validate && chlog check."
+require_command goreleaser "Install GoReleaser v2, then rerun prep-release."
+
+run_step "Checking git worktree is clean..." require_clean_tree
+
+if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+  fail "tag ${TAG} already exists locally. Pick a new version or delete the local tag intentionally."
+fi
+
+if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+  fail "tag ${TAG} already exists on origin. Pick a new version."
+fi
+
+run_step "Validating CHANGELOG.yaml..." chlog validate
+echo "==> Checking CHANGELOG.md is synced..."
+if ! chlog check; then
+  fail "CHANGELOG.md is stale or invalid. Run 'chlog sync', review the diff, commit it, then rerun prep-release."
+fi
+
+echo "==> Checking release notes for ${BARE_VERSION}..."
+if ! chlog extract "${BARE_VERSION}" >/dev/null; then
+  fail "CHANGELOG.yaml has no released ${BARE_VERSION} entry. Run 'chlog release ${BARE_VERSION}', then 'chlog sync', commit the changelog, and rerun prep-release."
+fi
+
+run_step "Running tests..." make test
+run_step "Running lint..." make lint
+run_step "Building local binary..." make build
+run_step "Checking GoReleaser config..." goreleaser check
+run_step "Running GoReleaser snapshot dry-run without publishing..." goreleaser release --snapshot --clean --skip=publish
+run_step "Checking release checks left the worktree clean..." require_clean_tree
+
+cat <<EOF
+
+Release preflight passed for ${TAG}.
+
+Next steps:
+  1. Create and push the release tag:
+     make release VERSION=${TAG}
+  2. Watch the GitLab release pipeline publish artifacts with GoReleaser.
+EOF

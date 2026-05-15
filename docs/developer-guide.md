@@ -167,11 +167,27 @@ make build
 ```
 
 GitLab CI runs `make test`, `make lint`, `make build`, then validates release
-packaging with `goreleaser check` and a snapshot dry-run. The CI jobs leave
-optional rendering tools (`mmdc`, `excalirender`) out of the base environment:
-tests assert the missing-validator behavior and skip Mermaid-layout render
-checks unless `mmdc` is present. Install those tools locally for full rendering
-verification.
+packaging with `goreleaser check` and a snapshot dry-run. Branch pipelines never
+publish release artifacts.
+
+Release publishing is tag-driven:
+
+1. Promote and sync the changelog locally with `chlog release <version>` and
+   `chlog sync`, then commit `CHANGELOG.yaml` and `CHANGELOG.md`.
+2. Run `make prep-release VERSION=v<version>`. This requires a clean worktree,
+   a leading-`v` semver tag, synced changelog files, existing release notes for
+   the requested version, local test/lint/build success, and a non-publishing
+   GoReleaser snapshot dry-run.
+3. Run `make release VERSION=v<version>` to rerun the same gate, create the
+   annotated tag, and push only that tag.
+4. GitLab runs `release_publish` for matching semver tags and executes
+   `goreleaser release --clean`. The job requires a protected `GITLAB_TOKEN`
+   CI/CD variable with permission to create GitLab releases.
+
+The CI jobs leave optional rendering tools (`mmdc`, `excalirender`) out of the
+base environment: tests assert the missing-validator behavior and skip
+Mermaid-layout render checks unless `mmdc` is present. Install those tools
+locally for full rendering verification.
 
 For validation regressions, add the smallest fixture under
 `pkg/arcagent/testdata/invalid/<case>` or extend the valid `bitly` workspace

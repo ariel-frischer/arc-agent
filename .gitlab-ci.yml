@@ -48,6 +48,10 @@ release_dry_run:
   image:
     name: goreleaser/goreleaser:v2.13.1
     entrypoint: [""]
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: never
+    - when: on_success
   variables:
     GIT_DEPTH: "0"
   before_script:
@@ -55,3 +59,21 @@ release_dry_run:
   script:
     - goreleaser check
     - goreleaser release --snapshot --clean --skip=publish
+
+release_publish:
+  stage: release
+  image:
+    name: goreleaser/goreleaser:v2.13.1
+    entrypoint: [""]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/'
+      when: on_success
+    - when: never
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - go version
+  script:
+    - test -n "${GITLAB_TOKEN:-}" || { echo "GITLAB_TOKEN is required for GoReleaser publishing; configure it as a protected CI/CD variable with api scope."; exit 1; }
+    - goreleaser check
+    - goreleaser release --clean

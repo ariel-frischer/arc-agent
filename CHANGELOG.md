@@ -68,6 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
 - Add fake-agent golden integration coverage for arc-agent new workflow runs.
 - Workflow manifests and dry-run output now record provider command metadata.
+- Release automation now validates changelog sync, semver tags, quality gates, and GoReleaser dry-runs before tag publishing.
+- Document arc-agent's staged YAML workflow advantages in the README.
 
 ## [0.0.1] - 2026-01-01
 

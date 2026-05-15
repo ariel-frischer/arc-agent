@@ -1,5 +1,5 @@
 
-.PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run benchmark uninstall release patch minor major prep-release
+.PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run benchmark uninstall check-release-version release patch minor major prep-release
 
 MODULE_PATH=gitlab.com/ariel-frischer/arc-agent
 VERSION?=$(shell git tag --sort=-v:refname 2>/dev/null | head -1)
@@ -72,14 +72,16 @@ uninstall: ## Uninstall arc-agent
 	@./uninstall.sh
 
 ##@ Release
-prep-release: ## Full release flow (usage: make prep-release VERSION=v0.1.0)
-	@./scripts/release.sh $(VERSION)
-
-release: ## Create a release tag and push (usage: make release VERSION=v1.0.0)
-	@if [ "$(VERSION)" = "dev" ] || [ -z "$(VERSION)" ]; then \
-		echo "Error: VERSION is required (e.g., make release VERSION=v1.0.0)"; \
+check-release-version:
+	@if [ "$(origin VERSION)" = "file" ] || [ -z "$(VERSION)" ]; then \
+		echo "Error: VERSION is required (e.g., make prep-release VERSION=v0.1.0)"; \
 		exit 1; \
 	fi
+
+prep-release: check-release-version ## Validate a release locally without tagging or publishing (usage: make prep-release VERSION=v0.1.0)
+	@./scripts/release.sh $(VERSION)
+
+release: prep-release ## Validate, create, and push a release tag for CI publishing (usage: make release VERSION=v1.0.0)
 	git tag -a $(VERSION) -m "Release $(VERSION)"
 	git push origin $(VERSION)
 
