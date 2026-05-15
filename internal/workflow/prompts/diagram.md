@@ -21,6 +21,9 @@ Produce YAML matching the diagram contract:
   `referenced_components`, and optional `notes`.
 - `mermaid` is required and must be a YAML block scalar containing Mermaid
   syntax. Do not use `diagram`, ASCII art, `connections`, or prose diagrams.
+- The Mermaid block must start with this init directive so rendered SVG uses
+  native text instead of XHTML foreignObject labels:
+  `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%`
 - Prefer `flowchart LR` for a left-to-right primary flow.
 - Use numbered labels matching functional requirements where useful.
 - Node IDs must use only letters, numbers, and underscores. Put display text in
@@ -43,6 +46,7 @@ Minimal shape example:
 ```yaml
 schema_version: "1.0"
 mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
   flowchart LR
     User[User] -->|1 Create link| LinkAPI[Link API]
     Visitor[Visitor] -->|2 Request redirect by short code| RedirectService[Redirect Service]

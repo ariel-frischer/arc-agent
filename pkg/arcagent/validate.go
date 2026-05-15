@@ -193,6 +193,11 @@ func decodeWorkspaceArtifact(artifact string, data []byte, workspace *workspaceA
 }
 
 func validateArtifact(path string, artifact string, data []byte, report *ValidationReport) {
+	if filepath.Ext(artifact) == ".mmd" {
+		validateMermaidSyntax(artifact, string(data), report)
+		return
+	}
+
 	switch artifact {
 	case ManifestFilename:
 		var manifest Manifest
@@ -215,8 +220,6 @@ func validateArtifact(path string, artifact string, data []byte, report *Validat
 	case DiagramFilename:
 		var item DiagramArtifact
 		decodeYAML(artifact, data, &item, report, func() { validateDiagram(artifact, item, report) })
-	case MermaidFilename:
-		validateMermaidSyntax(artifact, string(data), report)
 	default:
 		report.addFail(artifact, "artifact_type", fmt.Sprintf("unsupported artifact filename %q from %s", artifact, path))
 	}

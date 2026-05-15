@@ -1,5 +1,5 @@
 
-.PHONY: help install i test test-v test-coverage lint lint-go format clean build run go-install uninstall release patch minor major prep-release
+.PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run uninstall release patch minor major prep-release
 
 MODULE_PATH=gitlab.com/ariel-frischer/arc-agent
 VERSION?=$(shell git tag --sort=-v:refname 2>/dev/null | head -1)
@@ -19,12 +19,16 @@ help: ## Show this help message
 	@echo 'Available targets:'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-15s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-install: ## Download dependencies
+install: deps ## Download dependencies
+
+deps: ## Download dependencies
 	go mod download
 
 i: install ## Alias for install
 
-go-install: ## Install arc-agent to GOPATH/bin
+install-global: go-install ## Install arc-agent globally to GOPATH/bin
+
+go-install: ## Install arc-agent globally to GOPATH/bin
 	go install ${LDFLAGS} ./cmd/arc-agent/
 
 test: ## Run tests
@@ -55,6 +59,8 @@ clean: ## Clean build artifacts
 
 build: ## Build binary with version info
 	go build ${LDFLAGS} -o bin/arc-agent ./cmd/arc-agent/
+
+bin: build ## Alias for build; writes bin/arc-agent
 
 run: ## Run main package
 	go run ${LDFLAGS} ./cmd/arc-agent/

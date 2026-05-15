@@ -177,6 +177,21 @@ func TestValidateFileRejectsInvalidMermaidFile(t *testing.T) {
 	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
 }
 
+func TestValidateFileAcceptsArbitraryMermaidFile(t *testing.T) {
+	path := writeTestArtifact(t, "portable.mmd", `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  User[User] --> API[API]
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("expected valid Mermaid file, got %#v", report.Results)
+	}
+}
+
 func writeTestArtifact(t *testing.T, name string, content string) string {
 	t.Helper()
 

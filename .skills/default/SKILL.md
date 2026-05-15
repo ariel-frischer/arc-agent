@@ -51,6 +51,8 @@ Test fixtures live in `pkg/arcagent/testdata/`.
 
 ```bash
 make build          # Build binary
+make bin            # Build binary at bin/arc-agent
+make install-global # Install globally to GOPATH/bin
 make test           # Run tests
 make lint           # Run linters
 make format         # Format code

@@ -26,7 +26,8 @@ go get gitlab.com/ariel-frischer/arc-agent
 ```bash
 git clone https://gitlab.com/ariel-frischer/arc-agent.git
 cd arc-agent
-make build    # Binary at bin/arc-agent
+make bin             # Binary at bin/arc-agent
+make install-global  # Install globally to GOPATH/bin
 ```
 
 Mermaid syntax validation requires `mmdc` from Mermaid CLI:

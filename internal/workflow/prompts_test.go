@@ -145,6 +145,7 @@ func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 	assertContains(t, prompt, "Fix all Mermaid parse errors")
 	assertContains(t, prompt, "Node IDs must use only letters, numbers, and underscores")
 	assertContains(t, prompt, "Do not put raw paths like `/{code}` in edge")
+	assertContains(t, prompt, `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%`)
 }
 
 func TestDryRunStringIncludesExecutionSettings(t *testing.T) {

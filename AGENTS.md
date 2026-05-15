@@ -12,6 +12,8 @@ Agentic system design CLI that generates validated architecture docs and Mermaid
 
 ```bash
 make build          # Build binary → ./bin/arc-agent
+make bin            # Alias for build
+make install-global # Install globally to GOPATH/bin
 make test           # Run tests
 make lint           # Run linters (golangci-lint)
 make format         # Format code (gofumpt)

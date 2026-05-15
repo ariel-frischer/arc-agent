@@ -97,6 +97,7 @@ risks and mitigations must be lists of strings.`
 func diagramContract() string {
 	return `Generate 06-diagram.yaml with schema_version, mermaid, referenced_components, and optional notes.
 mermaid is required and must be a YAML block scalar containing Mermaid syntax, usually flowchart LR.
+The Mermaid block must start with %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%% so SVG output uses native text.
 Do not use diagram, ASCII art, connections, or prose diagrams.
 Node IDs must use only letters, numbers, and underscores. Put display text in brackets, like RedirectService[Redirect Service].
 Edge labels must be plain text. Do not put raw paths like /{code}, braces, pipes, slashes, or angle brackets in edge labels.
