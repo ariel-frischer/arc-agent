@@ -3,6 +3,7 @@ package workflow
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,6 +97,46 @@ func TestOrchestratorCanDisableAgentOutput(t *testing.T) {
 			t.Fatalf("agent output disabled should pass quiet run options: %+v", call.opts)
 		}
 	}
+}
+
+func TestOrchestratorDefaultRunnerUsesPlanAgentCommand(t *testing.T) {
+	dir := t.TempDir()
+	source, err := filepath.Abs(filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"))
+	if err != nil {
+		t.Fatalf("resolving fixture path: %v", err)
+	}
+	command := filepath.Join(t.TempDir(), "opencode-wrapper")
+	script := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$0" > runner-command.txt
+cp %s 01-requirements.yaml
+cp %s 02-entities.yaml
+cp %s 03-api.yaml
+cp %s 04-high-level-design.yaml
+cp %s 06-diagram.yaml
+`, filepath.Join(source, arcagent.RequirementsFilename),
+		filepath.Join(source, arcagent.EntitiesFilename),
+		filepath.Join(source, arcagent.APIFilename),
+		filepath.Join(source, arcagent.HighLevelDesignFilename),
+		filepath.Join(source, arcagent.DiagramFilename))
+	if err := os.WriteFile(command, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake command: %v", err)
+	}
+
+	plan, err := Plan(PlanOptions{
+		Prompt:       "Design a URL shortener like Bitly",
+		Out:          dir,
+		AgentCommand: command,
+		AgentOutput:  boolPtr(false),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+	if err := Run(context.Background(), plan, RunOptions{ToolVersion: "test"}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	assertWorkflowFileContains(t, filepath.Join(dir, "runner-command.txt"), command)
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Understanding the Problem")
 }
 
 func TestOrchestratorPrintsStageDividersAndColoredStatus(t *testing.T) {

@@ -17,7 +17,19 @@ const (
 	ValidationFail = "fail"
 )
 
+const (
+	MermaidValidationStrict   MermaidValidationMode = "strict"
+	MermaidValidationOptional MermaidValidationMode = "optional"
+)
+
 var latencyNumberPattern = regexp.MustCompile(`(?i)\b\d+(\.\d+)?\s*(ms|s|sec|secs|second|seconds|millisecond|milliseconds)\b`)
+
+type MermaidValidationMode string
+
+// ValidationOptions controls optional validation behavior. The zero value is strict.
+type ValidationOptions struct {
+	MermaidValidation MermaidValidationMode
+}
 
 // ValidationReport contains deterministic validation results for one artifact or workspace.
 type ValidationReport struct {
@@ -46,6 +58,11 @@ func (r ValidationReport) Error() string {
 
 // ValidateFile parses and validates one YAML artifact without invoking an agent.
 func ValidateFile(path string) (ValidationReport, error) {
+	return ValidateFileWithOptions(path, ValidationOptions{})
+}
+
+// ValidateFileWithOptions parses and validates one artifact with explicit validation options.
+func ValidateFileWithOptions(path string, options ValidationOptions) (ValidationReport, error) {
 	artifact := filepath.Base(path)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -53,7 +70,7 @@ func ValidateFile(path string) (ValidationReport, error) {
 	}
 
 	report := ValidationReport{}
-	validateArtifact(path, artifact, data, &report)
+	validateArtifact(path, artifact, data, normalizeValidationOptions(options), &report)
 	if report.Valid() {
 		report.addPass(artifact)
 	}
@@ -62,13 +79,23 @@ func ValidateFile(path string) (ValidationReport, error) {
 
 // ValidateWorkspace validates all MVP YAML artifacts and cross-artifact references.
 func ValidateWorkspace(path string) (ValidationReport, error) {
-	return validateWorkspace(path, true)
+	return ValidateWorkspaceWithOptions(path, ValidationOptions{})
+}
+
+// ValidateWorkspaceWithOptions validates a workspace with explicit validation options.
+func ValidateWorkspaceWithOptions(path string, options ValidationOptions) (ValidationReport, error) {
+	return validateWorkspace(path, true, normalizeValidationOptions(options))
 }
 
 // ValidateWorkspaceSources validates MVP YAML artifacts and cross-artifact references.
 // It intentionally ignores rendered outputs so stale generated files cannot block regeneration.
 func ValidateWorkspaceSources(path string) (ValidationReport, error) {
-	return validateWorkspace(path, false)
+	return ValidateWorkspaceSourcesWithOptions(path, ValidationOptions{})
+}
+
+// ValidateWorkspaceSourcesWithOptions validates source artifacts with explicit validation options.
+func ValidateWorkspaceSourcesWithOptions(path string, options ValidationOptions) (ValidationReport, error) {
+	return validateWorkspace(path, false, normalizeValidationOptions(options))
 }
 
 // ValidateWorkspaceArtifactReferences validates one artifact plus any prior
@@ -76,9 +103,10 @@ func ValidateWorkspaceSources(path string) (ValidationReport, error) {
 func ValidateWorkspaceArtifactReferences(path string, artifact string) (ValidationReport, error) {
 	report := ValidationReport{}
 	workspace := workspaceArtifacts{}
+	options := ValidationOptions{MermaidValidation: MermaidValidationStrict}
 
 	for _, filename := range referenceValidationArtifacts(artifact) {
-		if err := loadWorkspaceArtifact(path, filename, &workspace, &report); err != nil {
+		if err := loadWorkspaceArtifact(path, filename, options, &workspace, &report); err != nil {
 			return ValidationReport{}, err
 		}
 		if !report.Valid() {
@@ -117,9 +145,9 @@ func referenceValidationArtifacts(artifact string) []string {
 	}
 }
 
-func validateWorkspace(path string, includeRendered bool) (ValidationReport, error) {
+func validateWorkspace(path string, includeRendered bool, options ValidationOptions) (ValidationReport, error) {
 	report := ValidationReport{}
-	workspace, err := loadWorkspace(path, &report)
+	workspace, err := loadWorkspace(path, options, &report)
 	if err != nil {
 		return ValidationReport{}, err
 	}
@@ -127,7 +155,7 @@ func validateWorkspace(path string, includeRendered bool) (ValidationReport, err
 		validateWorkspaceManifest(workspace.Manifest, &report)
 		validateWorkspaceReferences(workspace, &report)
 		if includeRendered {
-			validateRenderedMermaid(path, &report)
+			validateRenderedMermaid(path, options, &report)
 		}
 	}
 	if report.Valid() {
@@ -147,9 +175,9 @@ type workspaceArtifacts struct {
 	HasDeepDives    bool
 }
 
-func loadWorkspace(path string, report *ValidationReport) (workspaceArtifacts, error) {
+func loadWorkspace(path string, options ValidationOptions, report *ValidationReport) (workspaceArtifacts, error) {
 	workspace := workspaceArtifacts{}
-	if err := loadWorkspaceArtifact(path, ManifestFilename, &workspace, report); err != nil {
+	if err := loadWorkspaceArtifact(path, ManifestFilename, options, &workspace, report); err != nil {
 		return workspaceArtifacts{}, err
 	}
 	if !report.Valid() {
@@ -159,7 +187,7 @@ func loadWorkspace(path string, report *ValidationReport) (workspaceArtifacts, e
 		if artifact == ManifestFilename {
 			continue
 		}
-		if err := loadWorkspaceArtifact(path, artifact, &workspace, report); err != nil {
+		if err := loadWorkspaceArtifact(path, artifact, options, &workspace, report); err != nil {
 			return workspaceArtifacts{}, err
 		}
 	}
@@ -188,7 +216,7 @@ func isSourceArtifact(artifact string) bool {
 	return false
 }
 
-func validateRenderedMermaid(workspacePath string, report *ValidationReport) {
+func validateRenderedMermaid(workspacePath string, options ValidationOptions, report *ValidationReport) {
 	path := filepath.Join(workspacePath, MermaidFilename)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -198,10 +226,10 @@ func validateRenderedMermaid(workspacePath string, report *ValidationReport) {
 		report.addFail(MermaidFilename, "read_file", fmt.Sprintf("reading rendered Mermaid: %v", err))
 		return
 	}
-	validateMermaidSyntax(MermaidFilename, string(data), report)
+	validateMermaidSyntax(MermaidFilename, string(data), options, report)
 }
 
-func loadWorkspaceArtifact(root string, artifact string, workspace *workspaceArtifacts, report *ValidationReport) error {
+func loadWorkspaceArtifact(root string, artifact string, options ValidationOptions, workspace *workspaceArtifacts, report *ValidationReport) error {
 	path := filepath.Join(root, artifact)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -212,7 +240,7 @@ func loadWorkspaceArtifact(root string, artifact string, workspace *workspaceArt
 		return fmt.Errorf("reading workspace artifact %s: %w", path, err)
 	}
 
-	validateArtifact(path, artifact, data, report)
+	validateArtifact(path, artifact, data, options, report)
 	if !report.Valid() {
 		return nil
 	}
@@ -238,9 +266,9 @@ func decodeWorkspaceArtifact(artifact string, data []byte, workspace *workspaceA
 	return nil
 }
 
-func validateArtifact(path string, artifact string, data []byte, report *ValidationReport) {
+func validateArtifact(path string, artifact string, data []byte, options ValidationOptions, report *ValidationReport) {
 	if filepath.Ext(artifact) == ".mmd" {
-		validateMermaidSyntax(artifact, string(data), report)
+		validateMermaidSyntax(artifact, string(data), options, report)
 		return
 	}
 
@@ -265,7 +293,7 @@ func validateArtifact(path string, artifact string, data []byte, report *Validat
 		decodeYAML(artifact, data, &item, report, func() { validateDeepDives(artifact, item, report) })
 	case DiagramFilename:
 		var item DiagramArtifact
-		decodeYAML(artifact, data, &item, report, func() { validateDiagram(artifact, item, report) })
+		decodeYAML(artifact, data, &item, report, func() { validateDiagram(artifact, item, options, report) })
 	default:
 		report.addFail(artifact, "artifact_type", fmt.Sprintf("unsupported artifact filename %q from %s", artifact, path))
 	}
@@ -419,14 +447,17 @@ func validateDeepDives(artifact string, item DeepDivesArtifact, report *Validati
 	}
 }
 
-func validateDiagram(artifact string, item DiagramArtifact, report *ValidationReport) {
+func validateDiagram(artifact string, item DiagramArtifact, options ValidationOptions, report *ValidationReport) {
 	requireSchemaVersion(report, artifact, item.SchemaVersion)
 	requireString(report, artifact, "mermaid", item.Mermaid)
 	requireMinCount(report, artifact, "referenced_components", len(item.ReferencedComponents), 1)
-	validateMermaidSyntax(artifact, item.Mermaid, report)
+	validateMermaidSyntax(artifact, item.Mermaid, options, report)
 }
 
-func validateMermaidSyntax(artifact string, mermaid string, report *ValidationReport) {
+func validateMermaidSyntax(artifact string, mermaid string, options ValidationOptions, report *ValidationReport) {
+	if options.MermaidValidation == MermaidValidationOptional {
+		return
+	}
 	if strings.TrimSpace(mermaid) == "" {
 		return
 	}
@@ -459,6 +490,13 @@ func validateMermaidSyntax(artifact string, mermaid string, report *ValidationRe
 		}
 		report.addFail(artifact, "mermaid_syntax", message)
 	}
+}
+
+func normalizeValidationOptions(options ValidationOptions) ValidationOptions {
+	if options.MermaidValidation == "" {
+		options.MermaidValidation = MermaidValidationStrict
+	}
+	return options
 }
 
 func validateWorkspaceManifest(workspace Manifest, report *ValidationReport) {

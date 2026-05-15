@@ -75,9 +75,12 @@ arc-agent new "Design a URL shortener like Bitly" --deep-dives
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
-the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses
-`~/.config/arc-agent/config.yaml` when present, then falls back to
-`opencode/minimax-m2.5-free` and 8 steps. `--max-retries` defaults to 1.
+the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses the
+selected config file when present, then falls back to
+`opencode/minimax-m2.5-free` and 8 steps. The config path defaults to
+`~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or pass
+`--config <path>` to use another file. The CLI flag takes precedence over the
+environment variable. `--max-retries` defaults to 1.
 Deep dives are optional; pass `--deep-dives` to include
 `05-deep-dives.yaml` before diagram generation.
 
@@ -116,11 +119,15 @@ with `mmdc` so syntax errors are caught before completion:
 arc-agent validate designs/bitly
 arc-agent validate designs/bitly/03-api.yaml
 arc-agent validate designs/bitly/diagram.mmd
+arc-agent validate --no-mermaid designs/bitly
 ```
 
 Validation failures name the affected artifact, violated rule, and actionable
-message. Rendering refuses invalid workspaces and writes deterministic outputs
-from validated YAML:
+message. Mermaid validation is strict by default, including a missing `mmdc`
+failure; `--no-mermaid` skips only the external Mermaid CLI parse while keeping
+YAML schema and cross-artifact reference checks enabled. Rendering remains
+strict and refuses invalid workspaces before writing deterministic outputs from
+validated YAML:
 
 ```bash
 arc-agent render designs/bitly

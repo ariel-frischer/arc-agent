@@ -33,6 +33,10 @@ Produce YAML matching the diagram contract:
 - Do not use spaces, slashes, braces, pipes, or angle brackets in node IDs.
 - Mark async paths clearly.
 - Include storage, cache, queue, CDN, or worker nodes where relevant.
+- Every filled `classDef` or `style` must set an explicit high-contrast `color`
+  so node text is readable on the fill. Use dark text on light fills or white
+  text on dark fills; avoid saturated fills that make black or gray text hard to
+  read.
 - `referenced_components` must be a list of strings matching known high-level
   design component names from `04-high-level-design.yaml`. Do not include data
   stores, queues, caches, or Mermaid node labels unless they are also listed as
@@ -52,6 +56,10 @@ mermaid: |
     Visitor[Visitor] -->|2 Request redirect by short code| RedirectService[Redirect Service]
     RedirectService --> RedirectCache[(Redirect Cache)]
     RedirectService -->|async click event| ClickQueue[Click Event Queue]
+    classDef service fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+    classDef async fill:#1f2937,stroke:#111827,color:#ffffff
+    class LinkAPI,RedirectService service
+    class ClickQueue async
 referenced_components:
   - Link API
   - Redirect Service

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,6 +67,30 @@ func TestValidateCommandRejectsInvalidFileAndDirectory(t *testing.T) {
 	}
 }
 
+func TestValidateCommandNoMermaidSkipsMermaidCLIOnly(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := copyWorkspaceForValidateCommand(t, filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"))
+	writeValidateCommandFile(t, filepath.Join(dir, arcagent.DiagramFilename), `schema_version: "1.0"
+mermaid: |
+  flowchart LR
+    Missing[Missing Component]
+    Client -->|5 Request redirect /{code}| LB
+referenced_components:
+  - Missing Component
+`)
+
+	output, err := executeValidateForTestArgs([]string{"--no-mermaid", dir})
+	if err == nil {
+		t.Fatalf("expected validation error")
+	}
+	if !strings.Contains(output, "unknown_reference") {
+		t.Fatalf("output %q missing reference validation failure", output)
+	}
+	if strings.Contains(output, "mermaid_validator") || strings.Contains(output, "mermaid_syntax") {
+		t.Fatalf("output %q should not contain Mermaid CLI validation failures", output)
+	}
+}
+
 func TestValidateCommandRejectsNonexistentPath(t *testing.T) {
 	output, err := executeValidateForTest(filepath.Join(t.TempDir(), "missing"))
 	if err == nil {
@@ -83,10 +108,48 @@ func TestValidateCommandRequiresOnePath(t *testing.T) {
 }
 
 func executeValidateForTest(path string) (string, error) {
+	return executeValidateForTestArgs([]string{path})
+}
+
+func executeValidateForTestArgs(args []string) (string, error) {
 	var output bytes.Buffer
-	cmd := &cobra.Command{}
+	cmd := &cobra.Command{
+		Use:  validateCmd.Use,
+		Args: validateCmd.Args,
+		RunE: runValidate,
+	}
 	cmd.SetOut(&output)
 	cmd.SetErr(&output)
-	err := runValidate(cmd, []string{path})
+	cmd.Flags().AddFlagSet(validateCmd.Flags())
+	cmd.SetArgs(args)
+	err := cmd.Execute()
 	return output.String(), err
+}
+
+func copyWorkspaceForValidateCommand(t *testing.T, source string) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	for _, artifact := range arcagent.SourceArtifacts {
+		writeValidateCommandFile(t, filepath.Join(dir, artifact.Filename), readValidateCommandFile(t, filepath.Join(source, artifact.Filename)))
+	}
+	return dir
+}
+
+func readValidateCommandFile(t *testing.T, path string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading file: %v", err)
+	}
+	return string(data)
+}
+
+func writeValidateCommandFile(t *testing.T, path string, content string) {
+	t.Helper()
+
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("writing file: %v", err)
+	}
 }

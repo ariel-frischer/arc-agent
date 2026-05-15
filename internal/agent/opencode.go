@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	DefaultCommand  = "opencode"
 	DefaultPreset   = "opencode"
 	DefaultModel    = "opencode/minimax-m2.5-free"
 	DefaultMaxSteps = 8
@@ -31,12 +32,12 @@ type RunOptions struct {
 }
 
 func NewOpenCode() OpenCode {
-	return OpenCode{Command: "opencode"}
+	return OpenCode{Command: DefaultCommand}
 }
 
 func (o OpenCode) commandName() string {
 	if o.Command == "" {
-		return "opencode"
+		return DefaultCommand
 	}
 	return o.Command
 }
@@ -94,6 +95,13 @@ func EffectiveModel(model string) string {
 		return DefaultModel
 	}
 	return strings.TrimSpace(model)
+}
+
+func EffectiveCommand(command string) string {
+	if strings.TrimSpace(command) == "" {
+		return DefaultCommand
+	}
+	return strings.TrimSpace(command)
 }
 
 func EffectiveMaxSteps(maxSteps int) int {

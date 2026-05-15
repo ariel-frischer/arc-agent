@@ -7,9 +7,11 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
 func TestNewCommandDryRunPrintsPlan(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"--out", "designs/chat",
@@ -39,7 +41,25 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunUsesConfiguredAgentCommand(t *testing.T) {
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	writeCLIFile(t, filepath.Join(configDir, "arc-agent", "config.yaml"), "agent_command: opencode-wrapper\n")
+
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+	if !strings.Contains(output, "agent: opencode-wrapper run -m opencode/minimax-m2.5-free") {
+		t.Fatalf("output %q missing configured agent command", output)
+	}
+}
+
 func TestNewCommandIncludesDeepDivesWhenRequested(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"--deep-dives",
@@ -54,6 +74,7 @@ func TestNewCommandIncludesDeepDivesWhenRequested(t *testing.T) {
 }
 
 func TestNewCommandRejectsInvalidInput(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	tests := map[string]struct {
 		args []string
 		want string
@@ -96,6 +117,7 @@ func TestNewCommandShowsUsageForInvocationErrors(t *testing.T) {
 }
 
 func TestRunNewSuppressesUsageForRuntimeErrors(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cmd := &cobra.Command{}
 	resetNewOptions()
 
@@ -121,6 +143,7 @@ func TestNewCommandPreservesAgentCommands(t *testing.T) {
 }
 
 func TestNewCommandUsesOutputDirectory(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
 	output, err := executeNewForTest([]string{
 		"--dry-run",
@@ -132,6 +155,28 @@ func TestNewCommandUsesOutputDirectory(t *testing.T) {
 	}
 	if !strings.Contains(output, filepath.Join(dir, "workspace")) {
 		t.Fatalf("output %q missing workspace", output)
+	}
+}
+
+func TestNewCommandDryRunUsesSelectedConfigPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	if err := config.Save(&config.Config{Model: "custom/model", MaxSteps: 11}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+
+	for _, want := range []string{"model: custom/model", "max_steps: 11"} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
 	}
 }
 

@@ -160,6 +160,31 @@ func TestRenderRepairPromptIncludesSelfContainedRubricAndEntityContract(t *testi
 	assertContains(t, prompt, "Include User unless explicitly out of scope.")
 }
 
+func TestRenderDiagramRepairPromptRequiresReadableTextContrast(t *testing.T) {
+	dir := t.TempDir()
+	plan, err := Plan(PlanOptions{
+		Prompt:    "Design a music streaming service",
+		Out:       dir,
+		MaxSteps:  6,
+		FromStage: string(StageDiagram),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+	stage := StageDefinition{
+		Name:         StageDiagram,
+		ArtifactPath: "06-diagram.yaml",
+	}
+
+	prompt, err := RenderRepairPrompt(stage, plan)
+	if err != nil {
+		t.Fatalf("rendering repair prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Every filled classDef or style must set an explicit high-contrast color")
+	assertContains(t, prompt, "Use dark text on light fills or white text on dark fills")
+}
+
 func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 	prompt, err := RenderStagePrompt(mustStage(t, StageDiagram), PromptOptions{
 		Workspace:  filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
@@ -175,16 +200,20 @@ func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 	assertContains(t, prompt, "Fix all Mermaid parse errors")
 	assertContains(t, prompt, "Node IDs must use only letters, numbers, and underscores")
 	assertContains(t, prompt, "Do not put raw paths like `/{code}` in edge")
+	assertContains(t, prompt, "Every filled `classDef` or `style` must set an explicit high-contrast `color`")
+	assertContains(t, prompt, "Use dark text on light fills or white")
+	assertContains(t, prompt, "text on dark fills")
 	assertContains(t, prompt, `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%`)
 }
 
 func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	plan, err := Plan(PlanOptions{
-		Prompt:     "Design chat",
-		Out:        "designs/chat",
-		Model:      "test-model",
-		MaxSteps:   5,
-		MaxRetries: 1,
+		Prompt:       "Design chat",
+		Out:          "designs/chat",
+		AgentCommand: "opencode-wrapper",
+		Model:        "test-model",
+		MaxSteps:     5,
+		MaxRetries:   1,
 	})
 	if err != nil {
 		t.Fatalf("planning workflow: %v", err)
@@ -197,6 +226,7 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "max_retries: 1")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")
 	assertContains(t, out, "depends_on: manifest")
+	assertContains(t, out, "agent: opencode-wrapper run -m test-model")
 }
 
 func mustStage(t *testing.T, name StageName) StageDefinition {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
@@ -14,7 +15,7 @@ var configForce bool
 
 var configCmd = &cobra.Command{
 	Use:   "config",
-	Short: "Manage user-level configuration (~/.config/arc-agent/config.yaml)",
+	Short: "Manage user-level configuration",
 }
 
 var configInitCmd = &cobra.Command{
@@ -32,9 +33,7 @@ var configShowCmd = &cobra.Command{
 var configPathCmd = &cobra.Command{
 	Use:   "path",
 	Short: "Print config file path",
-	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println(config.DefaultPath())
-	},
+	Run:   runConfigPath,
 }
 
 var configEditCmd = &cobra.Command{
@@ -52,12 +51,12 @@ func init() {
 }
 
 func runConfigInit(cmd *cobra.Command, args []string) error {
-	path := config.DefaultPath()
+	path := selectedConfigPath()
 	if _, err := os.Stat(path); err == nil && !configForce {
 		return fmt.Errorf("%s already exists (use --force to overwrite)", path)
 	}
 
-	if err := os.MkdirAll(config.DefaultDir(), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("creating config directory: %w", err)
 	}
 
@@ -66,6 +65,9 @@ func runConfigInit(cmd *cobra.Command, args []string) error {
 
 # Default agent runtime. Currently supported: opencode.
 agent_preset: opencode
+
+# OpenCode-compatible executable to run.
+agent_command: opencode
 
 # Default free OpenCode model for non-interactive agent sessions.
 model: opencode/minimax-m2.5-free
@@ -79,12 +81,16 @@ agent_output: true
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
-	fmt.Printf("Created %s\n", path)
+	fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", path)
 	return nil
 }
 
+func runConfigPath(cmd *cobra.Command, args []string) {
+	fmt.Fprintln(cmd.OutOrStdout(), selectedConfigPath())
+}
+
 func runConfigShow(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, err := config.Load(selectedConfigPath())
 	if err != nil {
 		return err
 	}
@@ -93,12 +99,12 @@ func runConfigShow(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("marshaling config: %w", err)
 	}
-	fmt.Print(string(out))
+	fmt.Fprint(cmd.OutOrStdout(), string(out))
 	return nil
 }
 
 func runConfigEdit(cmd *cobra.Command, args []string) error {
-	path := config.DefaultPath()
+	path := selectedConfigPath()
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		fmt.Fprintf(os.Stderr, "warning: %s not found — run `arc-agent config init` first\n", path)
 	}
@@ -113,4 +119,9 @@ func runConfigEdit(cmd *cobra.Command, args []string) error {
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	return c.Run()
+}
+
+func resetConfigOptions() {
+	configForce = false
+	configPathOverride = ""
 }

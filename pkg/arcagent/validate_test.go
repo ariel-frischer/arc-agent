@@ -163,6 +163,38 @@ referenced_components:
 	assertInvalidResult(t, report, DiagramFilename, "mermaid_syntax", "Parse error")
 }
 
+func TestValidateFileReportsMissingMermaidValidatorByDefault(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	path := writeTestArtifact(t, MermaidFilename, `flowchart LR
+  User[User] --> API[API]
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, MermaidFilename, "mermaid_validator", "mmdc not found")
+}
+
+func TestValidateFileWithOptionalMermaidValidatorSkipsCLIParse(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	path := writeTestArtifact(t, MermaidFilename, `flowchart LR
+  Client -->|5 Request redirect /{code}| LB
+  LB --> Redirect Service
+`)
+
+	report, err := ValidateFileWithOptions(path, ValidationOptions{
+		MermaidValidation: MermaidValidationOptional,
+	})
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("expected optional Mermaid validation to skip CLI parse, got %#v", report.Results)
+	}
+}
+
 func TestValidateFileRejectsInvalidMermaidFile(t *testing.T) {
 	path := writeTestArtifact(t, MermaidFilename, `flowchart LR
   Client -->|5 Request redirect /{code}| LB
@@ -223,4 +255,14 @@ func assertInvalidResult(t *testing.T, report ValidationReport, artifact string,
 	}
 
 	t.Fatalf("missing failure artifact=%q rule=%q message containing %q in %#v", artifact, rule, messagePart, report.Results)
+}
+
+func assertNoInvalidRule(t *testing.T, report ValidationReport, rule string) {
+	t.Helper()
+
+	for _, result := range report.Results {
+		if result.Status == ValidationFail && result.Rule == rule {
+			t.Fatalf("unexpected %s failure in %#v", rule, report.Results)
+		}
+	}
 }

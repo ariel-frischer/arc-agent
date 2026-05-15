@@ -140,6 +140,30 @@ func TestValidateWorkspaceRejectsInvalidRenderedMermaidFile(t *testing.T) {
 	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
 }
 
+func TestValidateWorkspaceWithOptionalMermaidValidatorStillChecksReferences(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
+mermaid: |
+  flowchart LR
+    Missing[Missing Component]
+    Client -->|5 Request redirect /{code}| LB
+referenced_components:
+  - Missing Component
+`)
+
+	report, err := ValidateWorkspaceWithOptions(dir, ValidationOptions{
+		MermaidValidation: MermaidValidationOptional,
+	})
+	if err != nil {
+		t.Fatalf("validating workspace: %v", err)
+	}
+
+	assertInvalidResult(t, report, DiagramFilename, "unknown_reference", "Missing Component")
+	assertNoInvalidRule(t, report, "mermaid_validator")
+	assertNoInvalidRule(t, report, "mermaid_syntax")
+}
+
 func TestValidateWorkspaceAcceptsWorkspaceWithoutDeepDives(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	if err := os.Remove(filepath.Join(dir, DeepDivesFilename)); err != nil {

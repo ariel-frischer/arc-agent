@@ -48,7 +48,7 @@ func init() {
 func runNew(cmd *cobra.Command, args []string) error {
 	cmd.SilenceUsage = true
 
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, err := config.Load(selectedConfigPath())
 	if err != nil {
 		return err
 	}
@@ -67,6 +67,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              newOptions.out,
+		AgentCommand:     firstNonEmpty(cfg.AgentCommand, agent.DefaultCommand),
 		Model:            firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
 		MaxSteps:         maxSteps,
 		MaxRetries:       newOptions.maxRetries,
@@ -86,7 +87,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), newOptions.timeout)
 	defer cancel()
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", agent.DefaultPreset, plan.Model, plan.AgentOutput); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", plan.AgentCommand, plan.Model, plan.AgentOutput); err != nil {
 		return err
 	}
 	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()})
@@ -100,6 +101,7 @@ func commandFlagChanged(cmd *cobra.Command, name string) bool {
 }
 
 func resetNewOptions() {
+	configPathOverride = ""
 	newOptions.out = ""
 	newOptions.model = ""
 	newOptions.maxSteps = 0

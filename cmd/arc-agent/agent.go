@@ -52,10 +52,17 @@ func init() {
 }
 
 func runAgentDoctor(cmd *cobra.Command, args []string) error {
+	cfg, err := config.Load(selectedConfigPath())
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(cmd.Context(), 15*time.Second)
 	defer cancel()
 
 	runner := agent.NewOpenCode()
+	if cfg.AgentCommand != "" {
+		runner.Command = cfg.AgentCommand
+	}
 	version, err := runner.Version(ctx)
 	if err != nil {
 		return err
@@ -68,13 +75,13 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 	if _, err := fmt.Fprintf(out, "agent: %s\n", agent.DefaultPreset); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(out, "command: opencode"); err != nil {
+	if _, err := fmt.Fprintf(out, "command: %s\n", runner.Command); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "version: %s\n", version); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "model: %s\n", agent.DefaultModel); err != nil {
+	if _, err := fmt.Fprintf(out, "model: %s\n", firstNonEmpty(cfg.Model, agent.DefaultModel)); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(out, "mode: non-interactive opencode run"); err != nil {
@@ -84,7 +91,7 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 }
 
 func runAgentRun(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load(config.DefaultPath())
+	cfg, err := config.Load(selectedConfigPath())
 	if err != nil {
 		return err
 	}
@@ -102,6 +109,9 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	defer cancel()
 
 	runner := agent.NewOpenCode()
+	if cfg.AgentCommand != "" {
+		runner.Command = cfg.AgentCommand
+	}
 	execCmd := runner.BuildCommand(ctx, args[0], agent.RunOptions{
 		Model:    model,
 		WorkDir:  agentRunOptions.workDir,

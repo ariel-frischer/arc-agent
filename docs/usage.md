@@ -25,6 +25,9 @@ npm install -g @mermaid-js/mermaid-cli
 ```
 
 If `mmdc` is missing, validation fails explicitly with an installation hint.
+Use `arc-agent validate --no-mermaid <path>` only when you need to bypass the
+Mermaid CLI parser; YAML schema and cross-artifact reference validation still
+run.
 
 ## Generate a Workspace
 
@@ -108,11 +111,15 @@ syntax where Mermaid content is present.
 arc-agent validate designs/bitly
 arc-agent validate designs/bitly/01-requirements.yaml
 arc-agent validate designs/bitly/diagram.mmd
+arc-agent validate --no-mermaid designs/bitly
 ```
 
 Workspace validation requires every source artifact listed by `arc.yaml` to be
 present and complete. A workspace generated without `--deep-dives` does not need
 `05-deep-dives.yaml`.
+By default, Mermaid syntax validation is strict and fails when `mmdc` is missing
+or reports a parse error. `--no-mermaid` skips only that external Mermaid CLI
+parse step.
 
 ## Render
 
@@ -154,7 +161,12 @@ For configuration defaults, edit `~/.config/arc-agent/config.yaml`:
 
 ```yaml
 agent_preset: opencode
+agent_command: opencode
 model: opencode/minimax-m2.5-free
 max_steps: 8
 agent_output: true
 ```
+
+To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or
+pass `--config /path/to/config.yaml` before the subcommand. The CLI flag wins
+over `ARC_AGENT_CONFIG`, which wins over the default path.

@@ -25,3 +25,9 @@ func TestRootCommandIncludesWorkflowAndAgentCommands(t *testing.T) {
 		})
 	}
 }
+
+func TestRootCommandRegistersConfigFlag(t *testing.T) {
+	if flag := rootCmd.PersistentFlags().Lookup("config"); flag == nil {
+		t.Fatal("missing --config flag")
+	}
+}

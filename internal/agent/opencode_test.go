@@ -56,3 +56,12 @@ func TestEffectiveModel(t *testing.T) {
 		t.Errorf("EffectiveModel trims = %q", got)
 	}
 }
+
+func TestEffectiveCommand(t *testing.T) {
+	if got := EffectiveCommand(""); got != DefaultCommand {
+		t.Errorf("EffectiveCommand empty = %q, want %q", got, DefaultCommand)
+	}
+	if got := EffectiveCommand(" opencode-wrapper "); got != "opencode-wrapper" {
+		t.Errorf("EffectiveCommand trims = %q", got)
+	}
+}

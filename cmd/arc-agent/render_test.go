@@ -150,6 +150,9 @@ func readCLIFile(t *testing.T, path string) string {
 func writeCLIFile(t *testing.T, path string, content string) {
 	t.Helper()
 
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("creating file parent: %v", err)
+	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("writing file: %v", err)
 	}

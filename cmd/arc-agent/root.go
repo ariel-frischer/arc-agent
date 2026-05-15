@@ -5,6 +5,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/internal/version"
 )
 
@@ -13,6 +14,8 @@ var rootCmd = &cobra.Command{
 	Short:   "Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams",
 	Version: version.Version,
 }
+
+var configPathOverride string
 
 func init() {
 	// Disable colors when not writing to a terminal.
@@ -24,6 +27,7 @@ func init() {
 
 	var noColor bool
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "disable colored output")
+	rootCmd.PersistentFlags().StringVar(&configPathOverride, "config", "", "config file path (default $ARC_AGENT_CONFIG or ~/.config/arc-agent/config.yaml)")
 	rootCmd.PersistentPreRun = func(cmd *cobra.Command, args []string) {
 		if noColor {
 			color.NoColor = true
@@ -38,4 +42,8 @@ func init() {
 	rootCmd.AddCommand(renderCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(configCmd)
+}
+
+func selectedConfigPath() string {
+	return config.Path(configPathOverride)
 }

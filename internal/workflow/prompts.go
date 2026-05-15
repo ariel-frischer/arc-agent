@@ -18,6 +18,7 @@ var promptTemplates embed.FS
 type PlanOptions struct {
 	Prompt           string
 	Out              string
+	AgentCommand     string
 	Model            string
 	MaxSteps         int
 	MaxRetries       int
@@ -31,6 +32,7 @@ type PlanResult struct {
 	Prompt           string
 	Workspace        string
 	Slug             string
+	AgentCommand     string
 	Model            string
 	MaxSteps         int
 	MaxRetries       int
@@ -68,6 +70,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		Prompt:           prompt,
 		Workspace:        workspace,
 		Slug:             slug,
+		AgentCommand:     agent.EffectiveCommand(opts.AgentCommand),
 		Model:            agent.EffectiveModel(opts.Model),
 		MaxSteps:         agent.EffectiveMaxSteps(opts.MaxSteps),
 		MaxRetries:       effectiveMaxRetries(opts.MaxRetries),
@@ -98,7 +101,7 @@ func (p PlanResult) DryRunString() string {
 			fmt.Fprintf(&b, "    depends_on: %s\n", joinStageNames(stage.Dependencies))
 		}
 		if stage.AgentGenerated {
-			fmt.Fprintf(&b, "    agent: opencode run -m %s\n", p.Model)
+			fmt.Fprintf(&b, "    agent: %s run -m %s\n", p.AgentCommand, p.Model)
 		}
 	}
 	return b.String()

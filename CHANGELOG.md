@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Color-coded workflow stage dividers, completion status, and final summary output while arc-agent new runs
 - Final workflow run summary showing workspace path, generated files, stage count, retries, and repair-triggering validation errors
 - Public usage, artifact contract, and internal developer documentation under docs/
+- Configurable Mermaid validation opt-out for arc-agent validate via --no-mermaid while keeping strict defaults.
+- Config file path can now be overridden with --config or ARC_AGENT_CONFIG.
 
 ### Fixed
 
@@ -26,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Mermaid SVG output now uses native text labels for better viewer compatibility
 - Workspace validation accepts default designs without deep dives
 - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
+- Diagram prompts now require explicit high-contrast Mermaid text colors for filled nodes.
 
 ### Changed
 

@@ -5,8 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
+)
+
+const (
+	EnvConfigPath   = "ARC_AGENT_CONFIG"
+	EnvAgentCommand = "ARC_AGENT_COMMAND"
 )
 
 // DefaultDir returns ~/.config/arc-agent.
@@ -23,13 +29,25 @@ func DefaultPath() string {
 	return filepath.Join(DefaultDir(), "config.yaml")
 }
 
+// Path returns the effective config path using CLI override, env override, then default.
+func Path(override string) string {
+	if path := strings.TrimSpace(override); path != "" {
+		return path
+	}
+	if path := strings.TrimSpace(os.Getenv(EnvConfigPath)); path != "" {
+		return path
+	}
+	return DefaultPath()
+}
+
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	AgentPreset string `yaml:"agent_preset,omitempty"`
-	Model       string `yaml:"model,omitempty"`
-	MaxSteps    int    `yaml:"max_steps,omitempty"`
-	AgentOutput *bool  `yaml:"agent_output,omitempty"`
+	AgentPreset  string `yaml:"agent_preset,omitempty"`
+	AgentCommand string `yaml:"agent_command,omitempty"`
+	Model        string `yaml:"model,omitempty"`
+	MaxSteps     int    `yaml:"max_steps,omitempty"`
+	AgentOutput  *bool  `yaml:"agent_output,omitempty"`
 }
 
 // Load reads config from path. Returns empty config (no error) if file is missing.
@@ -37,7 +55,9 @@ func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &Config{}, nil
+			cfg := &Config{}
+			applyEnv(cfg)
+			return cfg, nil
 		}
 		return nil, fmt.Errorf("reading config: %w", err)
 	}
@@ -46,6 +66,7 @@ func Load(path string) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("parsing config %s: %w", path, err)
 	}
+	applyEnv(&cfg)
 	return &cfg, nil
 }
 
@@ -76,4 +97,10 @@ func BoolVal(p *bool, fallback bool) bool {
 		return *p
 	}
 	return fallback
+}
+
+func applyEnv(cfg *Config) {
+	if command := strings.TrimSpace(os.Getenv(EnvAgentCommand)); command != "" {
+		cfg.AgentCommand = command
+	}
 }

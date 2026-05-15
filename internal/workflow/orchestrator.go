@@ -74,7 +74,7 @@ func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOp
 func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	runner := opts.Runner
 	if runner == nil {
-		runner = OpenCodeRunner{OpenCode: agent.NewOpenCode()}
+		runner = OpenCodeRunner{OpenCode: agent.OpenCode{Command: plan.AgentCommand}}
 	}
 	if err := os.MkdirAll(plan.Workspace, 0o755); err != nil {
 		return fmt.Errorf("creating workspace %s: %w", plan.Workspace, err)
