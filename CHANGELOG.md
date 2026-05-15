@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Codex workflow runs now use an absolute generated workspace path so relative --out directories do not make codex exec fail before writing stage artifacts.
 - Agent run tests now parse isolated command flag sets to avoid stale flag state across cases.
 - Direct runner now uses OpenCode Go raw model ids such as kimi-k2.6 and normalizes opencode-go/ prefixes before API requests.
+- Direct runner empty or length-capped responses now retry with the existing repair budget instead of failing the stage immediately.
 
 ### Changed
 
