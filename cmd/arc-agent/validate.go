@@ -67,14 +67,35 @@ func runValidate(cmd *cobra.Command, args []string) error {
 		if _, err := fmt.Fprintf(
 			cmd.ErrOrStderr(),
 			"invalid: %s: %s: %s\n",
-			result.Artifact,
+			validationResultLocation(result),
 			result.Rule,
-			result.Message,
+			validationResultDetails(result),
 		); err != nil {
 			return err
 		}
 	}
 	return fmt.Errorf("validation failed for %s", path)
+}
+
+func validationResultLocation(result arcagent.ValidationResult) string {
+	if result.Path != "" {
+		return result.Path
+	}
+	return result.Artifact
+}
+
+func validationResultDetails(result arcagent.ValidationResult) string {
+	details := result.Message
+	if result.Field != "" {
+		details += "; field: " + result.Field
+	}
+	if result.Expected != "" {
+		details += "; expected: " + result.Expected
+	}
+	if result.Hint != "" {
+		details += "; repair hint: " + result.Hint
+	}
+	return details
 }
 
 type validateJSONReport struct {
@@ -87,8 +108,12 @@ type validateJSONReport struct {
 type validationJSONResult struct {
 	Status   string `json:"status"`
 	Artifact string `json:"artifact,omitempty"`
+	Path     string `json:"path,omitempty"`
 	Rule     string `json:"rule,omitempty"`
+	Field    string `json:"field,omitempty"`
+	Expected string `json:"expected,omitempty"`
 	Message  string `json:"message,omitempty"`
+	Hint     string `json:"hint,omitempty"`
 }
 
 func newValidateJSONReport(path string, report arcagent.ValidationReport) validateJSONReport {
@@ -97,8 +122,12 @@ func newValidateJSONReport(path string, report arcagent.ValidationReport) valida
 		results = append(results, validationJSONResult{
 			Status:   result.Status,
 			Artifact: result.Artifact,
+			Path:     result.Path,
 			Rule:     result.Rule,
+			Field:    result.Field,
+			Expected: result.Expected,
 			Message:  result.Message,
+			Hint:     result.Hint,
 		})
 	}
 	return validateJSONReport{

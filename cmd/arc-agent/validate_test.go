@@ -47,7 +47,7 @@ func TestValidateCommandRejectsInvalidFileAndDirectory(t *testing.T) {
 	}{
 		"invalid file": {
 			path: filepath.Join("..", "..", "pkg", "arcagent", "testdata", "invalid", "missing-required-field", arcagent.RequirementsFilename),
-			want: "problem is required",
+			want: "repair hint: Add problem",
 		},
 		"invalid directory": {
 			path: filepath.Join("..", "..", "pkg", "arcagent", "testdata", "invalid", "missing-expected-file"),
@@ -107,8 +107,12 @@ func TestValidateCommandJSONReportsInvalidWorkspace(t *testing.T) {
 		Results []struct {
 			Status   string `json:"status"`
 			Artifact string `json:"artifact,omitempty"`
+			Path     string `json:"path,omitempty"`
 			Rule     string `json:"rule,omitempty"`
+			Field    string `json:"field,omitempty"`
+			Expected string `json:"expected,omitempty"`
 			Message  string `json:"message,omitempty"`
+			Hint     string `json:"hint,omitempty"`
 		} `json:"results"`
 	}
 	if err := json.Unmarshal([]byte(output), &report); err != nil {
@@ -122,7 +126,12 @@ func TestValidateCommandJSONReportsInvalidWorkspace(t *testing.T) {
 	}
 	found := false
 	for _, result := range report.Results {
-		if result.Status == arcagent.ValidationFail && result.Artifact == arcagent.EntitiesFilename && result.Rule == "missing_file" {
+		if result.Status == arcagent.ValidationFail &&
+			result.Artifact == arcagent.EntitiesFilename &&
+			result.Path == filepath.Join(path, arcagent.EntitiesFilename) &&
+			result.Rule == "missing_file" &&
+			strings.Contains(result.Expected, "workspace artifact file") &&
+			strings.Contains(result.Hint, "Create 02-entities.yaml") {
 			found = true
 		}
 	}

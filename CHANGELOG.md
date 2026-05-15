@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Keep default test runs fast by using fake Mermaid CLI binaries and making real mmdc SVG-layout checks opt-in with ARC_AGENT_EXTERNAL_TESTS=1.
 - Update GoReleaser archive settings for v2 check compatibility.
 - Added prompt contract regression tests for workflow stage and repair prompts.
+- Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
 
 ## [0.0.1] - 2026-01-01
 

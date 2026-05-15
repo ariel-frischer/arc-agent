@@ -38,6 +38,8 @@ type ValidationOptions struct {
 // ValidationReport contains deterministic validation results for one artifact or workspace.
 type ValidationReport struct {
 	Results []ValidationResult
+
+	artifactPaths map[string]string
 }
 
 func (r ValidationReport) Valid() bool {
@@ -55,11 +57,21 @@ func (r ValidationReport) Error() string {
 		if result.Status != ValidationFail {
 			continue
 		}
-		message := fmt.Sprintf("%s: %s: %s", result.Artifact, result.Rule, result.Message)
-		if result.Hint != "" {
-			message += " (" + result.Hint + ")"
+		location := result.Artifact
+		if result.Path != "" {
+			location = result.Path
 		}
-		messages = append(messages, message)
+		details := result.Message
+		if result.Field != "" {
+			details += "; field: " + result.Field
+		}
+		if result.Expected != "" {
+			details += "; expected: " + result.Expected
+		}
+		if result.Hint != "" {
+			details += "; repair hint: " + result.Hint
+		}
+		messages = append(messages, fmt.Sprintf("%s: %s: %s", location, result.Rule, details))
 	}
 	return strings.Join(messages, "\n")
 }
@@ -236,7 +248,7 @@ func validateRenderedMermaid(workspacePath string, options ValidationOptions, re
 		return
 	}
 	if err != nil {
-		report.addFail(MermaidFilename, "read_file", fmt.Sprintf("reading rendered Mermaid: %v", err))
+		report.addFailAtPath(MermaidFilename, path, "read_file", "", "readable rendered Mermaid file", fmt.Sprintf("reading rendered Mermaid: %v", err), "Check file permissions or regenerate diagram.mmd.")
 		return
 	}
 	validateMermaidSyntax(MermaidFilename, string(data), options, report)
@@ -246,7 +258,7 @@ func loadWorkspaceArtifact(root string, artifact string, options ValidationOptio
 	path := filepath.Join(root, artifact)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		report.addFail(artifact, "missing_file", artifact+" is required in the workspace")
+		report.addFailAtPath(artifact, path, "missing_file", "", "workspace artifact file", artifact+" is required in the workspace", "Create "+artifact+" with the expected arc-agent schema before validating the workspace.")
 		return nil
 	}
 	if err != nil {
@@ -280,6 +292,8 @@ func decodeWorkspaceArtifact(artifact string, data []byte, workspace *workspaceA
 }
 
 func validateArtifact(path string, artifact string, data []byte, options ValidationOptions, report *ValidationReport) {
+	report.setArtifactPath(artifact, path)
+
 	if filepath.Ext(artifact) == ".mmd" {
 		validateMermaidSyntax(artifact, string(data), options, report)
 		return
@@ -308,13 +322,13 @@ func validateArtifact(path string, artifact string, data []byte, options Validat
 		var item DiagramArtifact
 		decodeYAML(artifact, data, &item, report, func() { validateDiagram(artifact, item, options, report) })
 	default:
-		report.addFail(artifact, "artifact_type", fmt.Sprintf("unsupported artifact filename %q from %s", artifact, path))
+		report.addFailAt(artifact, "artifact_type", "", "one of the canonical arc-agent artifact filenames or a .mmd file", fmt.Sprintf("unsupported artifact filename %q from %s", artifact, path), "Rename the file to a supported artifact name or validate a Mermaid .mmd file.")
 	}
 }
 
 func decodeYAML[T any](artifact string, data []byte, target *T, report *ValidationReport, validate func()) {
 	if err := yaml.Unmarshal(data, target); err != nil {
-		report.addFail(artifact, "yaml_syntax", fmt.Sprintf("cannot parse YAML: %v", err))
+		report.addFailAt(artifact, "yaml_syntax", "", "valid YAML matching the artifact schema", fmt.Sprintf("cannot parse YAML: %v", err), "Fix YAML indentation, quoting, and list/object syntax, then validate again.")
 		return
 	}
 	validate()
@@ -325,7 +339,7 @@ func validateManifest(artifact string, item Manifest, report *ValidationReport) 
 	requireString(report, artifact, "slug", item.Slug)
 	requireString(report, artifact, "tool_version", item.ToolVersion)
 	if item.Created.IsZero() {
-		report.addFail(artifact, "required", "created is required")
+		report.addFailAt(artifact, "required", "created", "timestamp", "created is required", "Add created using an RFC3339 timestamp.")
 	}
 	requireString(report, artifact, "agent.preset", item.Agent.Preset)
 	requireString(report, artifact, "agent.model", item.Agent.Model)
@@ -341,7 +355,7 @@ func validateManifestStages(artifact string, stages []ManifestStage, report *Val
 		requireString(report, artifact, path+".name", stage.Name)
 		requireString(report, artifact, path+".artifact", stage.Artifact)
 		if !slices.Contains([]string{"pending", "running", "complete", "failed"}, stage.Status) {
-			report.addFail(artifact, "enum", path+".status must be pending, running, complete, or failed")
+			report.addFailAt(artifact, "enum", path+".status", "one of pending, running, complete, failed", path+".status must be pending, running, complete, or failed", "Set "+path+".status to pending, running, complete, or failed.")
 		}
 		checkUnique(report, artifact, "unique_id", stage.Name, seen)
 	}
@@ -404,7 +418,7 @@ func validateEntities(artifact string, item EntitiesArtifact, report *Validation
 func validateAPI(artifact string, item APIArtifact, report *ValidationReport) {
 	requireSchemaVersion(report, artifact, item.SchemaVersion)
 	if !slices.Contains([]string{"REST", "GraphQL", "gRPC"}, item.InterfaceStyle) {
-		report.addFail(artifact, "enum", "interface_style must be REST, GraphQL, or gRPC")
+		report.addFailAt(artifact, "enum", "interface_style", "one of REST, GraphQL, gRPC", "interface_style must be REST, GraphQL, or gRPC", "Use one of REST, GraphQL, or gRPC for interface_style.")
 	}
 	requireMinCount(report, artifact, "endpoint_groups", len(item.Groups), 1)
 	for i, group := range item.Groups {
@@ -424,14 +438,14 @@ func validateEndpointGroup(artifact string, index int, group EndpointGroup, repo
 
 func validateEndpoint(artifact string, path string, endpoint Endpoint, report *ValidationReport) {
 	if !slices.Contains([]string{"GET", "POST", "PUT", "PATCH", "DELETE"}, endpoint.Method) {
-		report.addFail(artifact, "enum", path+".method must be GET, POST, PUT, PATCH, or DELETE")
+		report.addFailAt(artifact, "enum", path+".method", "one of GET, POST, PUT, PATCH, DELETE", path+".method must be GET, POST, PUT, PATCH, or DELETE", "Set "+path+".method to a supported HTTP method.")
 	}
 	requireString(report, artifact, path+".path", endpoint.Path)
 	requireString(report, artifact, path+".description", endpoint.Description)
 	requireString(report, artifact, path+".response", endpoint.Response)
 	for _, code := range endpoint.StatusCodes {
 		if code < 100 || code > 599 {
-			report.addFail(artifact, "http_status", fmt.Sprintf("%s.status_codes contains invalid HTTP status %d", path, code))
+			report.addFailAt(artifact, "http_status", path+".status_codes", "HTTP status integer from 100 through 599", fmt.Sprintf("%s.status_codes contains invalid HTTP status %d", path, code), "Replace invalid status codes with standard numeric HTTP statuses.")
 		}
 	}
 }
@@ -505,7 +519,7 @@ func requireLeftToRightFlowchart(artifact string, mermaid string, report *Valida
 		if trimmed == "flowchart LR" {
 			return
 		}
-		report.addFail(artifact, "diagram_direction", "mermaid must use flowchart LR for the single core architecture diagram")
+		report.addFailAt(artifact, "diagram_direction", "mermaid", "Mermaid block whose first non-comment line is flowchart LR", "mermaid must use flowchart LR for the single core architecture diagram", "Change the Mermaid diagram direction to flowchart LR and keep one left-to-right core flow.")
 		return
 	}
 }
@@ -518,13 +532,13 @@ func validateMermaidSyntax(artifact string, mermaid string, options ValidationOp
 		return
 	}
 	if _, err := exec.LookPath("mmdc"); err != nil {
-		report.addFail(artifact, "mermaid_validator", "mmdc not found in PATH; install @mermaid-js/mermaid-cli")
+		report.addFailAt(artifact, "mermaid_validator", "mermaid", "mmdc executable in PATH", "mmdc not found in PATH; install @mermaid-js/mermaid-cli", "Install @mermaid-js/mermaid-cli or rerun validation with --no-mermaid when only schema/reference checks are needed.")
 		return
 	}
 
 	dir, err := os.MkdirTemp("", "arc-agent-mermaid-*")
 	if err != nil {
-		report.addFail(artifact, "mermaid_validator", fmt.Sprintf("creating temp dir: %v", err))
+		report.addFailAt(artifact, "mermaid_validator", "mermaid", "writable temporary directory", fmt.Sprintf("creating temp dir: %v", err), "Check temporary directory permissions and retry validation.")
 		return
 	}
 	defer func() {
@@ -534,7 +548,7 @@ func validateMermaidSyntax(artifact string, mermaid string, options ValidationOp
 	input := filepath.Join(dir, "diagram.mmd")
 	output := filepath.Join(dir, "diagram.svg")
 	if err := os.WriteFile(input, []byte(strings.TrimSpace(mermaid)+"\n"), 0o600); err != nil {
-		report.addFail(artifact, "mermaid_validator", fmt.Sprintf("writing temp mermaid file: %v", err))
+		report.addFailAt(artifact, "mermaid_validator", "mermaid", "writable temporary Mermaid file", fmt.Sprintf("writing temp mermaid file: %v", err), "Check temporary directory permissions and retry validation.")
 		return
 	}
 
@@ -549,7 +563,7 @@ func validateMermaidSyntax(artifact string, mermaid string, options ValidationOp
 		if ctx.Err() == context.DeadlineExceeded {
 			message = fmt.Sprintf("mmdc timed out after %s", mermaidValidationTimeout)
 		}
-		report.addFail(artifact, "mermaid_syntax", message)
+		report.addFailAt(artifact, "mermaid_syntax", "mermaid", "Mermaid syntax accepted by mmdc", message, "Fix the Mermaid block using mmdc output; avoid raw paths, braces, pipes, slashes, and angle brackets in edge labels.")
 	}
 }
 
@@ -584,7 +598,7 @@ func validateWorkspaceManifest(workspace Manifest, report *ValidationReport) {
 
 	for i, expectedStage := range expected {
 		if i >= len(workspace.Stages) {
-			report.addFail(ManifestFilename, "stage_order", expectedStage.name+" stage is missing from manifest")
+			report.addFailAt(ManifestFilename, "stage_order", fmt.Sprintf("stages[%d]", i), "stage named "+expectedStage.name, expectedStage.name+" stage is missing from manifest", "Add the missing "+expectedStage.name+" stage to arc.yaml in the canonical stage order.")
 			continue
 		}
 		stage := workspace.Stages[i]
@@ -603,13 +617,13 @@ func manifestHasStage(workspace Manifest, name string) bool {
 
 func validateExpectedStage(name string, artifact string, stage ManifestStage, report *ValidationReport) {
 	if stage.Name != name {
-		report.addFail(ManifestFilename, "stage_order", fmt.Sprintf("expected stage %s but found %s", name, stage.Name))
+		report.addFailAt(ManifestFilename, "stage_order", "stages.name", "canonical stage order", fmt.Sprintf("expected stage %s but found %s", name, stage.Name), "Reorder arc.yaml stages to manifest, requirements, entities, api, high-level-design, optional deep-dives, diagram.")
 	}
 	if stage.Artifact != artifact {
-		report.addFail(ManifestFilename, "stage_artifact", fmt.Sprintf("%s must use artifact %s", name, artifact))
+		report.addFailAt(ManifestFilename, "stage_artifact", "stages.artifact", artifact, fmt.Sprintf("%s must use artifact %s", name, artifact), "Set the "+name+" stage artifact to "+artifact+".")
 	}
 	if stage.Status != "complete" {
-		report.addFail(ManifestFilename, "stage_status", fmt.Sprintf("%s stage must be complete", name))
+		report.addFailAt(ManifestFilename, "stage_status", "stages.status", "complete", fmt.Sprintf("%s stage must be complete", name), "Rerun or repair the "+name+" stage, then mark it complete only after validation passes.")
 	}
 }
 
@@ -653,17 +667,17 @@ func componentNameSet(item HighLevelDesignArtifact) map[string]bool {
 }
 
 func validateAPIReferences(item APIArtifact, requirements map[string]bool, entities map[string]bool, report *ValidationReport) {
-	for _, group := range item.Groups {
-		for _, requirementID := range group.RequirementIDs {
-			requireKnownReference(report, APIFilename, requirements, requirementID)
+	for groupIndex, group := range item.Groups {
+		for requirementIndex, requirementID := range group.RequirementIDs {
+			requireKnownReference(report, APIFilename, fmt.Sprintf("endpoint_groups[%d].requirement_ids[%d]", groupIndex, requirementIndex), requirements, requirementID, "known requirement id from 01-requirements.yaml", "Use a requirement id from 01-requirements.yaml.")
 		}
-		for _, endpoint := range group.Endpoints {
-			validateResponseReference(endpoint.Response, entities, report)
+		for endpointIndex, endpoint := range group.Endpoints {
+			validateResponseReference(endpoint.Response, fmt.Sprintf("endpoint_groups[%d].endpoints[%d].response", groupIndex, endpointIndex), entities, report)
 		}
 	}
 }
 
-func validateResponseReference(response string, entities map[string]bool, report *ValidationReport) {
+func validateResponseReference(response string, field string, entities map[string]bool, report *ValidationReport) {
 	if entities[response] || response == "" {
 		return
 	}
@@ -673,112 +687,118 @@ func validateResponseReference(response string, entities map[string]bool, report
 	if strings.HasSuffix(response, "Response") {
 		return
 	}
-	requireKnownReference(report, APIFilename, entities, response)
+	requireKnownReference(report, APIFilename, field, entities, response, "known entity name, <EntityName>Page, or name ending in Response", "Use an entity name from 02-entities.yaml, an <EntityName>Page wrapper, or a response DTO name ending in Response.")
 }
 
 func validateDesignReferences(item HighLevelDesignArtifact, requirements map[string]bool, report *ValidationReport) {
-	for _, solution := range item.SolutionProgression {
-		requireKnownReference(report, HighLevelDesignFilename, requirements, solution.RequirementID)
+	for i, solution := range item.SolutionProgression {
+		requireKnownReference(report, HighLevelDesignFilename, fmt.Sprintf("solution_progression[%d].requirement_id", i), requirements, solution.RequirementID, "known requirement id from 01-requirements.yaml", "Use a requirement id from 01-requirements.yaml.")
 	}
 }
 
 func validateDeepDiveReferences(item DeepDivesArtifact, requirements map[string]bool, report *ValidationReport) {
-	for _, dive := range item.DeepDives {
-		for _, address := range dive.Addresses {
-			requireKnownReference(report, DeepDivesFilename, requirements, address)
+	for diveIndex, dive := range item.DeepDives {
+		for addressIndex, address := range dive.Addresses {
+			requireKnownReference(report, DeepDivesFilename, fmt.Sprintf("deep_dives[%d].addresses[%d]", diveIndex, addressIndex), requirements, address, "known FR-* or NFR-* id from 01-requirements.yaml", "Use requirement ids from 01-requirements.yaml; do not use CAP labels, categories, or free-form topics.")
 		}
 	}
 }
 
 func validateDiagramReferences(item DiagramArtifact, components map[string]bool, report *ValidationReport) {
-	for _, component := range item.ReferencedComponents {
-		requireKnownReference(report, DiagramFilename, components, component)
+	for i, component := range item.ReferencedComponents {
+		requireKnownReference(report, DiagramFilename, fmt.Sprintf("referenced_components[%d]", i), components, component, "component name from 04-high-level-design.yaml", "Use a component name from 04-high-level-design.yaml; do not list data stores or Mermaid-only node labels.")
 	}
 }
 
-func requireKnownReference(report *ValidationReport, artifact string, known map[string]bool, reference string) {
+func requireKnownReference(report *ValidationReport, artifact string, field string, known map[string]bool, reference string, expected string, hint string) {
 	if !known[reference] {
-		report.addFail(artifact, "unknown_reference", reference+" is not defined by prior artifacts")
+		report.addFailAt(artifact, "unknown_reference", field, expected, reference+" is not defined by prior artifacts", hint)
 	}
 }
 
 func requireSchemaVersion(report *ValidationReport, artifact string, value string) {
 	if value != "1.0" {
-		report.addFail(artifact, "schema_version", "schema_version must be 1.0")
+		report.addFailAt(artifact, "schema_version", "schema_version", `literal string "1.0"`, "schema_version must be 1.0", `Set schema_version: "1.0".`)
 	}
 }
 
 func requireString(report *ValidationReport, artifact string, field string, value string) {
 	if strings.TrimSpace(value) == "" {
-		report.addFail(artifact, "required", field+" is required")
+		report.addFailAt(artifact, "required", field, "non-empty string", field+" is required", "Add "+field+" to "+artifact+" as a non-empty string.")
 	}
 }
 
 func requirePositive(report *ValidationReport, artifact string, field string, value int) {
 	if value <= 0 {
-		report.addFail(artifact, "required", field+" must be greater than zero")
+		report.addFailAt(artifact, "required", field, "integer greater than zero", field+" must be greater than zero", "Set "+field+" to a positive integer.")
 	}
 }
 
 func requireMinCount(report *ValidationReport, artifact string, field string, count int, min int) {
 	if count < min {
-		report.addFail(artifact, "count", fmt.Sprintf("%s must contain at least %d item(s)", field, min))
+		report.addFailAt(artifact, "count", field, fmt.Sprintf("list with at least %d item(s)", min), fmt.Sprintf("%s must contain at least %d item(s)", field, min), "Add the required item(s) under "+field+".")
 	}
 }
 
 func requireMaxCount(report *ValidationReport, artifact string, field string, count int, max int) {
 	if count > max {
-		report.addFail(artifact, "max_count", fmt.Sprintf("%s must contain at most %d item(s)", field, max))
+		report.addFailAt(artifact, "max_count", field, fmt.Sprintf("list with at most %d item(s)", max), fmt.Sprintf("%s must contain at most %d item(s)", field, max), "Remove or consolidate extra entries under "+field+".")
 	}
 }
 
 func requireNumericLatency(report *ValidationReport, artifact string, field string, value string) {
 	requireString(report, artifact, field, value)
 	if strings.TrimSpace(value) != "" && !latencyNumberPattern.MatchString(value) {
-		report.addFail(artifact, "numeric_latency", field+" must include a numeric latency target")
+		report.addFailAt(artifact, "numeric_latency", field, "latency text containing a number and unit such as 100 ms or 2 seconds", field+" must include a numeric latency target", "Rewrite "+field+" with a measurable numeric latency target, for example p95 under 100 ms.")
 	}
 }
 
 func checkUnique(report *ValidationReport, artifact string, rule string, value string, seen map[string]bool) {
 	if strings.TrimSpace(value) == "" {
-		report.addFail(artifact, "required", "identifier is required")
+		report.addFailAt(artifact, "required", "id/name", "non-empty identifier", "identifier is required", "Add a stable id or name before validating uniqueness.")
 		return
 	}
 	if seen[value] {
-		report.addFail(artifact, rule, "identifier "+value+" must be unique")
+		report.addFailAt(artifact, rule, "id/name", "unique identifier within this artifact", "identifier "+value+" must be unique", "Rename or remove the duplicate identifier "+value+".")
 		return
 	}
 	seen[value] = true
 }
 
 func (r *ValidationReport) addPass(artifact string) {
-	r.Results = append(r.Results, ValidationResult{Status: ValidationPass, Artifact: artifact})
+	r.Results = append(r.Results, ValidationResult{Status: ValidationPass, Artifact: artifact, Path: r.pathForArtifact(artifact)})
 }
 
-func (r *ValidationReport) addFail(artifact string, rule string, message string) {
-	result := ValidationResult{
+func (r *ValidationReport) addFailAt(artifact string, rule string, field string, expected string, message string, hint string) {
+	r.addFailAtPath(artifact, r.pathForArtifact(artifact), rule, field, expected, message, hint)
+}
+
+func (r *ValidationReport) addFailAtPath(artifact string, path string, rule string, field string, expected string, message string, hint string) {
+	r.Results = append(r.Results, ValidationResult{
 		Status:   ValidationFail,
 		Artifact: artifact,
+		Path:     path,
 		Rule:     rule,
+		Field:    field,
+		Expected: expected,
 		Message:  message,
-	}
-	populateDiagnostic(&result)
-	r.Results = append(r.Results, result)
+		Hint:     hint,
+	})
 }
 
-func populateDiagnostic(result *ValidationResult) {
-	switch result.Rule {
-	case "required":
-		if field, ok := strings.CutSuffix(result.Message, " is required"); ok {
-			result.Field = field
-			result.Expected = "non-empty string"
-			result.Hint = "Add " + field
-		}
-	case "enum":
-		if strings.HasPrefix(result.Message, "interface_style must be ") {
-			result.Field = "interface_style"
-			result.Expected = "one of REST, GraphQL, or gRPC"
-			result.Hint = "Use one of REST, GraphQL, or gRPC"
-		}
+func (r *ValidationReport) setArtifactPath(artifact string, path string) {
+	if r.artifactPaths == nil {
+		r.artifactPaths = map[string]string{}
 	}
+	r.artifactPaths[artifact] = path
+}
+
+func (r *ValidationReport) pathForArtifact(artifact string) string {
+	if r.artifactPaths == nil {
+		return artifact
+	}
+	if path := r.artifactPaths[artifact]; path != "" {
+		return path
+	}
+	return artifact
 }

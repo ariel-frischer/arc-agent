@@ -35,12 +35,19 @@ func TestValidateFileAcceptsValidMVPArtifacts(t *testing.T) {
 }
 
 func TestValidateFileReportsSchemaFailures(t *testing.T) {
-	report, err := ValidateFile(filepath.Join("testdata", "invalid", "missing-required-field", RequirementsFilename))
+	path := filepath.Join("testdata", "invalid", "missing-required-field", RequirementsFilename)
+	report, err := ValidateFile(path)
 	if err != nil {
 		t.Fatalf("validating file: %v", err)
 	}
 
 	assertInvalidResult(t, report, RequirementsFilename, "required", "problem")
+	assertInvalidDiagnostic(t, report, RequirementsFilename, "required", diagnosticExpectation{
+		path:     path,
+		field:    "problem",
+		expected: "non-empty string",
+		hint:     "Add problem",
+	})
 }
 
 func TestValidateFileRejectsInvalidEnums(t *testing.T) {
@@ -63,6 +70,12 @@ endpoint_groups:
 	}
 
 	assertInvalidResult(t, report, APIFilename, "enum", "interface_style")
+	assertInvalidDiagnostic(t, report, APIFilename, "enum", diagnosticExpectation{
+		path:     path,
+		field:    "interface_style",
+		expected: "one of REST, GraphQL, gRPC",
+		hint:     "Use one of REST, GraphQL, or gRPC",
+	})
 	assertInvalidResult(t, report, APIFilename, "enum", "method")
 	assertInvalidResult(t, report, APIFilename, "http_status", "99")
 }
@@ -419,6 +432,41 @@ func assertInvalidResult(t *testing.T, report ValidationReport, artifact string,
 	}
 
 	t.Fatalf("missing failure artifact=%q rule=%q message containing %q in %#v", artifact, rule, messagePart, report.Results)
+}
+
+type diagnosticExpectation struct {
+	path     string
+	field    string
+	expected string
+	hint     string
+}
+
+func assertInvalidDiagnostic(t *testing.T, report ValidationReport, artifact string, rule string, want diagnosticExpectation) {
+	t.Helper()
+
+	for _, result := range report.Results {
+		if result.Status != ValidationFail || result.Artifact != artifact || result.Rule != rule {
+			continue
+		}
+		if result.Path != want.path {
+			t.Fatalf("path = %q, want %q in %#v", result.Path, want.path, report.Results)
+		}
+		if result.Field != want.field {
+			t.Fatalf("field = %q, want %q in %#v", result.Field, want.field, report.Results)
+		}
+		if !strings.Contains(result.Expected, want.expected) {
+			t.Fatalf("expected = %q, want containing %q in %#v", result.Expected, want.expected, report.Results)
+		}
+		if !strings.Contains(result.Hint, want.hint) {
+			t.Fatalf("hint = %q, want containing %q in %#v", result.Hint, want.hint, report.Results)
+		}
+		if !strings.Contains(report.Error(), want.hint) {
+			t.Fatalf("report error %q missing hint %q", report.Error(), want.hint)
+		}
+		return
+	}
+
+	t.Fatalf("missing diagnostic artifact=%q rule=%q in %#v", artifact, rule, report.Results)
 }
 
 func assertNoInvalidRule(t *testing.T, report ValidationReport, rule string) {

@@ -264,3 +264,9 @@ err := arcagent.RenderExcalidrawPNG("designs/bitly", arcagent.ExcalidrawImageRen
 
 Use `ValidateWorkspaceSources` before rendering or regeneration when rendered
 files should not participate in validation.
+
+Validation failures preserve the stable `status`, `artifact`, `rule`, and
+`message` fields and also include actionable diagnostics where available:
+`path` for the artifact file, `field` for the schema or reference location,
+`expected` for the expected shape or known-reference set, and `hint` for a
+concrete repair action.

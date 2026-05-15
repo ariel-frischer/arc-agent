@@ -53,6 +53,7 @@ versions:
             - Update GoReleaser archive settings for v2 check compatibility.
             - Split artifact schema structs into focused files.
             - Added prompt contract regression tests for workflow stage and repair prompts.
+            - Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
     0.0.1:
         date: 2026-01-01
         added:

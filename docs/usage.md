@@ -162,7 +162,10 @@ present and complete. A workspace generated without `--deep-dives` does not need
 By default, Mermaid syntax validation is strict and fails when `mmdc` is missing
 or reports a parse error. `--no-mermaid` skips only that external Mermaid CLI
 parse step. Use `--json` to emit a stable report with `path`, `valid`, and
-structured result entries. Invalid validation still exits non-zero.
+structured result entries. Failed entries include the artifact path and, where
+available, `field`, `expected`, and `hint` values so humans and repair agents
+can fix the specific schema or cross-artifact reference issue. Invalid
+validation still exits non-zero.
 
 ## Render
 

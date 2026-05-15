@@ -85,6 +85,12 @@ func TestValidateWorkspaceRejectsUnknownRequirementReferences(t *testing.T) {
 	}
 
 	assertInvalidResult(t, report, HighLevelDesignFilename, "unknown_reference", "FR-999")
+	assertInvalidDiagnostic(t, report, HighLevelDesignFilename, "unknown_reference", diagnosticExpectation{
+		path:     filepath.Join(dir, HighLevelDesignFilename),
+		field:    "solution_progression[0].requirement_id",
+		expected: "known requirement id",
+		hint:     "Use a requirement id from 01-requirements.yaml",
+	})
 }
 
 func TestValidateWorkspaceRejectsUnknownEntityReferences(t *testing.T) {
