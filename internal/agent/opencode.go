@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -24,6 +25,9 @@ type RunOptions struct {
 	WorkDir  string
 	Quiet    bool
 	MaxSteps int
+	LogPath  string
+	Stdout   io.Writer
+	Stderr   io.Writer
 }
 
 func NewOpenCode() OpenCode {
@@ -47,6 +51,11 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	cmd := exec.CommandContext(ctx, o.commandName(), args...)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
+	}
+	if opts.Stdout != nil || opts.Stderr != nil {
+		cmd.Stdout = opts.Stdout
+		cmd.Stderr = opts.Stderr
+		return cmd
 	}
 	if !opts.Quiet {
 		cmd.Stdout = os.Stdout

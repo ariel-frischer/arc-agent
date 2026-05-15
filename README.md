@@ -94,6 +94,11 @@ workspace. Valid resume stages are `requirements`, `entities`, `api`,
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --from-stage api
 ```
 
+Plain reruns with an existing `arc.yaml` automatically resume from the first
+pending, running, failed, or invalid generated stage and print that decision
+before execution. Use `--restart` when you intentionally want to overwrite the
+workflow state and run from requirements again.
+
 ## Validate and Render
 
 Validate either a single YAML artifact or a complete design workspace without

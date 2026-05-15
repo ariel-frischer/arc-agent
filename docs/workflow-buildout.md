@@ -98,7 +98,13 @@ Flags:
 | `--max-steps` | `8` | Per-stage prompt-level step budget. |
 | `--max-retries` | `1` | Validation repair attempts per stage. |
 | `--from-stage` | empty | Resume from a named stage. |
+| `--restart` | `false` | Ignore existing workflow state and start over. |
 | `--dry-run` | `false` | Print planned stages and agent commands without execution. |
+
+When `--out` already contains `arc.yaml`, plain reruns load the existing
+manifest, validate completed artifacts, and resume at the first pending,
+running, failed, or invalid generated stage. The CLI prints the selected resume
+point before running any stage.
 
 ### `arc-agent validate`
 

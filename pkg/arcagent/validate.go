@@ -71,6 +71,52 @@ func ValidateWorkspaceSources(path string) (ValidationReport, error) {
 	return validateWorkspace(path, false)
 }
 
+// ValidateWorkspaceArtifactReferences validates one artifact plus any prior
+// artifacts needed to check its cross-artifact references.
+func ValidateWorkspaceArtifactReferences(path string, artifact string) (ValidationReport, error) {
+	report := ValidationReport{}
+	workspace := workspaceArtifacts{}
+
+	for _, filename := range referenceValidationArtifacts(artifact) {
+		if err := loadWorkspaceArtifact(path, filename, &workspace, &report); err != nil {
+			return ValidationReport{}, err
+		}
+		if !report.Valid() {
+			return report, nil
+		}
+	}
+
+	switch artifact {
+	case APIFilename:
+		validateAPIReferences(workspace.API, requirementIDSet(workspace.Requirements), entityNameSet(workspace.Entities), &report)
+	case HighLevelDesignFilename:
+		validateDesignReferences(workspace.HighLevelDesign, requirementIDSet(workspace.Requirements), &report)
+	case DeepDivesFilename:
+		validateDeepDiveReferences(workspace.DeepDives, requirementIDSet(workspace.Requirements), &report)
+	case DiagramFilename:
+		validateDiagramReferences(workspace.Diagram, componentNameSet(workspace.HighLevelDesign), &report)
+	}
+	if report.Valid() {
+		report.addPass(artifact)
+	}
+	return report, nil
+}
+
+func referenceValidationArtifacts(artifact string) []string {
+	switch artifact {
+	case APIFilename:
+		return []string{RequirementsFilename, EntitiesFilename, APIFilename}
+	case HighLevelDesignFilename:
+		return []string{RequirementsFilename, HighLevelDesignFilename}
+	case DeepDivesFilename:
+		return []string{RequirementsFilename, DeepDivesFilename}
+	case DiagramFilename:
+		return []string{HighLevelDesignFilename, DiagramFilename}
+	default:
+		return []string{artifact}
+	}
+}
+
 func validateWorkspace(path string, includeRendered bool) (ValidationReport, error) {
 	report := ValidationReport{}
 	workspace, err := loadWorkspace(path, &report)

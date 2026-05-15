@@ -8,7 +8,7 @@ import (
 )
 
 func RenderRepairPrompt(stage StageDefinition, plan PlanResult) (string, error) {
-	report, _ := arcagent.ValidateFile(filepath.Join(plan.Workspace, stage.ArtifactPath))
+	report, _ := arcagent.ValidateWorkspaceArtifactReferences(plan.Workspace, stage.ArtifactPath)
 	template, err := promptTemplates.ReadFile(filepath.Join("prompts", "repair.md"))
 	if err != nil {
 		return "", fmt.Errorf("reading repair prompt template: %w", err)

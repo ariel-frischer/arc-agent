@@ -82,7 +82,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "deep-dives", "agent-output", "dry-run"} {
+	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "dry-run"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}

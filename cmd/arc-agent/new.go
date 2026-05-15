@@ -25,6 +25,7 @@ var newOptions = struct {
 	maxSteps   int
 	maxRetries int
 	fromStage  string
+	restart    bool
 	deepDives  bool
 	agentOut   bool
 	dryRun     bool
@@ -37,6 +38,7 @@ func init() {
 	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 8)")
 	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
+	newCmd.Flags().BoolVar(&newOptions.restart, "restart", false, "overwrite any existing workflow state and start from requirements")
 	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
 	newCmd.Flags().BoolVar(&newOptions.agentOut, "agent-output", true, "stream agent stdout/stderr while workflow stages run")
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
@@ -67,6 +69,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		MaxSteps:         maxSteps,
 		MaxRetries:       newOptions.maxRetries,
 		FromStage:        newOptions.fromStage,
+		Restart:          newOptions.restart,
 		IncludeDeepDives: newOptions.deepDives,
 		AgentOutput:      config.BoolPtr(agentOutput),
 	})
@@ -81,8 +84,10 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), newOptions.timeout)
 	defer cancel()
-	fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", agent.DefaultPreset, plan.Model, plan.AgentOutput)
-	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version})
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", agent.DefaultPreset, plan.Model, plan.AgentOutput); err != nil {
+		return err
+	}
+	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()})
 }
 
 func commandFlagChanged(cmd *cobra.Command, name string) bool {
@@ -98,6 +103,7 @@ func resetNewOptions() {
 	newOptions.maxSteps = 0
 	newOptions.maxRetries = 1
 	newOptions.fromStage = ""
+	newOptions.restart = false
 	newOptions.deepDives = false
 	newOptions.agentOut = true
 	newOptions.dryRun = false

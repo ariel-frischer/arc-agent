@@ -22,6 +22,7 @@ type PlanOptions struct {
 	MaxSteps         int
 	MaxRetries       int
 	FromStage        string
+	Restart          bool
 	IncludeDeepDives bool
 	AgentOutput      *bool
 }
@@ -34,6 +35,7 @@ type PlanResult struct {
 	MaxSteps         int
 	MaxRetries       int
 	FromStage        StageName
+	Restart          bool
 	Stages           []StageDefinition
 	IncludeDeepDives bool
 	AgentOutput      bool
@@ -70,6 +72,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		MaxSteps:         agent.EffectiveMaxSteps(opts.MaxSteps),
 		MaxRetries:       effectiveMaxRetries(opts.MaxRetries),
 		FromStage:        fromStage,
+		Restart:          opts.Restart,
 		Stages:           WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
 		IncludeDeepDives: opts.IncludeDeepDives,
 		AgentOutput:      boolValue(opts.AgentOutput, true),
@@ -84,6 +87,9 @@ func (p PlanResult) DryRunString() string {
 	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
 	if p.FromStage != "" {
 		fmt.Fprintf(&b, "from_stage: %s\n", p.FromStage)
+	}
+	if p.Restart {
+		b.WriteString("restart: true\n")
 	}
 	b.WriteString("stages:\n")
 	for _, stage := range p.Stages {

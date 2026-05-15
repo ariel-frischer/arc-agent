@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -265,6 +266,200 @@ func TestOrchestratorResumeFromStagePreservesEarlierValidatedArtifacts(t *testin
 			t.Fatalf("%s status = %q", stage, status)
 		}
 	}
+}
+
+func TestOrchestratorPlainRerunResumesExistingWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.RequirementsFilename)
+	copyPromptFixture(t, dir, source, arcagent.EntitiesFilename)
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+	})
+	for _, stage := range []StageName{StageRequirements, StageEntities} {
+		if err := SetStageComplete(&manifest, stage, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+			t.Fatalf("marking %s complete: %v", stage, err)
+		}
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt: "Design a URL shortener like Bitly",
+		Out:    dir,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 3 {
+		t.Fatalf("agent calls = %d, want 3", len(fake.calls))
+	}
+	assertContains(t, fake.calls[0].prompt, "Write ONLY `03-api.yaml`")
+	assertContains(t, out.String(), "resume: api")
+	assertContains(t, out.String(), "pending")
+}
+
+func TestOrchestratorPlainRerunUsesExistingDeepDivesManifestShape(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	for _, artifact := range []string{
+		arcagent.RequirementsFilename,
+		arcagent.EntitiesFilename,
+		arcagent.APIFilename,
+		arcagent.HighLevelDesignFilename,
+	} {
+		copyPromptFixture(t, dir, source, artifact)
+	}
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+		Stages:      WorkflowStages(WorkflowStageOptions{IncludeDeepDives: true}),
+	})
+	for _, stage := range []StageName{StageRequirements, StageEntities, StageAPI, StageHighLevelDesign} {
+		if err := SetStageComplete(&manifest, stage, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+			t.Fatalf("marking %s complete: %v", stage, err)
+		}
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.DeepDivesFilename: filepath.Join(source, arcagent.DeepDivesFilename),
+			arcagent.DiagramFilename:   filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{Prompt: "Design a URL shortener like Bitly", Out: dir})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 2 {
+		t.Fatalf("agent calls = %d, want 2", len(fake.calls))
+	}
+	assertContains(t, fake.calls[0].prompt, "Write ONLY `05-deep-dives.yaml`")
+	assertContains(t, out.String(), "resume: deep-dives")
+}
+
+func TestOrchestratorPlainRerunRestartsAtInvalidCompletedArtifact(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.RequirementsFilename)
+	writePromptFile(t, dir, arcagent.EntitiesFilename, "not: valid: yaml:")
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+	})
+	for _, stage := range []StageName{StageRequirements, StageEntities} {
+		if err := SetStageComplete(&manifest, stage, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+			t.Fatalf("marking %s complete: %v", stage, err)
+		}
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{Prompt: "Design a URL shortener like Bitly", Out: dir})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 4 {
+		t.Fatalf("agent calls = %d, want 4", len(fake.calls))
+	}
+	assertContains(t, fake.calls[0].prompt, "Write ONLY `02-entities.yaml`")
+	assertContains(t, out.String(), "invalid completed artifact")
+}
+
+func TestOrchestratorRestartIgnoresExistingManifest(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.RequirementsFilename)
+
+	manifest := NewManifest(ManifestOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Slug:        "design-a-url-shortener-like-bitly",
+		ToolVersion: "test",
+	})
+	if err := SetStageComplete(&manifest, StageRequirements, arcagent.ValidationResult{Status: arcagent.ValidationPass}); err != nil {
+		t.Fatalf("marking requirements complete: %v", err)
+	}
+	if err := SaveManifest(filepath.Join(dir, arcagent.ManifestFilename), manifest); err != nil {
+		t.Fatalf("saving manifest: %v", err)
+	}
+
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename:    filepath.Join(source, arcagent.RequirementsFilename),
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:  "Design a URL shortener like Bitly",
+		Out:     dir,
+		Restart: true,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	if len(fake.calls) != 5 {
+		t.Fatalf("agent calls = %d, want 5", len(fake.calls))
+	}
+	assertContains(t, fake.calls[0].prompt, "Write ONLY `01-requirements.yaml`")
+	assertContains(t, out.String(), "restart")
 }
 
 func TestPlanRejectsUnknownResumeStageBeforeAgentExecution(t *testing.T) {

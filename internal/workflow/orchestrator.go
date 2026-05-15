@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -21,6 +22,13 @@ type OpenCodeRunner struct {
 type RunOptions struct {
 	Runner      AgentRunner
 	ToolVersion string
+	Output      io.Writer
+}
+
+type resumeDecision struct {
+	startStage StageName
+	reason     string
+	runAll     bool
 }
 
 func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
@@ -29,6 +37,23 @@ func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOp
 		runner = agent.NewOpenCode()
 	}
 	cmd := runner.BuildCommand(ctx, prompt, opts)
+	if opts.LogPath != "" {
+		logFile, err := os.OpenFile(opts.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return fmt.Errorf("opening run log %s: %w", opts.LogPath, err)
+		}
+		defer func() {
+			_ = logFile.Close()
+		}()
+
+		if opts.Quiet {
+			cmd.Stdout = logFile
+			cmd.Stderr = logFile
+		} else {
+			cmd.Stdout = io.MultiWriter(os.Stdout, logFile)
+			cmd.Stderr = io.MultiWriter(os.Stderr, logFile)
+		}
+	}
 	return cmd.Run()
 }
 
@@ -40,8 +65,9 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	if err := os.MkdirAll(plan.Workspace, 0o755); err != nil {
 		return fmt.Errorf("creating workspace %s: %w", plan.Workspace, err)
 	}
+	plan = alignPlanWithExistingManifest(plan)
 
-	manifest, err := initializeOrLoadManifest(plan, opts.ToolVersion)
+	manifest, decision, err := initializeOrLoadManifest(plan, opts.ToolVersion)
 	if err != nil {
 		return err
 	}
@@ -51,10 +77,15 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	if err := savePlanManifest(plan, manifest); err != nil {
 		return err
 	}
+	if err := printResumeDecision(outputWriter(opts.Output), decision); err != nil {
+		return err
+	}
 
-	for _, stage := range runnableStages(plan) {
+	for _, stage := range runnableStages(plan, decision) {
 		if plan.AgentOutput {
-			fmt.Printf("stage: %s -> %s\n", stage.Name, stage.ArtifactPath)
+			if _, err := fmt.Fprintf(outputWriter(opts.Output), "stage: %s -> %s\n", stage.Name, stage.ArtifactPath); err != nil {
+				return err
+			}
 		}
 		if err := runStage(ctx, plan, runner, stage, &manifest); err != nil {
 			return err
@@ -73,15 +104,59 @@ func renderCompletedWorkspace(workspace string) error {
 	return nil
 }
 
-func initializeOrLoadManifest(plan PlanResult, toolVersion string) (arcagent.Manifest, error) {
+func alignPlanWithExistingManifest(plan PlanResult) PlanResult {
+	if plan.Restart {
+		return plan
+	}
+	manifest, err := LoadManifest(filepath.Join(plan.Workspace, arcagent.ManifestFilename))
+	if err != nil {
+		return plan
+	}
+	includeDeepDives := manifestIncludesStage(manifest, StageDeepDives)
+	plan.IncludeDeepDives = includeDeepDives
+	plan.Stages = WorkflowStages(WorkflowStageOptions{IncludeDeepDives: includeDeepDives})
+	return plan
+}
+
+func manifestIncludesStage(manifest arcagent.Manifest, name StageName) bool {
+	for _, stage := range manifest.Stages {
+		if stage.Name == string(name) {
+			return true
+		}
+	}
+	return false
+}
+
+func initializeOrLoadManifest(plan PlanResult, toolVersion string) (arcagent.Manifest, resumeDecision, error) {
 	path := filepath.Join(plan.Workspace, arcagent.ManifestFilename)
 	if plan.FromStage != "" {
 		manifest, err := LoadManifest(path)
 		if err != nil {
-			return arcagent.Manifest{}, fmt.Errorf("loading resume manifest: %w", err)
+			return arcagent.Manifest{}, resumeDecision{}, fmt.Errorf("loading resume manifest: %w", err)
 		}
-		return manifest, nil
+		return manifest, resumeDecision{startStage: plan.FromStage, reason: "explicit --from-stage"}, nil
 	}
+	if plan.Restart {
+		return newPlanManifest(plan, toolVersion), resumeDecision{runAll: true, reason: "restart requested"}, nil
+	}
+	if _, err := os.Stat(path); err == nil {
+		manifest, err := LoadManifest(path)
+		if err != nil {
+			return arcagent.Manifest{}, resumeDecision{}, fmt.Errorf("loading existing manifest: %w", err)
+		}
+		decision, err := inferResumeDecision(plan, manifest)
+		if err != nil {
+			return arcagent.Manifest{}, resumeDecision{}, err
+		}
+		return manifest, decision, nil
+	} else if !os.IsNotExist(err) {
+		return arcagent.Manifest{}, resumeDecision{}, fmt.Errorf("checking manifest %s: %w", path, err)
+	}
+
+	return newPlanManifest(plan, toolVersion), resumeDecision{runAll: true, reason: "new workspace"}, nil
+}
+
+func newPlanManifest(plan PlanResult, toolVersion string) arcagent.Manifest {
 	return NewManifest(ManifestOptions{
 		Prompt:      plan.Prompt,
 		Slug:        plan.Slug,
@@ -89,17 +164,42 @@ func initializeOrLoadManifest(plan PlanResult, toolVersion string) (arcagent.Man
 		Model:       plan.Model,
 		MaxSteps:    plan.MaxSteps,
 		Stages:      plan.Stages,
-	}), nil
+	})
 }
 
-func runnableStages(plan PlanResult) []StageDefinition {
+func inferResumeDecision(plan PlanResult, manifest arcagent.Manifest) (resumeDecision, error) {
+	for _, stage := range plan.Stages {
+		if !stage.AgentGenerated {
+			continue
+		}
+		status, err := StageStatus(manifest, stage.Name)
+		if err != nil {
+			return resumeDecision{startStage: stage.Name, reason: "missing from manifest"}, nil
+		}
+		if status != StageStatusComplete {
+			return resumeDecision{startStage: stage.Name, reason: fmt.Sprintf("%s status", status)}, nil
+		}
+		if err := validateGeneratedArtifact(plan.Workspace, stage); err != nil {
+			return resumeDecision{
+				startStage: stage.Name,
+				reason:     fmt.Sprintf("invalid completed artifact: %v", err),
+			}, nil
+		}
+	}
+	return resumeDecision{reason: "workspace already complete"}, nil
+}
+
+func runnableStages(plan PlanResult, decision resumeDecision) []StageDefinition {
 	stages := make([]StageDefinition, 0, len(plan.Stages))
-	started := plan.FromStage == ""
+	started := decision.runAll
+	if decision.startStage == "" && !decision.runAll {
+		return stages
+	}
 	for _, stage := range plan.Stages {
 		if stage.Name == StageManifest || stage.Name == StageAssemble {
 			continue
 		}
-		if !started && stage.Name == plan.FromStage {
+		if !started && stage.Name == decision.startStage {
 			started = true
 		}
 		if started {
@@ -113,7 +213,7 @@ func validateResumePrerequisites(plan PlanResult, manifest arcagent.Manifest) er
 	if plan.FromStage == "" {
 		return nil
 	}
-	stage, ok := FindStage(plan.FromStage)
+	stage, ok := findPlanStage(plan, plan.FromStage)
 	if !ok {
 		return fmt.Errorf("unknown resume stage %q", plan.FromStage)
 	}
@@ -141,6 +241,35 @@ func validateResumeDependency(workspace string, manifest arcagent.Manifest, depe
 		return fmt.Errorf("unknown resume dependency %q", dependency)
 	}
 	return validateGeneratedArtifact(workspace, stage)
+}
+
+func findPlanStage(plan PlanResult, name StageName) (StageDefinition, bool) {
+	for _, stage := range plan.Stages {
+		if stage.Name == name {
+			return stage, true
+		}
+	}
+	return StageDefinition{}, false
+}
+
+func outputWriter(w io.Writer) io.Writer {
+	if w != nil {
+		return w
+	}
+	return io.Discard
+}
+
+func printResumeDecision(w io.Writer, decision resumeDecision) error {
+	if decision.runAll {
+		_, err := fmt.Fprintf(w, "resume: start (%s)\n", decision.reason)
+		return err
+	}
+	if decision.startStage == "" {
+		_, err := fmt.Fprintf(w, "resume: complete (%s)\n", decision.reason)
+		return err
+	}
+	_, err := fmt.Fprintf(w, "resume: %s (%s)\n", decision.startStage, decision.reason)
+	return err
 }
 
 func runStage(
@@ -190,11 +319,16 @@ func executeStageWithRepair(
 		if err != nil {
 			return err
 		}
+		logPath, err := initializeStageRunLog(plan, stage, attempt, prompt)
+		if err != nil {
+			return err
+		}
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
 			Model:    plan.Model,
 			WorkDir:  plan.Workspace,
 			Quiet:    !plan.AgentOutput,
 			MaxSteps: plan.MaxSteps,
+			LogPath:  logPath,
 		}); err != nil {
 			return fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}
@@ -205,6 +339,22 @@ func executeStageWithRepair(
 		}
 	}
 	return nil
+}
+
+func initializeStageRunLog(plan PlanResult, stage StageDefinition, attempt int, prompt string) (string, error) {
+	logPath := stageRunLogPath(plan.Workspace, stage.Name, attempt)
+	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+		return "", fmt.Errorf("creating run log directory: %w", err)
+	}
+	content := fmt.Sprintf("stage: %s\nartifact: %s\nattempt: %d\nmodel: %s\n\nprompt:\n%s\n\nagent output:\n", stage.Name, stage.ArtifactPath, attempt+1, plan.Model, prompt)
+	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
+		return "", fmt.Errorf("writing run log %s: %w", logPath, err)
+	}
+	return logPath, nil
+}
+
+func stageRunLogPath(workspace string, stage StageName, attempt int) string {
+	return filepath.Join(workspace, ".arc-agent", "logs", fmt.Sprintf("%s-attempt-%d.log", stage, attempt+1))
 }
 
 func stagePromptForAttempt(stage StageDefinition, plan PlanResult, attempt int) (string, error) {
@@ -236,8 +386,7 @@ func validateAcceptedStage(workspace string, stage StageDefinition) error {
 }
 
 func validateGeneratedArtifact(workspace string, stage StageDefinition) error {
-	path := filepath.Join(workspace, stage.ArtifactPath)
-	report, err := arcagent.ValidateFile(path)
+	report, err := arcagent.ValidateWorkspaceArtifactReferences(workspace, stage.ArtifactPath)
 	if err != nil {
 		return fmt.Errorf("validating %s: %w", stage.ArtifactPath, err)
 	}
