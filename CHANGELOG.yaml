@@ -17,6 +17,8 @@ versions:
             - Mermaid SVG output now uses native text labels for better viewer compatibility
             - Workspace validation accepts default designs without deep dives
             - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
+        changed:
+            - Clarified arc-agent positioning as software engineering system design
     0.0.1:
         date: 2026-01-01
         added:

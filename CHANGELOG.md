@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workspace validation accepts default designs without deep dives
 - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
 
+### Changed
+
+- Clarified arc-agent positioning as software engineering system design
+
 ## [0.0.1] - 2026-01-01
 
 ### Added
