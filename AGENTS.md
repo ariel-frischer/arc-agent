@@ -142,6 +142,9 @@ syntax where applicable.
 - Check existing docs before changing behavior: `README.md`,
   `docs/workflow-buildout.md`, and relevant tests.
 - Do not use `git stash`, `git reset --hard`, broad checkout, or broad staging.
+- Multiple agents often work in this repository at the same time. Treat
+  unrelated local changes as another agent's work. Do not rebase, stash, reset,
+  checkout, or otherwise rewrite around those changes.
 - Stage files explicitly if asked to commit.
 - Create or update a dedicated bead for standalone or substantial units of work.
   Do not create beads for small in-session followups such as one-line doc
@@ -251,12 +254,18 @@ For more details, see README.md and docs/QUICKSTART.md.
 1. **File issues for remaining work** - Create issues for anything that needs follow-up
 2. **Run quality gates** (if code changed) - Tests, linters, builds
 3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
+4. **PUSH TO REMOTE** - This is MANDATORY when the worktree is clean for the
+   files you touched:
    ```bash
-   git pull --rebase
+   git status --short --branch
+   git pull
    git push
    git status  # MUST show "up to date with origin"
    ```
+   Do not use `git pull --rebase` unless Ariel explicitly asks for it. If
+   `git status` shows unrelated local changes, do not pull over them. If
+   `git pull` reports conflicts, divergence, or uncertainty about local vs.
+   remote changes, stop and ask Ariel how to proceed.
 5. **Clean up** - Clear stashes, prune remote branches
 6. **Verify** - All changes committed AND pushed
 7. **Hand off** - Provide context for next session
@@ -265,6 +274,7 @@ For more details, see README.md and docs/QUICKSTART.md.
 - Work is NOT complete until `git push` succeeds
 - NEVER stop before pushing - that leaves work stranded locally
 - NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
+- If push fails because the branch diverged or conflicts are possible, ask Ariel
+  before choosing whether local or remote history should win
 
 <!-- END BEADS INTEGRATION -->
