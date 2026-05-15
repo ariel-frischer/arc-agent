@@ -140,12 +140,59 @@ func TestOrchestratorPrintsStageDividersAndColoredStatus(t *testing.T) {
 	}
 
 	output := out.String()
-	assertContains(t, output, "────────────────────────────────────────")
+	assertContains(t, output, "arc-agent")
+	assertContains(t, output, "──────────────")
 	assertContains(t, output, "requirements")
 	assertContains(t, output, "01-requirements.yaml")
 	assertContains(t, output, "\x1b[")
 	assertContains(t, output, "RUN")
 	assertContains(t, output, "OK")
+}
+
+func TestOrchestratorPrintsRunSummary(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+		content: map[string]string{
+			arcagent.RequirementsFilename: "not: valid: yaml:",
+		},
+		repairFixtures: map[string]string{
+			arcagent.RequirementsFilename: filepath.Join(source, arcagent.RequirementsFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design a URL shortener like Bitly",
+		Out:        dir,
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	output := out.String()
+	assertContains(t, output, "summary:")
+	assertContains(t, output, "workspace: "+dir)
+	assertContains(t, output, "files:")
+	assertContains(t, output, "- 01-requirements.yaml")
+	assertContains(t, output, "- 06-diagram.yaml")
+	assertContains(t, output, "- DESIGN.md")
+	assertContains(t, output, "- diagram.mmd")
+	assertContains(t, output, "stages_run: 5")
+	assertContains(t, output, "retries: 1")
+	assertContains(t, output, "errors: 1")
+	assertContains(t, output, "- requirements: 1 retry")
 }
 
 func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {

@@ -10,6 +10,7 @@ versions:
             - Makefile aliases for local bin builds and global installation
             - Optional deep-dives workflow stage via --deep-dives
             - Color-coded workflow stage dividers and completion status output while arc-agent new runs
+            - Final workflow run summary showing workspace path, generated files, stage count, retries, and repair-triggering validation errors
             - Public usage, artifact contract, and internal developer documentation under docs/
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
@@ -19,6 +20,7 @@ versions:
             - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
         changed:
             - Clarified arc-agent positioning as software engineering system design
+            - Workflow stage dividers now include an inline arc-agent marker.
     0.0.1:
         date: 2026-01-01
         added:

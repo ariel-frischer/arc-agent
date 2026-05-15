@@ -33,6 +33,18 @@ type resumeDecision struct {
 	runAll     bool
 }
 
+type runSummary struct {
+	workspace string
+	files     []string
+	stages    []stageRunResult
+}
+
+type stageRunResult struct {
+	name    StageName
+	retries int
+	errors  int
+}
+
 func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
 	runner := r.OpenCode
 	if runner.Command == "" {
@@ -84,26 +96,37 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	}
 
 	out := outputWriter(opts.Output)
+	summary := runSummary{
+		workspace: plan.Workspace,
+		files:     []string{arcagent.ManifestFilename},
+	}
 	for _, stage := range runnableStages(plan, decision) {
 		if plan.AgentOutput {
 			if err := printStageStart(out, stage); err != nil {
 				return err
 			}
 		}
-		if err := runStage(ctx, plan, runner, stage, &manifest); err != nil {
+		result, err := runStage(ctx, plan, runner, stage, &manifest)
+		if err != nil {
 			err = fmt.Errorf("stage %s failed (%s): %w", stage.Name, stage.ArtifactPath, err)
 			if plan.AgentOutput {
 				_ = printStageFailed(out, stage, err)
 			}
 			return err
 		}
+		summary.stages = append(summary.stages, result)
+		summary.files = append(summary.files, stage.ArtifactPath)
 		if plan.AgentOutput {
 			if err := printStageComplete(out, stage); err != nil {
 				return err
 			}
 		}
 	}
-	return renderCompletedWorkspace(plan.Workspace)
+	if err := renderCompletedWorkspace(plan.Workspace); err != nil {
+		return err
+	}
+	summary.files = append(summary.files, arcagent.MarkdownFilename, arcagent.MermaidFilename)
+	return printRunSummary(out, summary)
 }
 
 func renderCompletedWorkspace(workspace string) error {
@@ -285,7 +308,7 @@ func printResumeDecision(w io.Writer, decision resumeDecision) error {
 }
 
 func printStageStart(w io.Writer, stage StageDefinition) error {
-	if _, err := fmt.Fprintln(w, color.New(color.Faint).Sprint(strings.Repeat("─", 40))); err != nil {
+	if _, err := fmt.Fprintln(w, workflowDivider("arc-agent", 40)); err != nil {
 		return err
 	}
 	_, err := fmt.Fprintf(w, "%s %s -> %s\n", workflowStatus(color.FgCyan, "RUN"), stage.Name, stage.ArtifactPath)
@@ -302,8 +325,97 @@ func printStageFailed(w io.Writer, stage StageDefinition, stageErr error) error 
 	return err
 }
 
+func printRunSummary(w io.Writer, summary runSummary) error {
+	if _, err := fmt.Fprintln(w, "summary:"); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "workspace: %s\n", summary.workspace); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(w, "files:"); err != nil {
+		return err
+	}
+	for _, file := range uniqueStrings(summary.files) {
+		if _, err := fmt.Fprintf(w, "- %s\n", file); err != nil {
+			return err
+		}
+	}
+
+	stagesRun, retries, errors := summarizeStageRuns(summary.stages)
+	if _, err := fmt.Fprintf(w, "stages_run: %d\n", stagesRun); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "retries: %d\n", retries); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(w, "errors: %d\n", errors); err != nil {
+		return err
+	}
+	for _, stage := range summary.stages {
+		if stage.retries == 0 && stage.errors == 0 {
+			continue
+		}
+		if _, err := fmt.Fprintf(w, "- %s: %s", stage.name, pluralize(stage.retries, "retry")); err != nil {
+			return err
+		}
+		if stage.errors > 0 {
+			if _, err := fmt.Fprintf(w, ", %s", pluralize(stage.errors, "error")); err != nil {
+				return err
+			}
+		}
+		if _, err := fmt.Fprintln(w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func summarizeStageRuns(stages []stageRunResult) (int, int, int) {
+	retries := 0
+	errors := 0
+	for _, stage := range stages {
+		retries += stage.retries
+		errors += stage.errors
+	}
+	return len(stages), retries, errors
+}
+
+func uniqueStrings(values []string) []string {
+	seen := make(map[string]bool, len(values))
+	unique := make([]string, 0, len(values))
+	for _, value := range values {
+		if seen[value] {
+			continue
+		}
+		seen[value] = true
+		unique = append(unique, value)
+	}
+	return unique
+}
+
+func pluralize(count int, singular string) string {
+	if count == 1 {
+		return fmt.Sprintf("%d %s", count, singular)
+	}
+	return fmt.Sprintf("%d %ss", count, singular)
+}
+
 func workflowStatus(attribute color.Attribute, label string) string {
 	return color.New(attribute, color.Bold).Sprint(label)
+}
+
+func workflowDivider(label string, width int) string {
+	if width <= len(label)+2 {
+		return color.New(color.FgCyan, color.Bold).Sprint(label)
+	}
+	ruleWidth := width - len(label) - 2
+	leftWidth := (ruleWidth + 1) / 2
+	rightWidth := ruleWidth / 2
+	rule := color.New(color.Faint)
+	marker := color.New(color.FgCyan, color.Bold)
+	return rule.Sprint(strings.Repeat("─", leftWidth)+" ") +
+		marker.Sprint(label) +
+		rule.Sprint(" "+strings.Repeat("─", rightWidth))
 }
 
 func runStage(
@@ -312,15 +424,19 @@ func runStage(
 	runner AgentRunner,
 	stage StageDefinition,
 	manifest *arcagent.Manifest,
-) error {
+) (stageRunResult, error) {
+	result := stageRunResult{name: stage.Name}
 	if err := SetStageRunning(manifest, stage.Name); err != nil {
-		return err
+		return result, err
 	}
 	if err := savePlanManifest(plan, *manifest); err != nil {
-		return err
+		return result, err
 	}
 
-	if err := executeStageWithRepair(ctx, plan, runner, stage); err != nil {
+	attempts, validationErrors, err := executeStageWithRepair(ctx, plan, runner, stage)
+	result.retries = retryCount(attempts)
+	result.errors = validationErrors
+	if err != nil {
 		result := arcagent.ValidationResult{
 			Status:   arcagent.ValidationFail,
 			Artifact: stage.ArtifactPath,
@@ -329,17 +445,17 @@ func runStage(
 		}
 		_ = SetStageFailed(manifest, stage.Name, result)
 		_ = savePlanManifest(plan, *manifest)
-		return err
+		return stageRunResult{name: stage.Name, retries: retryCount(attempts), errors: validationErrors}, err
 	}
 
-	result := arcagent.ValidationResult{Status: arcagent.ValidationPass, Artifact: stage.ArtifactPath}
-	if err := SetStageComplete(manifest, stage.Name, result); err != nil {
-		return err
+	validationResult := arcagent.ValidationResult{Status: arcagent.ValidationPass, Artifact: stage.ArtifactPath}
+	if err := SetStageComplete(manifest, stage.Name, validationResult); err != nil {
+		return result, err
 	}
 	if err := savePlanManifest(plan, *manifest); err != nil {
-		return err
+		return result, err
 	}
-	return validateAcceptedStage(plan.Workspace, stage)
+	return result, validateAcceptedStage(plan.Workspace, stage)
 }
 
 func executeStageWithRepair(
@@ -347,15 +463,18 @@ func executeStageWithRepair(
 	plan PlanResult,
 	runner AgentRunner,
 	stage StageDefinition,
-) error {
+) (int, int, error) {
+	attempts := 0
+	validationErrors := 0
 	for attempt := 0; attempt <= plan.MaxRetries; attempt++ {
+		attempts++
 		prompt, err := stagePromptForAttempt(stage, plan, attempt)
 		if err != nil {
-			return err
+			return attempts, validationErrors, err
 		}
 		logPath, err := initializeStageRunLog(plan, stage, attempt, prompt)
 		if err != nil {
-			return err
+			return attempts, validationErrors, err
 		}
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
 			Model:    plan.Model,
@@ -364,15 +483,25 @@ func executeStageWithRepair(
 			MaxSteps: plan.MaxSteps,
 			LogPath:  logPath,
 		}); err != nil {
-			return fmt.Errorf("running %s stage: %w", stage.Name, err)
+			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}
 		if err := validateGeneratedArtifact(plan.Workspace, stage); err == nil {
-			return nil
+			return attempts, validationErrors, nil
 		} else if attempt == plan.MaxRetries {
-			return err
+			validationErrors++
+			return attempts, validationErrors, err
+		} else {
+			validationErrors++
 		}
 	}
-	return nil
+	return attempts, validationErrors, nil
+}
+
+func retryCount(attempts int) int {
+	if attempts == 0 {
+		return 0
+	}
+	return attempts - 1
 }
 
 func initializeStageRunLog(plan PlanResult, stage StageDefinition, attempt int, prompt string) (string, error) {

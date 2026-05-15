@@ -81,6 +81,10 @@ the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses
 Deep dives are optional; pass `--deep-dives` to include
 `05-deep-dives.yaml` before diagram generation.
 
+Successful generation runs print a final `summary:` block with the workspace
+path, files written, stages run, retries, and validation errors that required
+repair.
+
 Use `--dry-run` to inspect the planned workspace, stages, dependencies, expected
 artifact paths, model, step budget, and retry policy without generating stage
 artifacts:

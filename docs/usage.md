@@ -57,6 +57,10 @@ arc-agent new "Design a URL shortener like Bitly" --dry-run
 The dry run prints the workspace path, effective model, retry policy, stage
 order, dependencies, and generated artifact paths.
 
+Successful generation runs end with a `summary:` block showing the workspace
+directory, files written during the run, stage count, total retries, and total
+validation errors that triggered repair attempts.
+
 ## Resume and Restart
 
 Each workspace has an `arc.yaml` manifest that tracks stage status and artifact
