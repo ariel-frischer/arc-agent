@@ -21,18 +21,24 @@ func TestLoadMissing(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{
-		AgentPreset:   "opencode",
-		AgentCommand:  "opencode-wrapper",
-		Model:         "opencode/minimax-m2.5-free",
-		RepairModel:   "opencode/repair-model",
-		MaxSteps:      50,
-		MaxRetries:    3,
-		WorkDir:       "/tmp/arc-agent-work",
-		Timeout:       45 * time.Minute,
-		DeepDives:     true,
-		OutputDir:     "custom-designs",
-		AgentOutput:   BoolPtr(false),
-		RenderFormats: []string{"markdown", "mermaid", "excalidraw"},
+		AgentPreset:      "opencode",
+		AgentCommand:     "opencode-wrapper",
+		Model:            "opencode/minimax-m2.5-free",
+		RepairModel:      "opencode/repair-model",
+		MaxSteps:         50,
+		MaxRetries:       3,
+		WorkDir:          "/tmp/arc-agent-work",
+		Timeout:          45 * time.Minute,
+		DeepDives:        true,
+		OutputDir:        "custom-designs",
+		AgentOutput:      BoolPtr(false),
+		AgentPermissions: "workspace",
+		AgentReadScope:   "repo",
+		AgentWriteScope:  "workspace",
+		AgentBash:        "ask",
+		AgentWeb:         "deny",
+		RenderFormats:    []string{"markdown", "mermaid", "excalidraw"},
+		ExcalidrawTheme:  "dark",
 	}
 
 	if err := Save(orig, path); err != nil {
@@ -76,8 +82,26 @@ func TestSaveAndLoad(t *testing.T) {
 	if BoolVal(got.AgentOutput, true) {
 		t.Error("AgentOutput = true, want false")
 	}
+	if got.AgentPermissions != orig.AgentPermissions {
+		t.Errorf("AgentPermissions = %q, want %q", got.AgentPermissions, orig.AgentPermissions)
+	}
+	if got.AgentReadScope != orig.AgentReadScope {
+		t.Errorf("AgentReadScope = %q, want %q", got.AgentReadScope, orig.AgentReadScope)
+	}
+	if got.AgentWriteScope != orig.AgentWriteScope {
+		t.Errorf("AgentWriteScope = %q, want %q", got.AgentWriteScope, orig.AgentWriteScope)
+	}
+	if got.AgentBash != orig.AgentBash {
+		t.Errorf("AgentBash = %q, want %q", got.AgentBash, orig.AgentBash)
+	}
+	if got.AgentWeb != orig.AgentWeb {
+		t.Errorf("AgentWeb = %q, want %q", got.AgentWeb, orig.AgentWeb)
+	}
 	if strings.Join(got.RenderFormats, ",") != strings.Join(orig.RenderFormats, ",") {
 		t.Errorf("RenderFormats = %v, want %v", got.RenderFormats, orig.RenderFormats)
+	}
+	if got.ExcalidrawTheme != orig.ExcalidrawTheme {
+		t.Errorf("ExcalidrawTheme = %q, want %q", got.ExcalidrawTheme, orig.ExcalidrawTheme)
 	}
 }
 
@@ -111,6 +135,21 @@ func TestLoadRenderFormatsFromYAML(t *testing.T) {
 	}
 	if strings.Join(got.RenderFormats, ",") != "markdown,mermaid,excalidraw" {
 		t.Errorf("RenderFormats = %v", got.RenderFormats)
+	}
+}
+
+func TestLoadExcalidrawThemeFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("excalidraw_theme: dark\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.ExcalidrawTheme != "dark" {
+		t.Errorf("ExcalidrawTheme = %q, want dark", got.ExcalidrawTheme)
 	}
 }
 
@@ -172,6 +211,22 @@ func TestLoadWorkDirAndTimeoutFromEnv(t *testing.T) {
 	}
 	if got.Timeout != 12*time.Minute {
 		t.Errorf("Timeout = %s, want 12m", got.Timeout)
+	}
+}
+
+func TestLoadAgentAccessFromEnv(t *testing.T) {
+	t.Setenv("ARC_AGENT_PERMISSIONS", " full ")
+	t.Setenv("ARC_AGENT_READ_SCOPE", " all ")
+	t.Setenv("ARC_AGENT_WRITE_SCOPE", " repo ")
+	t.Setenv("ARC_AGENT_BASH", " allow ")
+	t.Setenv("ARC_AGENT_WEB", " deny ")
+
+	got, err := Load(filepath.Join(t.TempDir(), "config.yaml"))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.AgentPermissions != "full" || got.AgentReadScope != "all" || got.AgentWriteScope != "repo" || got.AgentBash != "allow" || got.AgentWeb != "deny" {
+		t.Fatalf("unexpected agent access config: %+v", got)
 	}
 }
 

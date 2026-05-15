@@ -8,7 +8,7 @@ validating, and rendering system design workspaces.
 `arc-agent new` shells out to OpenCode in non-interactive run mode:
 
 ```bash
-opencode run -m opencode/minimax-m2.5-free "<prompt>"
+opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Install OpenCode and verify the configured model before running a full workflow:
@@ -20,6 +20,10 @@ arc-agent agent doctor
 If you need to run OpenCode through a wrapper, set `agent_command` in config or
 set `ARC_AGENT_COMMAND`. The same command is used by `agent doctor`,
 `agent run`, and `arc-agent new`.
+
+Workflow generation passes per-run OpenCode permissions through
+`OPENCODE_CONFIG_CONTENT`; it does not write `opencode.json` into generated
+workspaces.
 
 Mermaid syntax validation uses `mmdc` from Mermaid CLI. Install it when you want
 `arc-agent validate` and workflow stages to catch Mermaid parse errors:
@@ -51,12 +55,25 @@ Useful generation flags:
 | `--model` | config or `opencode/minimax-m2.5-free` | OpenCode model. |
 | `--repair-model` | config `repair_model` or effective `--model` | OpenCode model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
-| `--max-retries` | config or `1` | Repair attempts after validation failure. |
+| `--max-retries` | config or `2` | Repair attempts after validation failure. |
 | `--deep-dives` | config or `false` | Include `05-deep-dives.yaml` before the diagram stage. |
 | `--agent-output` | config or `true` | Stream OpenCode stdout and stderr. |
 | `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
 | `--timeout` | config or `30m` | Maximum total workflow runtime. |
+| `--agent-permissions` | config or `restricted` | Permission profile: `restricted`, `workspace`, or `full`. |
+| `--agent-read-scope` | profile default | Read scope override: `workspace`, `repo`, or `all`. |
+| `--agent-write-scope` | profile default | Write scope override: `artifact`, `workspace`, `repo`, or `all`. |
+| `--agent-bash` | profile default | Bash permission override: `deny`, `ask`, or `allow`. |
+| `--agent-web` | config or `deny` | Web fetch/search permission override: `deny`, `ask`, or `allow`. |
 | `--json` | `false` | With `--dry-run`, print the plan as structured JSON. |
+
+Permission profiles:
+
+| Profile | Effective access |
+|---|---|
+| `restricted` | Read the generated workspace, write only the current stage artifact, deny bash, deny web, deny external directories. |
+| `workspace` | Read/write the generated workspace, allow file listing/searching there, ask before bash, deny web and external directories. |
+| `full` | Allow broad read/write access, external directories, bash, web fetch, and web search for trusted runs. |
 
 Use `--dry-run` to inspect the plan without creating generated artifacts:
 
@@ -66,7 +83,8 @@ arc-agent new "Design a URL shortener like Bitly" --dry-run --json
 ```
 
 The dry run prints the workspace path, effective generation model, repair model,
-retry policy, timeout, stage order, dependencies, and generated artifact paths.
+retry policy, timeout, effective permission policy, stage order, dependencies,
+and generated artifact paths.
 
 Successful generation runs end with a `summary:` block showing the workspace
 directory, files written during the run, stage count, total retries, and total
@@ -140,6 +158,7 @@ arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
 arc-agent render designs/bitly --format svg,png,excalidraw
+arc-agent render designs/bitly --format excalidraw --excalidraw-theme dark
 arc-agent render designs/bitly --json
 ```
 
@@ -156,8 +175,9 @@ Formats:
 
 Use comma-separated formats to render multiple optional outputs in one command.
 Set `render_formats` in config to change what `arc-agent render <workspace>`
-writes by default. Use `--json` to emit the workspace, effective format, and
-rendered file list.
+writes by default. Set `excalidraw_theme: dark` in config, or pass
+`--excalidraw-theme dark`, to render dark Excalidraw scenes. Use `--json` to
+emit the workspace, effective format, and rendered file list.
 
 Rendered files are derived from validated YAML, so stale rendered output cannot
 block regeneration.
@@ -192,6 +212,11 @@ timeout: 30m
 deep_dives: false
 output_dir: designs
 agent_output: true
+agent_permissions: restricted
+agent_read_scope: workspace
+agent_write_scope: artifact
+agent_bash: deny
+agent_web: deny
 ```
 
 To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or
@@ -199,5 +224,7 @@ pass `--config /path/to/config.yaml` before the subcommand. The CLI flag wins
 over `ARC_AGENT_CONFIG`, which wins over the default path. To override only the
 executable, set `ARC_AGENT_COMMAND=/path/to/opencode-wrapper`.
 To override only `agent run` defaults, set `ARC_AGENT_WORKDIR` or
-`ARC_AGENT_TIMEOUT`. CLI flags still take precedence over config and
-environment values.
+`ARC_AGENT_TIMEOUT`. Permission defaults can also come from
+`ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`,
+`ARC_AGENT_BASH`, and `ARC_AGENT_WEB`. CLI flags still take precedence over
+config and environment values.

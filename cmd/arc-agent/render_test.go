@@ -79,6 +79,41 @@ func TestRenderCommandUsesConfiguredDefaultFormats(t *testing.T) {
 	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"source": "arc-agent"`)
 }
 
+func TestRenderCommandUsesConfiguredExcalidrawTheme(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte("excalidraw_theme: dark\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	configPathOverride = configPath
+	t.Cleanup(func() { configPathOverride = "" })
+
+	output, err := executeRenderForTest(dir, "excalidraw")
+	if err != nil {
+		t.Fatalf("rendering configured excalidraw theme: %v\n%s", err, output)
+	}
+
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"theme": "dark"`)
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"viewBackgroundColor": "#1e1e2e"`)
+}
+
+func TestRenderCommandExcalidrawThemeFlagOverridesConfig(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte("excalidraw_theme: light\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	configPathOverride = configPath
+	t.Cleanup(func() { configPathOverride = "" })
+
+	output, err := executeRenderCommandForTest([]string{"--format", "excalidraw", "--excalidraw-theme", "dark", dir})
+	if err != nil {
+		t.Fatalf("rendering flag excalidraw theme: %v\n%s", err, output)
+	}
+
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"theme": "dark"`)
+}
+
 func TestRenderCommandDefaultFormatWritesMarkdownAndMermaid(t *testing.T) {
 	dir := copyCLIWorkspace(t)
 
@@ -126,7 +161,7 @@ func TestRenderCommandRejectsInvalidFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected invalid format error")
 	}
-	if !strings.Contains(output, "format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list") {
+	if !strings.Contains(output, "format must be markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png, all, or a comma list") {
 		t.Fatalf("output %q missing format guidance", output)
 	}
 }

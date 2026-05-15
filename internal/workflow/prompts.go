@@ -27,6 +27,7 @@ type PlanOptions struct {
 	Restart          bool
 	IncludeDeepDives bool
 	AgentOutput      *bool
+	AccessPolicy     agent.AccessPolicy
 }
 
 type PlanResult struct {
@@ -43,12 +44,14 @@ type PlanResult struct {
 	Stages           []StageDefinition
 	IncludeDeepDives bool
 	AgentOutput      bool
+	AccessPolicy     agent.AccessPolicy
 }
 
 type PromptOptions struct {
-	Workspace  string
-	UserPrompt string
-	MaxSteps   int
+	Workspace   string
+	UserPrompt  string
+	MaxSteps    int
+	CanValidate bool
 }
 
 func Plan(opts PlanOptions) (PlanResult, error) {
@@ -74,6 +77,11 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		repairModel = model
 	}
 
+	accessPolicy := effectivePlanAccessPolicy(opts.AccessPolicy)
+	if accessPolicy.Workspace == "" {
+		accessPolicy.Workspace = workspace
+	}
+
 	return PlanResult{
 		Prompt:           prompt,
 		Workspace:        workspace,
@@ -88,6 +96,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		Stages:           WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
 		IncludeDeepDives: opts.IncludeDeepDives,
 		AgentOutput:      boolValue(opts.AgentOutput, true),
+		AccessPolicy:     accessPolicy,
 	}, nil
 }
 
@@ -103,6 +112,11 @@ func (p PlanResult) DryRunString() string {
 	fmt.Fprintf(&b, "max_steps: %d\n", p.MaxSteps)
 	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
 	fmt.Fprintf(&b, "agent_output: %t\n", p.AgentOutput)
+	fmt.Fprintf(&b, "agent_permissions: %s\n", p.AccessPolicy.Profile)
+	fmt.Fprintf(&b, "agent_read_scope: %s\n", p.AccessPolicy.ReadScope)
+	fmt.Fprintf(&b, "agent_write_scope: %s\n", p.AccessPolicy.WriteScope)
+	fmt.Fprintf(&b, "agent_bash: %s\n", p.AccessPolicy.Bash)
+	fmt.Fprintf(&b, "agent_web: %s\n", p.AccessPolicy.Web)
 	if p.FromStage != "" {
 		fmt.Fprintf(&b, "from_stage: %s\n", p.FromStage)
 	}
@@ -140,10 +154,11 @@ func RenderStagePrompt(stage StageDefinition, opts PromptOptions) (string, error
 	}
 
 	replacements := map[string]string{
-		"ArtifactPath": stage.ArtifactPath,
-		"MaxSteps":     fmt.Sprint(agent.EffectiveMaxSteps(opts.MaxSteps)),
-		"PriorContext": context,
-		"UserPrompt":   strings.TrimSpace(opts.UserPrompt),
+		"ArtifactPath":          stage.ArtifactPath,
+		"MaxSteps":              fmt.Sprint(agent.EffectiveMaxSteps(opts.MaxSteps)),
+		"PriorContext":          context,
+		"UserPrompt":            strings.TrimSpace(opts.UserPrompt),
+		"ValidationInstruction": validationInstruction(stage.ArtifactPath, opts.CanValidate),
 	}
 	return renderTemplate(helloInterviewPromptContext+"\n\n"+string(template), replacements), nil
 }
@@ -176,6 +191,30 @@ func boolValue(value *bool, fallback bool) bool {
 		return *value
 	}
 	return fallback
+}
+
+func effectivePlanAccessPolicy(policy agent.AccessPolicy) agent.AccessPolicy {
+	if policy.Profile != "" {
+		return policy
+	}
+	resolved, err := agent.ResolveAccessPolicy(agent.AccessPolicyOptions{})
+	if err != nil {
+		return agent.AccessPolicy{
+			Profile:    agent.PermissionProfileRestricted,
+			ReadScope:  agent.AccessScopeWorkspace,
+			WriteScope: agent.AccessScopeArtifact,
+			Bash:       agent.PermissionDeny,
+			Web:        agent.PermissionDeny,
+		}
+	}
+	return resolved
+}
+
+func validationInstruction(artifact string, canValidate bool) string {
+	if !canValidate {
+		return "Do not run shell commands for validation in this permission profile. Finish after writing the requested artifact; arc-agent will validate it after the agent run."
+	}
+	return fmt.Sprintf("After writing `%s`, run `arc-agent validate %s` from the workspace. If validation fails, fix the artifact and rerun validation until it passes.", artifact, artifact)
 }
 
 func parseFromStage(value string) (StageName, error) {

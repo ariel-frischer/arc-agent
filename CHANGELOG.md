@@ -29,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Diagram artifacts now require a title and bounded description, render Mermaid title frontmatter, and show centered diagram metadata in DESIGN.md.
 - Design artifacts now capture structured tradeoffs, component rationale, operational concerns, review risks/gaps/assumptions, and diagram intent constraints.
 - Optional render outputs for diagram.svg, diagram.png, and diagram.excalidraw, with configurable default render formats.
+- Dark-theme Excalidraw rendering via excalidraw_theme config and --excalidraw-theme.
+- Configurable OpenCode permission profiles and scoped access controls for arc-agent new.
 
 ### Fixed
 

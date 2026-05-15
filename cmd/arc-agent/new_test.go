@@ -31,6 +31,11 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 		"model: test-model",
 		"max_steps: 5",
 		"max_retries: 2",
+		"agent_permissions: restricted",
+		"agent_read_scope: workspace",
+		"agent_write_scope: artifact",
+		"agent_bash: deny",
+		"agent_web: deny",
 		"requirements -> 01-requirements.yaml",
 		"diagram -> 06-diagram.yaml",
 	} {
@@ -92,8 +97,15 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 		RepairModel string `json:"repair_model"`
 		MaxSteps    int    `json:"max_steps"`
 		MaxRetries  int    `json:"max_retries"`
-		Timeout     string `json:"timeout"`
-		Stages      []struct {
+		Access      struct {
+			Profile    string `json:"profile"`
+			ReadScope  string `json:"read_scope"`
+			WriteScope string `json:"write_scope"`
+			Bash       string `json:"bash"`
+			Web        string `json:"web"`
+		} `json:"access_policy"`
+		Timeout string `json:"timeout"`
+		Stages  []struct {
 			Name           string   `json:"name"`
 			Artifact       string   `json:"artifact"`
 			Dependencies   []string `json:"dependencies,omitempty"`
@@ -111,6 +123,9 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	}
 	if plan.MaxSteps != 5 || plan.MaxRetries != 2 || plan.Timeout != "12m0s" {
 		t.Fatalf("unexpected execution settings: %+v", plan)
+	}
+	if plan.Access.Profile != "restricted" || plan.Access.ReadScope != "workspace" || plan.Access.WriteScope != "artifact" || plan.Access.Bash != "deny" || plan.Access.Web != "deny" {
+		t.Fatalf("unexpected access policy: %+v", plan.Access)
 	}
 	if len(plan.Stages) == 0 || plan.Stages[0].Name != "manifest" || plan.Stages[0].Artifact != "arc.yaml" {
 		t.Fatalf("unexpected first stage: %+v", plan.Stages)
@@ -219,6 +234,39 @@ func TestNewCommandDryRunUsesConfiguredWorkflowDefaults(t *testing.T) {
 	}
 }
 
+func TestNewCommandPermissionFlagsOverrideConfiguredDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	if err := config.Save(&config.Config{
+		AgentPermissions: "workspace",
+		AgentWeb:         "allow",
+	}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--agent-permissions", "full",
+		"--agent-web", "deny",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+
+	for _, want := range []string{
+		"agent_permissions: full",
+		"agent_read_scope: all",
+		"agent_write_scope: all",
+		"agent_bash: allow",
+		"agent_web: deny",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
 func TestNewCommandFlagsOverrideConfiguredWorkflowDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "custom-config.yaml")
 	if err := config.Save(&config.Config{
@@ -287,7 +335,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "quiet", "dry-run", "json"} {
+	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-bash", "agent-web"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}

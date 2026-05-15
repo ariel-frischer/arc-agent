@@ -12,10 +12,15 @@ import (
 )
 
 const (
-	EnvConfigPath   = "ARC_AGENT_CONFIG"
-	EnvAgentCommand = "ARC_AGENT_COMMAND"
-	EnvWorkDir      = "ARC_AGENT_WORKDIR"
-	EnvTimeout      = "ARC_AGENT_TIMEOUT"
+	EnvConfigPath       = "ARC_AGENT_CONFIG"
+	EnvAgentCommand     = "ARC_AGENT_COMMAND"
+	EnvWorkDir          = "ARC_AGENT_WORKDIR"
+	EnvTimeout          = "ARC_AGENT_TIMEOUT"
+	EnvAgentPermissions = "ARC_AGENT_PERMISSIONS"
+	EnvAgentReadScope   = "ARC_AGENT_READ_SCOPE"
+	EnvAgentWriteScope  = "ARC_AGENT_WRITE_SCOPE"
+	EnvAgentBash        = "ARC_AGENT_BASH"
+	EnvAgentWeb         = "ARC_AGENT_WEB"
 )
 
 // DefaultDir returns ~/.config/arc-agent.
@@ -46,48 +51,66 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	AgentPreset   string        `yaml:"agent_preset,omitempty"`
-	AgentCommand  string        `yaml:"agent_command,omitempty"`
-	Model         string        `yaml:"model,omitempty"`
-	RepairModel   string        `yaml:"repair_model,omitempty"`
-	MaxSteps      int           `yaml:"max_steps,omitempty"`
-	MaxRetries    int           `yaml:"max_retries,omitempty"`
-	WorkDir       string        `yaml:"workdir,omitempty"`
-	Timeout       time.Duration `yaml:"-"`
-	DeepDives     bool          `yaml:"deep_dives,omitempty"`
-	OutputDir     string        `yaml:"output_dir,omitempty"`
-	AgentOutput   *bool         `yaml:"agent_output,omitempty"`
-	RenderFormats []string      `yaml:"render_formats,omitempty"`
+	AgentPreset      string        `yaml:"agent_preset,omitempty"`
+	AgentCommand     string        `yaml:"agent_command,omitempty"`
+	Model            string        `yaml:"model,omitempty"`
+	RepairModel      string        `yaml:"repair_model,omitempty"`
+	MaxSteps         int           `yaml:"max_steps,omitempty"`
+	MaxRetries       int           `yaml:"max_retries,omitempty"`
+	WorkDir          string        `yaml:"workdir,omitempty"`
+	Timeout          time.Duration `yaml:"-"`
+	DeepDives        bool          `yaml:"deep_dives,omitempty"`
+	OutputDir        string        `yaml:"output_dir,omitempty"`
+	AgentOutput      *bool         `yaml:"agent_output,omitempty"`
+	AgentPermissions string        `yaml:"agent_permissions,omitempty"`
+	AgentReadScope   string        `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope  string        `yaml:"agent_write_scope,omitempty"`
+	AgentBash        string        `yaml:"agent_bash,omitempty"`
+	AgentWeb         string        `yaml:"agent_web,omitempty"`
+	RenderFormats    []string      `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme  string        `yaml:"excalidraw_theme,omitempty"`
 }
 
 type configYAML struct {
-	AgentPreset   string   `yaml:"agent_preset,omitempty"`
-	AgentCommand  string   `yaml:"agent_command,omitempty"`
-	Model         string   `yaml:"model,omitempty"`
-	RepairModel   string   `yaml:"repair_model,omitempty"`
-	MaxSteps      int      `yaml:"max_steps,omitempty"`
-	MaxRetries    int      `yaml:"max_retries,omitempty"`
-	WorkDir       string   `yaml:"workdir,omitempty"`
-	Timeout       string   `yaml:"timeout,omitempty"`
-	DeepDives     bool     `yaml:"deep_dives,omitempty"`
-	OutputDir     string   `yaml:"output_dir,omitempty"`
-	AgentOutput   *bool    `yaml:"agent_output,omitempty"`
-	RenderFormats []string `yaml:"render_formats,omitempty"`
+	AgentPreset      string   `yaml:"agent_preset,omitempty"`
+	AgentCommand     string   `yaml:"agent_command,omitempty"`
+	Model            string   `yaml:"model,omitempty"`
+	RepairModel      string   `yaml:"repair_model,omitempty"`
+	MaxSteps         int      `yaml:"max_steps,omitempty"`
+	MaxRetries       int      `yaml:"max_retries,omitempty"`
+	WorkDir          string   `yaml:"workdir,omitempty"`
+	Timeout          string   `yaml:"timeout,omitempty"`
+	DeepDives        bool     `yaml:"deep_dives,omitempty"`
+	OutputDir        string   `yaml:"output_dir,omitempty"`
+	AgentOutput      *bool    `yaml:"agent_output,omitempty"`
+	AgentPermissions string   `yaml:"agent_permissions,omitempty"`
+	AgentReadScope   string   `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope  string   `yaml:"agent_write_scope,omitempty"`
+	AgentBash        string   `yaml:"agent_bash,omitempty"`
+	AgentWeb         string   `yaml:"agent_web,omitempty"`
+	RenderFormats    []string `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme  string   `yaml:"excalidraw_theme,omitempty"`
 }
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
-		AgentPreset:   c.AgentPreset,
-		AgentCommand:  c.AgentCommand,
-		Model:         c.Model,
-		RepairModel:   c.RepairModel,
-		MaxSteps:      c.MaxSteps,
-		MaxRetries:    c.MaxRetries,
-		WorkDir:       c.WorkDir,
-		DeepDives:     c.DeepDives,
-		OutputDir:     c.OutputDir,
-		AgentOutput:   c.AgentOutput,
-		RenderFormats: c.RenderFormats,
+		AgentPreset:      c.AgentPreset,
+		AgentCommand:     c.AgentCommand,
+		Model:            c.Model,
+		RepairModel:      c.RepairModel,
+		MaxSteps:         c.MaxSteps,
+		MaxRetries:       c.MaxRetries,
+		WorkDir:          c.WorkDir,
+		DeepDives:        c.DeepDives,
+		OutputDir:        c.OutputDir,
+		AgentOutput:      c.AgentOutput,
+		AgentPermissions: c.AgentPermissions,
+		AgentReadScope:   c.AgentReadScope,
+		AgentWriteScope:  c.AgentWriteScope,
+		AgentBash:        c.AgentBash,
+		AgentWeb:         c.AgentWeb,
+		RenderFormats:    c.RenderFormats,
+		ExcalidrawTheme:  c.ExcalidrawTheme,
 	}
 	if c.Timeout > 0 {
 		out.Timeout = c.Timeout.String()
@@ -111,7 +134,13 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.DeepDives = raw.DeepDives
 	c.OutputDir = raw.OutputDir
 	c.AgentOutput = raw.AgentOutput
+	c.AgentPermissions = raw.AgentPermissions
+	c.AgentReadScope = raw.AgentReadScope
+	c.AgentWriteScope = raw.AgentWriteScope
+	c.AgentBash = raw.AgentBash
+	c.AgentWeb = raw.AgentWeb
 	c.RenderFormats = raw.RenderFormats
+	c.ExcalidrawTheme = raw.ExcalidrawTheme
 	if timeout := strings.TrimSpace(raw.Timeout); timeout != "" {
 		parsed, err := time.ParseDuration(timeout)
 		if err != nil {
@@ -188,6 +217,21 @@ func applyEnv(cfg *Config) error {
 			return fmt.Errorf("parsing %s: %w", EnvTimeout, err)
 		}
 		cfg.Timeout = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentPermissions)); value != "" {
+		cfg.AgentPermissions = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentReadScope)); value != "" {
+		cfg.AgentReadScope = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentWriteScope)); value != "" {
+		cfg.AgentWriteScope = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentBash)); value != "" {
+		cfg.AgentBash = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentWeb)); value != "" {
+		cfg.AgentWeb = value
 	}
 	return nil
 }

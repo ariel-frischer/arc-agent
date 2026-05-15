@@ -4,15 +4,22 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const mermaidRenderTimeout = 30 * time.Second
+const (
+	mermaidPNGScale        = "2"
+	mermaidMinRenderWidth  = 800
+	mermaidMinRenderHeight = 600
+)
 
 // RenderMarkdown validates a workspace and writes a deterministic DESIGN.md.
 func RenderMarkdown(workspacePath string) error {
@@ -73,20 +80,102 @@ func renderMermaidImage(workspacePath string, filename string) error {
 	}
 
 	output := filepath.Join(workspacePath, filename)
+	if filename == PNGFilename {
+		probe := filepath.Join(dir, SVGFilename)
+		if err := runMMDC(input, probe); err != nil {
+			return fmt.Errorf("probing Mermaid size: %w", err)
+		}
+		size, ok, err := svgNaturalDimensions(probe)
+		if err != nil {
+			return fmt.Errorf("reading Mermaid SVG probe: %w", err)
+		}
+		if !ok {
+			return fmt.Errorf("reading Mermaid SVG probe: missing viewBox dimensions")
+		}
+		width := strconv.Itoa(int(math.Ceil(math.Max(size.Width, mermaidMinRenderWidth))))
+		height := strconv.Itoa(int(math.Ceil(math.Max(size.Height, mermaidMinRenderHeight))))
+		if err := runMMDC(input, output, "-w", width, "-H", height, "-s", mermaidPNGScale); err != nil {
+			return err
+		}
+		return nil
+	}
+
+	if err := runMMDC(input, output); err != nil {
+		return err
+	}
+	if err := setSVGNaturalDimensions(output); err != nil {
+		return fmt.Errorf("normalizing %s dimensions: %w", filename, err)
+	}
+	return nil
+}
+
+func runMMDC(input string, output string, args ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), mermaidRenderTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "mmdc", "-q", "-i", input, "-o", output).CombinedOutput()
+	fullArgs := append([]string{"-q"}, args...)
+	fullArgs = append(fullArgs, "-i", input, "-o", output)
+	out, err := exec.CommandContext(ctx, "mmdc", fullArgs...).CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
-		return fmt.Errorf("rendering %s: mmdc timed out after %s", filename, mermaidRenderTimeout)
+		return fmt.Errorf("mmdc timed out after %s", mermaidRenderTimeout)
 	}
 	if err != nil {
 		message := strings.TrimSpace(string(out))
 		if message == "" {
 			message = err.Error()
 		}
-		return fmt.Errorf("rendering %s: %s", filename, message)
+		return fmt.Errorf("mmdc: %s", message)
 	}
 	return nil
+}
+
+type svgDimensions struct {
+	Width  float64
+	Height float64
+}
+
+func svgNaturalDimensions(path string) (svgDimensions, bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return svgDimensions{}, false, err
+	}
+	return parseSVGViewBoxDimensions(string(data))
+}
+
+func parseSVGViewBoxDimensions(content string) (svgDimensions, bool, error) {
+	viewBox := regexp.MustCompile(`viewBox="[-0-9.]+ [-0-9.]+ ([0-9.]+) ([0-9.]+)"`).FindStringSubmatch(content)
+	if len(viewBox) != 3 {
+		return svgDimensions{}, false, nil
+	}
+	width, err := strconv.ParseFloat(viewBox[1], 64)
+	if err != nil {
+		return svgDimensions{}, false, err
+	}
+	height, err := strconv.ParseFloat(viewBox[2], 64)
+	if err != nil {
+		return svgDimensions{}, false, err
+	}
+	return svgDimensions{Width: width, Height: height}, true, nil
+}
+
+func setSVGNaturalDimensions(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	content := string(data)
+	size, ok, err := parseSVGViewBoxDimensions(content)
+	if err != nil || !ok {
+		return err
+	}
+	width := strconv.FormatFloat(size.Width, 'f', -1, 64)
+	height := strconv.FormatFloat(size.Height, 'f', -1, 64)
+	content = regexp.MustCompile(`width="[^"]*"`).ReplaceAllString(content, `width="`+width+`"`)
+	if regexp.MustCompile(`height="[^"]*"`).MatchString(content) {
+		content = regexp.MustCompile(`height="[^"]*"`).ReplaceAllString(content, `height="`+height+`"`)
+	} else {
+		content = strings.Replace(content, `width="`+width+`"`, `width="`+width+`" height="`+height+`"`, 1)
+	}
+	return os.WriteFile(path, []byte(content), 0o600)
 }
 
 func loadRenderableWorkspace(workspacePath string) (workspaceArtifacts, error) {

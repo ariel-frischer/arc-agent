@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -36,6 +37,11 @@ var newOptions = struct {
 	dryRun      bool
 	json        bool
 	timeout     time.Duration
+	permissions string
+	readScope   string
+	writeScope  string
+	bash        string
+	web         string
 }{}
 
 func init() {
@@ -52,6 +58,11 @@ func init() {
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
 	newCmd.Flags().BoolVar(&newOptions.json, "json", false, "print machine-readable dry-run plan")
 	newCmd.Flags().DurationVar(&newOptions.timeout, "timeout", 30*time.Minute, "maximum workflow runtime")
+	newCmd.Flags().StringVar(&newOptions.permissions, "agent-permissions", "", "agent permission profile: restricted, workspace, or full (default restricted)")
+	newCmd.Flags().StringVar(&newOptions.readScope, "agent-read-scope", "", "agent read scope override: workspace, repo, or all")
+	newCmd.Flags().StringVar(&newOptions.writeScope, "agent-write-scope", "", "agent write scope override: artifact, workspace, repo, or all")
+	newCmd.Flags().StringVar(&newOptions.bash, "agent-bash", "", "agent bash permission override: deny, ask, or allow")
+	newCmd.Flags().StringVar(&newOptions.web, "agent-web", "", "agent web permission override: deny, ask, or allow")
 }
 
 func runNew(cmd *cobra.Command, args []string) error {
@@ -92,6 +103,21 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if commandFlagChanged(cmd, "agent-output") {
 		agentOutput = newOptions.agentOut
 	}
+	repo, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("resolving repo directory: %w", err)
+	}
+	accessPolicy, err := agent.ResolveAccessPolicy(agent.AccessPolicyOptions{
+		Profile:    agent.PermissionProfile(firstFlagOrConfig(cmd, "agent-permissions", newOptions.permissions, cfg.AgentPermissions)),
+		ReadScope:  agent.AccessScope(firstFlagOrConfig(cmd, "agent-read-scope", newOptions.readScope, cfg.AgentReadScope)),
+		WriteScope: agent.AccessScope(firstFlagOrConfig(cmd, "agent-write-scope", newOptions.writeScope, cfg.AgentWriteScope)),
+		Bash:       agent.PermissionAction(firstFlagOrConfig(cmd, "agent-bash", newOptions.bash, cfg.AgentBash)),
+		Web:        agent.PermissionAction(firstFlagOrConfig(cmd, "agent-web", newOptions.web, cfg.AgentWeb)),
+		Repo:       repo,
+	})
+	if err != nil {
+		return err
+	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              output,
@@ -104,6 +130,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		Restart:          newOptions.restart,
 		IncludeDeepDives: deepDives,
 		AgentOutput:      config.BoolPtr(agentOutput),
+		AccessPolicy:     accessPolicy,
 	})
 	if err != nil {
 		return err
@@ -151,12 +178,24 @@ func resetNewOptions() {
 	newOptions.dryRun = false
 	newOptions.json = false
 	newOptions.timeout = 30 * time.Minute
+	newOptions.permissions = ""
+	newOptions.readScope = ""
+	newOptions.writeScope = ""
+	newOptions.bash = ""
+	newOptions.web = ""
 }
 
 func resetFlagChanged(flags *pflag.FlagSet) {
 	flags.VisitAll(func(flag *pflag.Flag) {
 		flag.Changed = false
 	})
+}
+
+func firstFlagOrConfig(cmd *cobra.Command, name string, flagValue string, configValue string) string {
+	if commandFlagChanged(cmd, name) {
+		return flagValue
+	}
+	return configValue
 }
 
 type newDryRunJSON struct {
@@ -172,8 +211,17 @@ type newDryRunJSON struct {
 	Restart          bool                 `json:"restart"`
 	IncludeDeepDives bool                 `json:"include_deep_dives"`
 	AgentOutput      bool                 `json:"agent_output"`
+	AccessPolicy     newDryRunAccessJSON  `json:"access_policy"`
 	Timeout          string               `json:"timeout"`
 	Stages           []newDryRunStageJSON `json:"stages"`
+}
+
+type newDryRunAccessJSON struct {
+	Profile    string `json:"profile"`
+	ReadScope  string `json:"read_scope"`
+	WriteScope string `json:"write_scope"`
+	Bash       string `json:"bash"`
+	Web        string `json:"web"`
 }
 
 type newDryRunStageJSON struct {
@@ -206,8 +254,15 @@ func newDryRunJSONPlan(plan workflow.PlanResult, timeout time.Duration) newDryRu
 		Restart:          plan.Restart,
 		IncludeDeepDives: plan.IncludeDeepDives,
 		AgentOutput:      plan.AgentOutput,
-		Timeout:          timeout.String(),
-		Stages:           stages,
+		AccessPolicy: newDryRunAccessJSON{
+			Profile:    string(plan.AccessPolicy.Profile),
+			ReadScope:  string(plan.AccessPolicy.ReadScope),
+			WriteScope: string(plan.AccessPolicy.WriteScope),
+			Bash:       string(plan.AccessPolicy.Bash),
+			Web:        string(plan.AccessPolicy.Web),
+		},
+		Timeout: timeout.String(),
+		Stages:  stages,
 	}
 }
 

@@ -22,13 +22,14 @@ type OpenCode struct {
 }
 
 type RunOptions struct {
-	Model    string
-	WorkDir  string
-	Quiet    bool
-	MaxSteps int
-	LogPath  string
-	Stdout   io.Writer
-	Stderr   io.Writer
+	Model        string
+	WorkDir      string
+	Quiet        bool
+	MaxSteps     int
+	LogPath      string
+	AccessPolicy AccessPolicy
+	Stdout       io.Writer
+	Stderr       io.Writer
 }
 
 func NewOpenCode() OpenCode {
@@ -44,6 +45,9 @@ func (o OpenCode) commandName() string {
 
 func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) *exec.Cmd {
 	args := []string{"run"}
+	if opts.WorkDir != "" {
+		args = append(args, "--dir", opts.WorkDir)
+	}
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
 	}
@@ -52,6 +56,9 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	cmd := exec.CommandContext(ctx, o.commandName(), args...)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
+	}
+	if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {
+		cmd.Env = append(os.Environ(), "OPENCODE_CONFIG_CONTENT="+content)
 	}
 	if opts.Stdout != nil || opts.Stderr != nil {
 		cmd.Stdout = opts.Stdout

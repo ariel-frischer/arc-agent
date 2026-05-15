@@ -101,6 +101,9 @@ agent_output: true
 render_formats:
   - markdown
   - mermaid
+
+# Theme for diagram.excalidraw. Available values: dark, light.
+excalidraw_theme: dark
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

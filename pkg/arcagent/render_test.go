@@ -93,6 +93,19 @@ func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	}
 }
 
+func TestParseSVGViewBoxDimensions(t *testing.T) {
+	size, ok, err := parseSVGViewBoxDimensions(`<svg width="100%" viewBox="0 -49 2580.0078125 537.3776245"></svg>`)
+	if err != nil {
+		t.Fatalf("parsing dimensions: %v", err)
+	}
+	if !ok {
+		t.Fatal("expected viewBox dimensions")
+	}
+	if size.Width != 2580.0078125 || size.Height != 537.3776245 {
+		t.Fatalf("dimensions = %+v", size)
+	}
+}
+
 func TestRenderExcalidrawWritesEditableScene(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 
@@ -106,6 +119,43 @@ func TestRenderExcalidrawWritesEditableScene(t *testing.T) {
 	assertContains(t, got, `"text": "Link API"`)
 	assertContains(t, got, `"text": "1 Create link"`)
 	assertContains(t, got, `"endArrowhead": "arrow"`)
+}
+
+func TestRenderExcalidrawSupportsStandaloneNodeDeclarations(t *testing.T) {
+	item := DiagramArtifact{
+		Title: "Standalone Nodes",
+		Mermaid: "flowchart LR\n" +
+			"  Rider[Rider]\n" +
+			"  TripDB[(Trip Database)]\n" +
+			"  Rider --> TripDB\n",
+	}
+
+	got, err := renderExcalidraw(item, ExcalidrawRenderOptions{})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	document := string(got)
+	assertContains(t, document, `"text": "Rider"`)
+	assertContains(t, document, `"text": "Trip Database"`)
+	assertContains(t, document, `"endArrowhead": "arrow"`)
+}
+
+func TestRenderExcalidrawSupportsDarkTheme(t *testing.T) {
+	item := DiagramArtifact{
+		Title:   "Dark Theme",
+		Mermaid: "flowchart LR\n  A[API] --> B[(Database)]\n",
+	}
+
+	got, err := renderExcalidraw(item, ExcalidrawRenderOptions{Theme: "dark"})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	document := string(got)
+	assertContains(t, document, `"theme": "dark"`)
+	assertContains(t, document, `"viewBackgroundColor": "#1e1e2e"`)
+	assertContains(t, document, `"strokeColor": "#e5e5e5"`)
 }
 
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {

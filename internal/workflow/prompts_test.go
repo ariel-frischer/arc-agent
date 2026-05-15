@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 )
 
 func TestPlanDerivesWorkspaceAndStageOrder(t *testing.T) {
@@ -114,9 +116,10 @@ durability: Replicate durable storage.
 		AgentGenerated:  true,
 		PromptTemplate:  "entities.md",
 	}, PromptOptions{
-		Workspace:  dir,
-		UserPrompt: "Design a test system",
-		MaxSteps:   6,
+		Workspace:   dir,
+		UserPrompt:  "Design a test system",
+		MaxSteps:    6,
+		CanValidate: true,
 	})
 	if err != nil {
 		t.Fatalf("rendering prompt: %v", err)
@@ -131,6 +134,48 @@ durability: Replicate durable storage.
 	assertContains(t, prompt, "Hello Interview system design rubric:")
 	assertContains(t, prompt, "Bad is the naive design")
 	assertContains(t, prompt, "URL shortener redirects: Bad = read every redirect from primary storage")
+}
+
+func TestRenderStagePromptOmitsValidationCommandWhenBashDenied(t *testing.T) {
+	prompt, err := RenderStagePrompt(StageDefinition{
+		Name:            StageRequirements,
+		ArtifactPath:    "01-requirements.yaml",
+		AgentGenerated:  true,
+		PromptTemplate:  "requirements.md",
+		DefaultMaxSteps: 50,
+	}, PromptOptions{
+		Workspace:   t.TempDir(),
+		UserPrompt:  "Design chat",
+		MaxSteps:    6,
+		CanValidate: false,
+	})
+	if err != nil {
+		t.Fatalf("rendering prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Do not run shell commands for validation in this permission profile.")
+	assertNotContains(t, prompt, "arc-agent validate 01-requirements.yaml")
+}
+
+func TestRenderStagePromptIncludesValidationCommandWhenBashAllowed(t *testing.T) {
+	prompt, err := RenderStagePrompt(StageDefinition{
+		Name:            StageRequirements,
+		ArtifactPath:    "01-requirements.yaml",
+		AgentGenerated:  true,
+		PromptTemplate:  "requirements.md",
+		DefaultMaxSteps: 50,
+	}, PromptOptions{
+		Workspace:   t.TempDir(),
+		UserPrompt:  "Design chat",
+		MaxSteps:    6,
+		CanValidate: true,
+	})
+	if err != nil {
+		t.Fatalf("rendering prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "arc-agent validate 01-requirements.yaml")
+	assertNotContains(t, prompt, "Do not run shell commands for validation in this permission profile.")
 }
 
 func TestRenderRepairPromptIncludesSelfContainedRubricAndEntityContract(t *testing.T) {
@@ -187,9 +232,10 @@ func TestRenderDiagramRepairPromptRequiresReadableTextContrast(t *testing.T) {
 
 func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 	prompt, err := RenderStagePrompt(mustStage(t, StageDiagram), PromptOptions{
-		Workspace:  filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
-		UserPrompt: "Design a URL shortener like Bitly",
-		MaxSteps:   50,
+		Workspace:   filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
+		UserPrompt:  "Design a URL shortener like Bitly",
+		MaxSteps:    50,
+		CanValidate: true,
 	})
 	if err != nil {
 		t.Fatalf("rendering diagram prompt: %v", err)
@@ -222,6 +268,13 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 		Model:        "test-model",
 		MaxSteps:     5,
 		MaxRetries:   2,
+		AccessPolicy: agent.AccessPolicy{
+			Profile:    agent.PermissionProfileRestricted,
+			ReadScope:  agent.AccessScopeWorkspace,
+			WriteScope: agent.AccessScopeArtifact,
+			Bash:       agent.PermissionDeny,
+			Web:        agent.PermissionDeny,
+		},
 	})
 	if err != nil {
 		t.Fatalf("planning workflow: %v", err)
@@ -232,6 +285,11 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "model: test-model")
 	assertContains(t, out, "max_steps: 5")
 	assertContains(t, out, "max_retries: 2")
+	assertContains(t, out, "agent_permissions: restricted")
+	assertContains(t, out, "agent_read_scope: workspace")
+	assertContains(t, out, "agent_write_scope: artifact")
+	assertContains(t, out, "agent_bash: deny")
+	assertContains(t, out, "agent_web: deny")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")
 	assertContains(t, out, "depends_on: manifest")
 	assertContains(t, out, "agent: opencode-wrapper run -m test-model")
@@ -314,5 +372,12 @@ func assertContains(t *testing.T, got string, want string) {
 	t.Helper()
 	if !strings.Contains(got, want) {
 		t.Fatalf("expected %q to contain %q", got, want)
+	}
+}
+
+func assertNotContains(t *testing.T, got string, want string) {
+	t.Helper()
+	if strings.Contains(got, want) {
+		t.Fatalf("expected %q not to contain %q", got, want)
 	}
 }

@@ -18,6 +18,8 @@ const (
 	ArtifactPNG             ArtifactType = "png"
 	ArtifactSVG             ArtifactType = "svg"
 	ArtifactExcalidraw      ArtifactType = "excalidraw"
+	ArtifactExcalidrawPNG   ArtifactType = "excalidraw_png"
+	ArtifactExcalidrawSVG   ArtifactType = "excalidraw_svg"
 )
 
 const (
@@ -33,6 +35,8 @@ const (
 	PNGFilename             = "diagram.png"
 	SVGFilename             = "diagram.svg"
 	ExcalidrawFilename      = "diagram.excalidraw"
+	ExcalidrawPNGFilename   = "diagram.excalidraw.png"
+	ExcalidrawSVGFilename   = "diagram.excalidraw.svg"
 )
 
 // ArtifactSpec records the expected workspace filename for an artifact type.
@@ -56,6 +60,8 @@ var MVPArtifacts = []ArtifactSpec{
 	{Type: ArtifactSVG, Filename: SVGFilename},
 	{Type: ArtifactPNG, Filename: PNGFilename},
 	{Type: ArtifactExcalidraw, Filename: ExcalidrawFilename},
+	{Type: ArtifactExcalidrawSVG, Filename: ExcalidrawSVGFilename},
+	{Type: ArtifactExcalidrawPNG, Filename: ExcalidrawPNGFilename},
 }
 
 // SourceArtifacts lists YAML artifacts that are validated before rendering.
@@ -120,4 +126,12 @@ func (p WorkspacePaths) SVG() string {
 
 func (p WorkspacePaths) Excalidraw() string {
 	return filepath.Join(p.Root, ExcalidrawFilename)
+}
+
+func (p WorkspacePaths) ExcalidrawPNG() string {
+	return filepath.Join(p.Root, ExcalidrawPNGFilename)
+}
+
+func (p WorkspacePaths) ExcalidrawSVG() string {
+	return filepath.Join(p.Root, ExcalidrawSVGFilename)
 }

@@ -6,9 +6,7 @@ Write ONLY `04-high-level-design.yaml`.
 Do not proceed to another stage.
 Do not generate markdown.
 Do not claim success unless the file was written and validated.
-After writing `04-high-level-design.yaml`, run
-`arc-agent validate 04-high-level-design.yaml` from the workspace. If validation
-fails, fix the YAML and rerun validation until it passes.
+[% .ValidationInstruction %]
 
 User prompt:
 [% .UserPrompt %]

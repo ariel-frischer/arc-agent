@@ -51,12 +51,14 @@ arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 By default, `arc-agent` uses OpenCode in non-interactive run mode:
 
 ```bash
-opencode run -m opencode/minimax-m2.5-free "<prompt>"
+opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-Each run injects a prompt-level step budget. The current default is 50 steps.
-Set `agent_command` in config or `ARC_AGENT_COMMAND` to run an OpenCode-compatible
-wrapper instead of the default `opencode` executable.
+Each workflow run sets both the process working directory and OpenCode `--dir`
+to the generated workspace, injects a prompt-level step budget, and passes
+per-run OpenCode permissions through `OPENCODE_CONFIG_CONTENT`. The current
+default is 50 steps. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run
+an OpenCode-compatible wrapper instead of the default `opencode` executable.
 
 ## Design Workflow
 
@@ -76,6 +78,8 @@ arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-mo
 arc-agent new "Design a URL shortener like Bitly" --max-retries 0
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
 arc-agent new "Design a URL shortener like Bitly" --quiet
+arc-agent new "Design a URL shortener like Bitly" --agent-permissions workspace
+arc-agent new "Design a URL shortener like Bitly" --agent-permissions full --agent-web deny
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
@@ -93,6 +97,16 @@ supplied. Set `agent_command` in that config, or
 `agent run`, and workflow generation. `agent run` also honors `workdir` and
 `timeout` config defaults, or `ARC_AGENT_WORKDIR` and `ARC_AGENT_TIMEOUT`;
 command flags take precedence.
+
+`arc-agent new` defaults to `--agent-permissions restricted`: OpenCode can read
+the generated workspace, edit only the current stage artifact, and cannot use
+bash or web tools. `--agent-permissions workspace` allows reads and writes in
+the generated workspace, asks before bash, and keeps web access denied.
+`--agent-permissions full` allows broad read/write access, bash, external
+directories, and web fetch/search for trusted runs. Fine-grained overrides can
+be layered on top with `--agent-read-scope workspace|repo|all`,
+`--agent-write-scope artifact|workspace|repo|all`,
+`--agent-bash deny|ask|allow`, and `--agent-web deny|ask|allow`.
 
 Successful generation runs print a final `summary:` block with the workspace
 path, files written, stages run, retries, and validation errors that required
@@ -147,6 +161,7 @@ arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
 arc-agent render designs/bitly --format svg,png,excalidraw
+arc-agent render designs/bitly --format excalidraw --excalidraw-theme dark
 arc-agent render designs/bitly --json
 ```
 
@@ -154,8 +169,9 @@ arc-agent render designs/bitly --json
 Optional formats write `diagram.svg`, `diagram.png`, and `diagram.excalidraw`.
 SVG and PNG use `mmdc`; Excalidraw is rendered directly in Go from arc-agent's
 canonical `flowchart LR` Mermaid subset. Set `render_formats` in config to
-change the default render outputs. Use `--json` on `render` for the rendered
-output list.
+change the default render outputs, and set `excalidraw_theme` or
+`--excalidraw-theme` to choose `light` or `dark`. Use `--json` on `render` for
+the rendered output list.
 
 ## Troubleshooting
 

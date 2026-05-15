@@ -6,9 +6,7 @@ Write ONLY `05-deep-dives.yaml`.
 Do not proceed to another stage.
 Do not generate markdown.
 Do not claim success unless the file was written and validated.
-After writing `05-deep-dives.yaml`, run `arc-agent validate 05-deep-dives.yaml`
-from the workspace. If validation fails, fix the YAML and rerun validation
-until it passes.
+[% .ValidationInstruction %]
 
 User prompt:
 [% .UserPrompt %]

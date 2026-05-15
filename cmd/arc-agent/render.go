@@ -11,8 +11,10 @@ import (
 )
 
 var renderOptions = struct {
-	format string
-	json   bool
+	format              string
+	json                bool
+	excalidrawTheme     string
+	excalidrawCanvasURL string
 }{}
 
 var renderCmd = &cobra.Command{
@@ -28,12 +30,16 @@ var renderCmd = &cobra.Command{
 func init() {
 	renderCmd.Flags().StringVar(&renderOptions.format, "format", "", "output format: markdown, mermaid, svg, png, excalidraw, all, or comma list")
 	renderCmd.Flags().BoolVar(&renderOptions.json, "json", false, "print machine-readable render outcome")
+	renderCmd.Flags().StringVar(&renderOptions.excalidrawTheme, "excalidraw-theme", "", "theme for excalidraw output: light or dark")
+	renderCmd.Flags().StringVar(&renderOptions.excalidrawCanvasURL, "excalidraw-canvas-url", "", "Excalidraw canvas server URL for excalidraw-png/excalidraw-svg")
 }
 
 func runRender(cmd *cobra.Command, args []string, format string) error {
 	workspace := args[0]
 	jsonOutput, _ := cmd.Flags().GetBool("json")
-	formats, effectiveFormat, err := selectedRenderFormats(format)
+	themeOverride, _ := cmd.Flags().GetString("excalidraw-theme")
+	canvasURL, _ := cmd.Flags().GetString("excalidraw-canvas-url")
+	formats, effectiveFormat, excalidrawTheme, err := selectedRenderOptions(format, themeOverride)
 	if err != nil {
 		if jsonOutput {
 			silenceCobraErrorOutput(cmd)
@@ -49,7 +55,7 @@ func runRender(cmd *cobra.Command, args []string, format string) error {
 		}
 		return err
 	}
-	rendered, err := renderWorkspace(workspace, formats)
+	rendered, err := renderWorkspace(workspace, formats, excalidrawTheme, canvasURL)
 	if err != nil {
 		if jsonOutput {
 			silenceCobraErrorOutput(cmd)
@@ -77,24 +83,35 @@ func runRender(cmd *cobra.Command, args []string, format string) error {
 	return err
 }
 
-func selectedRenderFormats(format string) ([]string, string, error) {
+func selectedRenderOptions(format string, themeOverride string) ([]string, string, string, error) {
 	format = strings.TrimSpace(format)
-	if format != "" {
-		formats, err := expandRenderFormats(format)
-		return formats, format, err
+	themeOverride = strings.TrimSpace(themeOverride)
+	if themeOverride != "" && !isExcalidrawTheme(themeOverride) {
+		return nil, "", "", fmt.Errorf("excalidraw theme must be light or dark")
 	}
-
 	cfg, err := config.Load(selectedConfigPath())
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
+	excalidrawTheme := themeOverride
+	if excalidrawTheme == "" {
+		excalidrawTheme = strings.TrimSpace(cfg.ExcalidrawTheme)
+	}
+	if excalidrawTheme != "" && !isExcalidrawTheme(excalidrawTheme) {
+		return nil, "", "", fmt.Errorf("excalidraw theme must be light or dark")
+	}
+	if format != "" {
+		formats, err := expandRenderFormats(format)
+		return formats, format, excalidrawTheme, err
+	}
+
 	if len(cfg.RenderFormats) > 0 {
 		joined := strings.Join(cfg.RenderFormats, ",")
 		formats, err := expandRenderFormats(joined)
-		return formats, strings.Join(formats, ","), err
+		return formats, strings.Join(formats, ","), excalidrawTheme, err
 	}
 	formats, err := expandRenderFormats("all")
-	return formats, "all", err
+	return formats, "all", excalidrawTheme, err
 }
 
 func expandRenderFormats(format string) ([]string, error) {
@@ -115,7 +132,7 @@ func expandRenderFormats(format string) ([]string, error) {
 			continue
 		}
 		if !isRenderFormat(part) {
-			return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
+			return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png, all, or a comma list")
 		}
 		if !seen[part] {
 			formats = append(formats, part)
@@ -123,24 +140,33 @@ func expandRenderFormats(format string) ([]string, error) {
 		}
 	}
 	if len(formats) == 0 {
-		return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
+		return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png, all, or a comma list")
 	}
 	return formats, nil
 }
 
 func isRenderFormat(format string) bool {
 	switch format {
-	case "markdown", "mermaid", "svg", "png", "excalidraw":
+	case "markdown", "mermaid", "svg", "png", "excalidraw", "excalidraw-svg", "excalidraw-png":
 		return true
 	default:
 		return false
 	}
 }
 
-func renderWorkspace(workspace string, formats []string) ([]string, error) {
+func isExcalidrawTheme(theme string) bool {
+	switch strings.ToLower(theme) {
+	case "light", "dark":
+		return true
+	default:
+		return false
+	}
+}
+
+func renderWorkspace(workspace string, formats []string, excalidrawTheme string, excalidrawCanvasURL string) ([]string, error) {
 	var rendered []string
 	for _, format := range formats {
-		filename, err := renderWorkspaceFormat(workspace, format)
+		filename, err := renderWorkspaceFormat(workspace, format, excalidrawTheme, excalidrawCanvasURL)
 		if err != nil {
 			return rendered, err
 		}
@@ -149,7 +175,7 @@ func renderWorkspace(workspace string, formats []string) ([]string, error) {
 	return rendered, nil
 }
 
-func renderWorkspaceFormat(workspace string, format string) (string, error) {
+func renderWorkspaceFormat(workspace string, format string, excalidrawTheme string, excalidrawCanvasURL string) (string, error) {
 	switch format {
 	case "markdown":
 		return arcagent.MarkdownFilename, arcagent.RenderMarkdown(workspace)
@@ -160,9 +186,13 @@ func renderWorkspaceFormat(workspace string, format string) (string, error) {
 	case "png":
 		return arcagent.PNGFilename, arcagent.RenderPNG(workspace)
 	case "excalidraw":
-		return arcagent.ExcalidrawFilename, arcagent.RenderExcalidraw(workspace)
+		return arcagent.ExcalidrawFilename, arcagent.RenderExcalidrawWithOptions(workspace, arcagent.ExcalidrawRenderOptions{Theme: excalidrawTheme})
+	case "excalidraw-svg":
+		return arcagent.ExcalidrawSVGFilename, arcagent.RenderExcalidrawSVG(workspace, arcagent.ExcalidrawImageRenderOptions{CanvasURL: excalidrawCanvasURL})
+	case "excalidraw-png":
+		return arcagent.ExcalidrawPNGFilename, arcagent.RenderExcalidrawPNG(workspace, arcagent.ExcalidrawImageRenderOptions{CanvasURL: excalidrawCanvasURL})
 	default:
-		return "", fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
+		return "", fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png, all, or a comma list")
 	}
 }
 

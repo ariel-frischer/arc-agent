@@ -54,6 +54,12 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || call.opts.Quiet {
 			t.Fatalf("unexpected run options: %+v", call.opts)
 		}
+		if call.opts.AccessPolicy.WriteScope != agent.AccessScopeArtifact {
+			t.Fatalf("write scope = %q, want artifact", call.opts.AccessPolicy.WriteScope)
+		}
+		if call.opts.AccessPolicy.Artifact == "" || !strings.Contains(call.prompt, "Write ONLY `"+call.opts.AccessPolicy.Artifact+"`") {
+			t.Fatalf("access policy artifact %q does not match prompt %q", call.opts.AccessPolicy.Artifact, call.prompt)
+		}
 	}
 
 	report, err := arcagent.ValidateWorkspace(dir)

@@ -18,13 +18,14 @@ func RenderRepairPrompt(stage StageDefinition, plan PlanResult) (string, error) 
 		return "", err
 	}
 	return renderTemplate(helloInterviewPromptContext+"\n\n"+string(template), map[string]string{
-		"ArtifactPath":     stage.ArtifactPath,
-		"ArtifactContract": stageArtifactContract(stage.ArtifactPath),
-		"MaxSteps":         fmt.Sprint(plan.MaxSteps),
-		"PriorContext":     context,
-		"StageName":        string(stage.Name),
-		"UserPrompt":       plan.Prompt,
-		"ValidationErrors": validationErrors(report),
+		"ArtifactPath":          stage.ArtifactPath,
+		"ArtifactContract":      stageArtifactContract(stage.ArtifactPath),
+		"MaxSteps":              fmt.Sprint(plan.MaxSteps),
+		"PriorContext":          context,
+		"StageName":             string(stage.Name),
+		"UserPrompt":            plan.Prompt,
+		"ValidationErrors":      validationErrors(report),
+		"ValidationInstruction": validationInstruction(stage.ArtifactPath, plan.AccessPolicy.CanRunValidation()),
 	}), nil
 }
 

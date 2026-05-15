@@ -252,6 +252,7 @@ err := arcagent.RenderMermaid("designs/bitly")
 err := arcagent.RenderSVG("designs/bitly")
 err := arcagent.RenderPNG("designs/bitly")
 err := arcagent.RenderExcalidraw("designs/bitly")
+err := arcagent.RenderExcalidrawWithOptions("designs/bitly", arcagent.ExcalidrawRenderOptions{Theme: "dark"})
 ```
 
 Use `ValidateWorkspaceSources` before rendering or regeneration when rendered

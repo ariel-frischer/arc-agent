@@ -6,9 +6,7 @@ Write ONLY `06-diagram.yaml`.
 Do not proceed to another stage.
 Do not generate markdown.
 Do not claim success unless the file was written and validated.
-After writing `06-diagram.yaml`, run `arc-agent validate 06-diagram.yaml` from
-the workspace. This validation invokes Mermaid parsing through `mmdc`. If
-validation fails, fix the YAML or Mermaid and rerun validation until it passes.
+[% .ValidationInstruction %]
 
 User prompt:
 [% .UserPrompt %]

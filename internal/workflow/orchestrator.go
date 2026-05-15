@@ -481,11 +481,12 @@ func executeStageWithRepair(
 			return attempts, validationErrors, err
 		}
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
-			Model:    modelForAttempt(plan, attempt),
-			WorkDir:  plan.Workspace,
-			Quiet:    !plan.AgentOutput,
-			MaxSteps: plan.MaxSteps,
-			LogPath:  logPath,
+			Model:        modelForAttempt(plan, attempt),
+			WorkDir:      plan.Workspace,
+			Quiet:        !plan.AgentOutput,
+			MaxSteps:     plan.MaxSteps,
+			LogPath:      logPath,
+			AccessPolicy: plan.AccessPolicy.WithArtifact(stage.ArtifactPath),
 		}); err != nil {
 			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}
@@ -534,9 +535,10 @@ func stageRunLogPath(workspace string, stage StageName, attempt int) string {
 func stagePromptForAttempt(stage StageDefinition, plan PlanResult, attempt int) (string, error) {
 	if attempt == 0 {
 		return RenderStagePrompt(stage, PromptOptions{
-			Workspace:  plan.Workspace,
-			UserPrompt: plan.Prompt,
-			MaxSteps:   plan.MaxSteps,
+			Workspace:   plan.Workspace,
+			UserPrompt:  plan.Prompt,
+			MaxSteps:    plan.MaxSteps,
+			CanValidate: plan.AccessPolicy.CanRunValidation(),
 		})
 	}
 	return RenderRepairPrompt(stage, plan)
