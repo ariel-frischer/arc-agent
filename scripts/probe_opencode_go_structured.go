@@ -26,7 +26,10 @@ import (
 	"time"
 )
 
-const defaultEndpoint = "https://opencode.ai/zen/go/v1/chat/completions"
+const (
+	defaultChatEndpoint     = "https://opencode.ai/zen/go/v1/chat/completions"
+	defaultMessagesEndpoint = "https://opencode.ai/zen/go/v1/messages"
+)
 
 type message struct {
 	Role    string `json:"role"`
@@ -52,6 +55,37 @@ type chatResponse struct {
 		Message string `json:"message"`
 		Type    string `json:"type,omitempty"`
 		Code    string `json:"code,omitempty"`
+	} `json:"error,omitempty"`
+}
+
+type messagesRequest struct {
+	Model      string        `json:"model"`
+	System     string        `json:"system,omitempty"`
+	Messages   []message     `json:"messages"`
+	MaxTokens  int           `json:"max_tokens"`
+	Tools      []messageTool `json:"tools,omitempty"`
+	ToolChoice interface{}   `json:"tool_choice,omitempty"`
+}
+
+type messageTool struct {
+	Name        string                 `json:"name"`
+	Description string                 `json:"description"`
+	InputSchema map[string]interface{} `json:"input_schema"`
+}
+
+type messagesResponse struct {
+	ID      string `json:"id"`
+	Model   string `json:"model"`
+	Content []struct {
+		Type  string          `json:"type"`
+		Text  string          `json:"text,omitempty"`
+		Name  string          `json:"name,omitempty"`
+		Input json.RawMessage `json:"input,omitempty"`
+	} `json:"content"`
+	Usage json.RawMessage `json:"usage,omitempty"`
+	Error *struct {
+		Message string `json:"message"`
+		Type    string `json:"type,omitempty"`
 	} `json:"error,omitempty"`
 }
 
@@ -109,7 +143,7 @@ type probeResult struct {
 }
 
 func main() {
-	endpoint := flag.String("endpoint", defaultEndpoint, "OpenCode Go chat/completions endpoint")
+	endpoint := flag.String("endpoint", "", "override endpoint; defaults by model")
 	models := flag.String("models", "deepseek-v4-pro,deepseek-v4-flash,kimi-k2.6", "comma-separated model IDs")
 	outPath := flag.String("out", "", "optional JSONL output path")
 	timeout := flag.Duration("timeout", 90*time.Second, "per-model request timeout")
@@ -122,7 +156,7 @@ func main() {
 	}
 
 	if *printRequest {
-		if err := printSampleRequest(firstModel(*models), !*noSchema); err != nil {
+		if err := printSampleRequest(*endpoint, firstModel(*models), !*noSchema); err != nil {
 			fatalf("print request: %v", err)
 		}
 		return
@@ -157,15 +191,24 @@ func main() {
 
 func runProbe(client *http.Client, apiKey, endpoint, model string, timeout time.Duration, useSchema bool) probeResult {
 	started := time.Now()
+	resolvedEndpoint := endpointForModel(endpoint, model)
 	result := probeResult{
 		Model:     model,
-		Endpoint:  endpoint,
+		Endpoint:  resolvedEndpoint,
 		StartedAt: started.UTC(),
 	}
 
-	body := newChatRequest(model, useSchema)
+	var content string
+	var status int
+	var usage json.RawMessage
+	var apiErr string
+	var reqErr error
+	if isMessagesModel(model, resolvedEndpoint) {
+		content, status, usage, apiErr, reqErr = postMessages(client, apiKey, resolvedEndpoint, newMessagesRequest(model, useSchema), timeout)
+	} else {
+		content, status, usage, apiErr, reqErr = postChat(client, apiKey, resolvedEndpoint, newChatRequest(model, useSchema), timeout)
+	}
 
-	content, status, usage, apiErr, reqErr := postChat(client, apiKey, endpoint, body, timeout)
 	result.DurationMS = time.Since(started).Milliseconds()
 	result.HTTPStatus = status
 	result.Usage = usage
@@ -207,6 +250,34 @@ func newChatRequest(model string, useSchema bool) chatRequest {
 	}
 	if useSchema {
 		body.ResponseFormat = responseFormat()
+	}
+	return body
+}
+
+func newMessagesRequest(model string, useSchema bool) messagesRequest {
+	body := messagesRequest{
+		Model:     model,
+		System:    "You generate strict JSON for CLI workflow artifacts. Return JSON only. No Markdown. No code fences.",
+		MaxTokens: 2200,
+		Messages: []message{
+			{
+				Role:    "user",
+				Content: probePrompt(),
+			},
+		},
+	}
+	if useSchema {
+		body.Tools = []messageTool{
+			{
+				Name:        "emit_requirements",
+				Description: "Emit the requirements artifact as structured JSON.",
+				InputSchema: schema(),
+			},
+		}
+		body.ToolChoice = map[string]string{
+			"type": "tool",
+			"name": "emit_requirements",
+		}
 	}
 	return body
 }
@@ -258,6 +329,67 @@ func postChat(
 		return "", resp.StatusCode, parsed.Usage, "response had no choices", nil
 	}
 	return parsed.Choices[0].Message.Content, resp.StatusCode, parsed.Usage, "", nil
+}
+
+func postMessages(
+	client *http.Client,
+	apiKey string,
+	endpoint string,
+	body messagesRequest,
+	timeout time.Duration,
+) (string, int, json.RawMessage, string, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return "", 0, nil, "", err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
+	if err != nil {
+		return "", 0, nil, "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("x-api-key", apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("anthropic-version", "2023-06-01")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", 0, nil, "", err
+	}
+	defer resp.Body.Close()
+
+	responseData, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", resp.StatusCode, nil, "", err
+	}
+
+	var parsed messagesResponse
+	if err := json.Unmarshal(responseData, &parsed); err != nil {
+		return string(responseData), resp.StatusCode, nil, "response was not Anthropic-compatible JSON", nil
+	}
+	if parsed.Error != nil {
+		return string(responseData), resp.StatusCode, parsed.Usage, parsed.Error.Message, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return string(responseData), resp.StatusCode, parsed.Usage, fmt.Sprintf("unexpected HTTP status %d", resp.StatusCode), nil
+	}
+	if len(parsed.Content) == 0 {
+		return "", resp.StatusCode, parsed.Usage, "response had no content blocks", nil
+	}
+	for _, block := range parsed.Content {
+		if block.Type == "tool_use" && len(block.Input) > 0 {
+			return string(block.Input), resp.StatusCode, parsed.Usage, "", nil
+		}
+	}
+	for _, block := range parsed.Content {
+		if strings.TrimSpace(block.Text) != "" {
+			return block.Text, resp.StatusCode, parsed.Usage, "", nil
+		}
+	}
+	return "", resp.StatusCode, parsed.Usage, "", nil
 }
 
 func parseProbe(content string) (requirementsProbe, error) {
@@ -456,9 +588,26 @@ func firstModel(models string) string {
 	return items[0]
 }
 
-func printSampleRequest(model string, useSchema bool) error {
+func endpointForModel(override string, model string) string {
+	if strings.TrimSpace(override) != "" {
+		return strings.TrimSpace(override)
+	}
+	if strings.HasPrefix(model, "minimax-") {
+		return defaultMessagesEndpoint
+	}
+	return defaultChatEndpoint
+}
+
+func isMessagesModel(model string, endpoint string) bool {
+	return strings.Contains(endpoint, "/messages") || strings.HasPrefix(model, "minimax-")
+}
+
+func printSampleRequest(endpoint string, model string, useSchema bool) error {
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetIndent("", "  ")
+	if isMessagesModel(model, endpointForModel(endpoint, model)) {
+		return encoder.Encode(newMessagesRequest(model, useSchema))
+	}
 	return encoder.Encode(newChatRequest(model, useSchema))
 }
 
