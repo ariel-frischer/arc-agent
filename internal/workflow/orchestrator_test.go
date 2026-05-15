@@ -79,6 +79,66 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	assertWorkflowFileMissing(t, filepath.Join(dir, arcagent.ExcalidrawPNGFilename))
 }
 
+func TestPrepareOpenCodeWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, arcagent.ManifestFilename), []byte("prompt: test\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(workspace, ".arc-agent"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, ".arc-agent", "ignored.log"), []byte("ignore me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	opts := agent.RunOptions{
+		WorkDir:      workspace,
+		ContextScope: agent.ContextScopeWorkspace,
+		AccessPolicy: agent.AccessPolicy{
+			Workspace: workspace,
+			Repo:      filepath.Dir(workspace),
+			Artifact:  arcagent.RequirementsFilename,
+		},
+	}
+
+	isolation, err := prepareOpenCodeWorkspaceIsolation(agent.NameOpenCode, &opts)
+	if err != nil {
+		t.Fatalf("preparing isolation: %v", err)
+	}
+	defer isolation.cleanup()
+
+	if isolation == nil {
+		t.Fatal("expected isolation")
+	}
+	if opts.WorkDir == workspace {
+		t.Fatalf("WorkDir was not isolated: %s", opts.WorkDir)
+	}
+	if opts.AccessPolicy.Workspace != opts.WorkDir || opts.AccessPolicy.Repo != "" {
+		t.Fatalf("access policy was not rewritten for isolated workspace: %+v", opts.AccessPolicy)
+	}
+	if _, err := os.Stat(filepath.Join(opts.WorkDir, arcagent.ManifestFilename)); err != nil {
+		t.Fatalf("manifest was not copied into isolated workspace: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(opts.WorkDir, ".arc-agent")); !os.IsNotExist(err) {
+		t.Fatalf("internal log directory should not be copied, stat err = %v", err)
+	}
+
+	want := []byte("schema_version: \"1.0\"\n")
+	if err := os.WriteFile(filepath.Join(opts.WorkDir, arcagent.RequirementsFilename), want, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := isolation.finish(); err != nil {
+		t.Fatalf("finishing isolation: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, arcagent.RequirementsFilename))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("copied artifact = %q, want %q", got, want)
+	}
+}
+
 func TestOrchestratorCanRenderExcalidrawPNGAfterMermaid(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
@@ -177,10 +237,11 @@ cp %s 06-diagram.yaml
 	}
 
 	plan, err := Plan(PlanOptions{
-		Prompt:       "Design a URL shortener like Bitly",
-		Out:          dir,
-		AgentCommand: command,
-		AgentOutput:  boolPtr(false),
+		Prompt:            "Design a URL shortener like Bitly",
+		Out:               dir,
+		AgentCommand:      command,
+		AgentOutput:       boolPtr(false),
+		AgentContextScope: agent.ContextScopeCWD,
 	})
 	if err != nil {
 		t.Fatalf("planning workflow: %v", err)

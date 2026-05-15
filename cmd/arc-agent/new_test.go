@@ -616,9 +616,10 @@ func TestNewCommandRunsFullWorkflowWithFakeAgentBinaryAndRepair(t *testing.T) {
 	fakeAgent := writeFakeWorkflowAgent(t, fixtures)
 	configPath := filepath.Join(t.TempDir(), "config.yaml")
 	if err := config.Save(&config.Config{
-		AgentCommand: fakeAgent,
-		Model:        "test-model",
-		MaxRetries:   1,
+		AgentCommand:      fakeAgent,
+		AgentContextScope: "cwd",
+		Model:             "test-model",
+		MaxRetries:        1,
 	}, configPath); err != nil {
 		t.Fatalf("saving config: %v", err)
 	}

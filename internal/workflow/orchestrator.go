@@ -73,6 +73,13 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 	if r.Command != "" && opts.Command == "" {
 		opts.Command = r.Command
 	}
+	isolation, err := prepareOpenCodeWorkspaceIsolation(provider.Name(), &opts)
+	if err != nil {
+		return err
+	}
+	if isolation != nil {
+		defer isolation.cleanup()
+	}
 	cmd, err := provider.BuildCommand(ctx, prompt, opts)
 	if err != nil {
 		return err
@@ -107,7 +114,13 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 			cmd.Stderr = io.MultiWriter(os.Stderr, logFile)
 		}
 	}
-	return cmd.Run()
+	runErr := cmd.Run()
+	if isolation != nil && runErr == nil {
+		if err := isolation.finish(); err != nil {
+			return err
+		}
+	}
+	return runErr
 }
 
 func flushCodexFormatter(w io.Writer) {
@@ -120,6 +133,98 @@ func flushClaudeFormatter(w io.Writer) {
 	if formatter, ok := w.(*agent.ClaudeFormatterWriter); ok {
 		formatter.Flush()
 	}
+}
+
+type openCodeWorkspaceIsolation struct {
+	sourceWorkspace string
+	runWorkspace    string
+	artifact        string
+	cleanup         func()
+}
+
+func prepareOpenCodeWorkspaceIsolation(providerName agent.Name, opts *agent.RunOptions) (*openCodeWorkspaceIsolation, error) {
+	if providerName != agent.NameOpenCode || agent.EffectiveContextScope(opts.ContextScope) != agent.ContextScopeWorkspace || opts.WorkDir == "" {
+		return nil, nil
+	}
+
+	sourceWorkspace, err := filepath.Abs(opts.WorkDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolving OpenCode source workspace: %w", err)
+	}
+	tempParent, err := os.MkdirTemp("", "arc-agent-opencode-*")
+	if err != nil {
+		return nil, fmt.Errorf("creating isolated OpenCode workspace: %w", err)
+	}
+	isolation := &openCodeWorkspaceIsolation{
+		sourceWorkspace: sourceWorkspace,
+		runWorkspace:    filepath.Join(tempParent, filepath.Base(sourceWorkspace)),
+		artifact:        opts.AccessPolicy.Artifact,
+		cleanup: func() {
+			_ = os.RemoveAll(tempParent)
+		},
+	}
+	if err := copyWorkspaceRootFiles(sourceWorkspace, isolation.runWorkspace); err != nil {
+		isolation.cleanup()
+		return nil, err
+	}
+
+	opts.WorkDir = isolation.runWorkspace
+	policy := opts.AccessPolicy
+	policy.Workspace = isolation.runWorkspace
+	policy.Repo = ""
+	opts.AccessPolicy = policy
+	return isolation, nil
+}
+
+func (i *openCodeWorkspaceIsolation) finish() error {
+	if i.artifact == "" {
+		return nil
+	}
+	source := filepath.Join(i.runWorkspace, i.artifact)
+	if _, err := os.Stat(source); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("stat isolated artifact %s: %w", source, err)
+	}
+	if err := copyFile(source, filepath.Join(i.sourceWorkspace, i.artifact)); err != nil {
+		return fmt.Errorf("copying isolated artifact %s back to workspace: %w", i.artifact, err)
+	}
+	return nil
+}
+
+func copyWorkspaceRootFiles(sourceWorkspace string, runWorkspace string) error {
+	entries, err := os.ReadDir(sourceWorkspace)
+	if err != nil {
+		return fmt.Errorf("reading workspace %s: %w", sourceWorkspace, err)
+	}
+	if err := os.MkdirAll(runWorkspace, 0o755); err != nil {
+		return fmt.Errorf("creating isolated workspace %s: %w", runWorkspace, err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || entry.Type()&os.ModeType != 0 {
+			continue
+		}
+		name := entry.Name()
+		if err := copyFile(filepath.Join(sourceWorkspace, name), filepath.Join(runWorkspace, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyFile(source string, destination string) error {
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", source, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
+		return fmt.Errorf("creating parent for %s: %w", destination, err)
+	}
+	if err := os.WriteFile(destination, data, 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", destination, err)
+	}
+	return nil
 }
 
 func Run(ctx context.Context, plan PlanResult, opts RunOptions) (err error) {
