@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,3 +144,28 @@ func TestDirectResponseContentReturnsRetryableErrorForLengthFinish(t *testing.T)
 		t.Fatalf("error %q does not explain length finish", err)
 	}
 }
+
+func TestDirectRunnerTimeoutErrorIsNotRetryable(t *testing.T) {
+	err := directTransportError(&url.Error{
+		Op:  "Post",
+		URL: "https://opencode.ai/zen/go/v1/chat/completions",
+		Err: timeoutError{},
+	})
+	if err == nil {
+		t.Fatal("expected transport error")
+	}
+	var retryable RetryableRunError
+	if errors.As(err, &retryable) {
+		t.Fatalf("timeout error should not be retryable: %v", err)
+	}
+}
+
+type timeoutError struct{}
+
+func (timeoutError) Error() string {
+	return "context deadline exceeded (Client.Timeout exceeded while awaiting headers)"
+}
+func (timeoutError) Timeout() bool   { return true }
+func (timeoutError) Temporary() bool { return true }
+
+var _ net.Error = timeoutError{}

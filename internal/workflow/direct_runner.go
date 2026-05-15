@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -172,10 +174,7 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 
 	response, err := r.client.Do(req)
 	if err != nil {
-		if ctx.Err() == nil {
-			return RetryableRunError{Err: fmt.Errorf("calling direct runner: %w", err)}
-		}
-		return fmt.Errorf("calling direct runner: %w", err)
+		return directTransportError(err)
 	}
 	defer response.Body.Close()
 	responseBody, err := io.ReadAll(response.Body)
@@ -195,6 +194,15 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 		return err
 	}
 	return writeDirectArtifact(opts.WorkDir, artifact, []byte(content))
+}
+
+func directTransportError(err error) error {
+	wrapped := fmt.Errorf("calling direct runner: %w", err)
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return wrapped
+	}
+	return RetryableRunError{Err: wrapped}
 }
 
 func directModel(model string) string {
