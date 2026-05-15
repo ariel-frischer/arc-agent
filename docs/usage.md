@@ -17,6 +17,10 @@ Install OpenCode and verify the configured model before running a full workflow:
 arc-agent agent doctor
 ```
 
+If you need to run OpenCode through a wrapper, set `agent_command` in config or
+set `ARC_AGENT_COMMAND`. The same command is used by `agent doctor`,
+`agent run`, and `arc-agent new`.
+
 Mermaid syntax validation uses `mmdc` from Mermaid CLI. Install it when you want
 `arc-agent validate` and workflow stages to catch Mermaid parse errors:
 
@@ -169,4 +173,5 @@ agent_output: true
 
 To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or
 pass `--config /path/to/config.yaml` before the subcommand. The CLI flag wins
-over `ARC_AGENT_CONFIG`, which wins over the default path.
+over `ARC_AGENT_CONFIG`, which wins over the default path. To override only the
+executable, set `ARC_AGENT_COMMAND=/path/to/opencode-wrapper`.

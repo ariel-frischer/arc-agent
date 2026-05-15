@@ -14,6 +14,7 @@ versions:
             - Public usage, artifact contract, and internal developer documentation under docs/
             - Configurable Mermaid validation opt-out for arc-agent validate via --no-mermaid while keeping strict defaults.
             - Config file path can now be overridden with --config or ARC_AGENT_CONFIG.
+            - OpenCode executable can be overridden with agent_command or ARC_AGENT_COMMAND.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion

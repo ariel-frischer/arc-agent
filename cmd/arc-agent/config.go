@@ -33,7 +33,7 @@ var configShowCmd = &cobra.Command{
 var configPathCmd = &cobra.Command{
 	Use:   "path",
 	Short: "Print config file path",
-	Run:   runConfigPath,
+	RunE:  runConfigPath,
 }
 
 var configEditCmd = &cobra.Command{
@@ -81,12 +81,13 @@ agent_output: true
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", path)
-	return nil
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", path)
+	return err
 }
 
-func runConfigPath(cmd *cobra.Command, args []string) {
-	fmt.Fprintln(cmd.OutOrStdout(), selectedConfigPath())
+func runConfigPath(cmd *cobra.Command, args []string) error {
+	_, err := fmt.Fprintln(cmd.OutOrStdout(), selectedConfigPath())
+	return err
 }
 
 func runConfigShow(cmd *cobra.Command, args []string) error {
@@ -99,8 +100,8 @@ func runConfigShow(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("marshaling config: %w", err)
 	}
-	fmt.Fprint(cmd.OutOrStdout(), string(out))
-	return nil
+	_, err = fmt.Fprint(cmd.OutOrStdout(), string(out))
+	return err
 }
 
 func runConfigEdit(cmd *cobra.Command, args []string) error {

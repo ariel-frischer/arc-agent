@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Public usage, artifact contract, and internal developer documentation under docs/
 - Configurable Mermaid validation opt-out for arc-agent validate via --no-mermaid while keeping strict defaults.
 - Config file path can now be overridden with --config or ARC_AGENT_CONFIG.
+- OpenCode executable can be overridden with agent_command or ARC_AGENT_COMMAND.
 
 ### Fixed
 

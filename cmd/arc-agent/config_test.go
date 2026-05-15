@@ -17,7 +17,9 @@ func TestConfigPathCommandUsesSelectedConfigPath(t *testing.T) {
 	var output bytes.Buffer
 	cmd := &cobra.Command{}
 	cmd.SetOut(&output)
-	runConfigPath(cmd, nil)
+	if err := runConfigPath(cmd, nil); err != nil {
+		t.Fatalf("config path: %v", err)
+	}
 
 	got := strings.TrimSpace(output.String())
 	if got != path {

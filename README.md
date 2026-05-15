@@ -55,6 +55,8 @@ opencode run -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Each run injects a prompt-level step budget. The current default is 8 steps.
+Set `agent_command` in config or `ARC_AGENT_COMMAND` to run an OpenCode-compatible
+wrapper instead of the default `opencode` executable.
 
 ## Design Workflow
 
@@ -80,7 +82,9 @@ selected config file when present, then falls back to
 `opencode/minimax-m2.5-free` and 8 steps. The config path defaults to
 `~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or pass
 `--config <path>` to use another file. The CLI flag takes precedence over the
-environment variable. `--max-retries` defaults to 1.
+environment variable. Set `agent_command` in that config, or
+`ARC_AGENT_COMMAND`, to override the OpenCode executable used by `agent doctor`,
+`agent run`, and workflow generation. `--max-retries` defaults to 1.
 Deep dives are optional; pass `--deep-dives` to include
 `05-deep-dives.yaml` before diagram generation.
 

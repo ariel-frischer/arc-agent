@@ -40,7 +40,8 @@ Boundary rules:
    start.
 5. Each runnable generated stage renders a prompt from
    `internal/workflow/prompts/*.md`.
-6. `internal/agent.OpenCode` runs `opencode run -m <model> <prompt>`.
+6. `internal/agent.OpenCode` runs `<agent_command> run -m <model> <prompt>`,
+   defaulting to `opencode`.
 7. The stage artifact is validated by `pkg/arcagent`.
 8. On validation failure, `internal/workflow/repair.go` renders the repair
    prompt with validation errors and retries up to `--max-retries`.
