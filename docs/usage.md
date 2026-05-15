@@ -1,0 +1,156 @@
+# Usage Guide
+
+This guide covers the supported `arc-agent` CLI workflow for generating,
+validating, and rendering system design workspaces.
+
+## Prerequisites
+
+`arc-agent new` shells out to OpenCode in non-interactive run mode:
+
+```bash
+opencode run -m opencode/minimax-m2.5-free "<prompt>"
+```
+
+Install OpenCode and verify the configured model before running a full workflow:
+
+```bash
+arc-agent agent doctor
+```
+
+Mermaid syntax validation uses `mmdc` from Mermaid CLI. Install it when you want
+`arc-agent validate` and workflow stages to catch Mermaid parse errors:
+
+```bash
+npm install -g @mermaid-js/mermaid-cli
+```
+
+If `mmdc` is missing, validation fails explicitly with an installation hint.
+
+## Generate a Workspace
+
+```bash
+arc-agent new "Design a URL shortener like Bitly"
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
+```
+
+Without `--out`, the workspace path is `designs/<slug>`, where the slug is
+derived from the prompt.
+
+Useful generation flags:
+
+| Flag | Default | Purpose |
+|---|---:|---|
+| `--out` | `designs/<slug>` | Workspace directory. |
+| `--model` | config or `opencode/minimax-m2.5-free` | OpenCode model. |
+| `--max-steps` | config or `8` | Prompt-level step budget per generated stage. |
+| `--max-retries` | `1` | Repair attempts after validation failure. |
+| `--deep-dives` | `false` | Include `05-deep-dives.yaml` before the diagram stage. |
+| `--agent-output` | config or `true` | Stream OpenCode stdout and stderr. |
+| `--timeout` | `30m` | Maximum total workflow runtime. |
+
+Use `--dry-run` to inspect the plan without creating generated artifacts:
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --dry-run
+```
+
+The dry run prints the workspace path, effective model, retry policy, stage
+order, dependencies, and generated artifact paths.
+
+## Resume and Restart
+
+Each workspace has an `arc.yaml` manifest that tracks stage status and artifact
+paths. When rerun against an existing workspace, `arc-agent new` loads the
+manifest, validates completed generated artifacts, and resumes at the first
+pending, running, failed, or invalid generated stage.
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
+```
+
+Use `--from-stage` when you intentionally fixed a prior artifact and want to
+resume from a specific generated stage:
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --from-stage api
+```
+
+Valid resume stages are:
+
+```text
+requirements
+entities
+api
+high-level-design
+deep-dives
+diagram
+```
+
+`--from-stage` validates all required prior dependencies before running. Use
+`--restart` when you want to overwrite workflow state and regenerate from
+requirements:
+
+```bash
+arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --restart
+```
+
+## Validate
+
+Validation is deterministic and agent-free. It checks YAML syntax, artifact
+schema rules, cross-artifact references, stage order, stage status, and Mermaid
+syntax where Mermaid content is present.
+
+```bash
+arc-agent validate designs/bitly
+arc-agent validate designs/bitly/01-requirements.yaml
+arc-agent validate designs/bitly/diagram.mmd
+```
+
+Workspace validation requires every source artifact listed by `arc.yaml` to be
+present and complete. A workspace generated without `--deep-dives` does not need
+`05-deep-dives.yaml`.
+
+## Render
+
+Rendering validates source artifacts first, then writes deterministic output:
+
+```bash
+arc-agent render designs/bitly
+arc-agent render designs/bitly --format markdown
+arc-agent render designs/bitly --format mermaid
+```
+
+Formats:
+
+| Format | Output |
+|---|---|
+| `markdown` | `DESIGN.md` |
+| `mermaid` | `diagram.mmd` |
+| `all` | Both outputs. |
+
+Rendered files are derived from validated YAML, so stale rendered output cannot
+block regeneration.
+
+## Troubleshooting
+
+Use the low-level agent command to isolate OpenCode issues:
+
+```bash
+arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
+arc-agent agent run "Design a URL shortener like Bitly" --max-steps 3
+```
+
+If a workflow stops after repair is exhausted:
+
+1. Run `arc-agent validate <workspace>` or validate the failed artifact directly.
+2. Fix the reported YAML, reference, or Mermaid error.
+3. Resume with `arc-agent new --out <workspace> --from-stage <stage>`.
+
+For configuration defaults, edit `~/.config/arc-agent/config.yaml`:
+
+```yaml
+agent_preset: opencode
+model: opencode/minimax-m2.5-free
+max_steps: 8
+agent_output: true
+```

@@ -10,6 +10,7 @@ versions:
             - Makefile aliases for local bin builds and global installation
             - Optional deep-dives workflow stage via --deep-dives
             - Color-coded workflow stage dividers and completion status output while arc-agent new runs
+            - Public usage, artifact contract, and internal developer documentation under docs/
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion

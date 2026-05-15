@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Makefile aliases for local bin builds and global installation
 - Optional deep-dives workflow stage via --deep-dives
 - Color-coded workflow stage dividers and completion status output while arc-agent new runs
+- Public usage, artifact contract, and internal developer documentation under docs/
 
 ### Fixed
 

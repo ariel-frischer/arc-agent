@@ -71,12 +71,15 @@ arc-agent new "Design a URL shortener like Bitly"
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-free --max-steps 8
 arc-agent new "Design a URL shortener like Bitly" --max-retries 0
+arc-agent new "Design a URL shortener like Bitly" --deep-dives
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
 the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses
 `~/.config/arc-agent/config.yaml` when present, then falls back to
 `opencode/minimax-m2.5-free` and 8 steps. `--max-retries` defaults to 1.
+Deep dives are optional; pass `--deep-dives` to include
+`05-deep-dives.yaml` before diagram generation.
 
 Use `--dry-run` to inspect the planned workspace, stages, dependencies, expected
 artifact paths, model, step budget, and retry policy without generating stage
@@ -143,6 +146,11 @@ the workspace or failed artifact, fix the reported YAML issue, then resume with
 import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 ```
 
+The public package exposes deterministic artifact names, typed YAML contracts,
+workspace validation, and rendering helpers. See
+[docs/artifacts.md](docs/artifacts.md) for artifact schemas and
+[docs/usage.md](docs/usage.md) for CLI workflows.
+
 ### AI Agent Skill
 
 This project ships a [SKILL.md](.skills/default/SKILL.md) following the [Agent Skills open standard](https://agentskills.io). Install it so your coding agent knows all commands and options.
@@ -196,6 +204,18 @@ make test           # Run tests
 make lint           # Run linters
 make format         # Format code
 ```
+
+Developer-facing architecture notes live in
+[docs/developer-guide.md](docs/developer-guide.md).
+
+## More Docs
+
+| Doc | Audience | Covers |
+|---|---|---|
+| [docs/usage.md](docs/usage.md) | CLI users | Install checks, generation, resume, validation, rendering, troubleshooting. |
+| [docs/artifacts.md](docs/artifacts.md) | CLI users and library consumers | Workspace files, YAML contracts, validation rules, rendered outputs. |
+| [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
+| [docs/workflow-buildout.md](docs/workflow-buildout.md) | Contributors | Workflow roadmap and design notes. |
 
 ## Workflow Roadmap
 

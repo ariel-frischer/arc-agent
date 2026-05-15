@@ -1,0 +1,181 @@
+# Developer Guide
+
+This guide documents the internal structure of `arc-agent` for contributors.
+Runtime behavior should stay deterministic outside the agent boundary: OpenCode
+may generate text, but validation, rendering, resume decisions, and file
+contracts are owned by Go code.
+
+## Package Boundaries
+
+```text
+cmd/arc-agent/       Cobra command layer.
+internal/agent/      OpenCode process integration.
+internal/config/     User config loading and defaults.
+internal/version/    Build metadata.
+internal/workflow/   Planning, stage orchestration, prompts, repair, manifest state.
+pkg/arcagent/        Public artifact contracts, validation, rendering.
+```
+
+Boundary rules:
+
+- Keep Cobra files thin: parse flags, load config, call `internal/workflow` or
+  `pkg/arcagent`, and format command-level output.
+- Keep OpenCode-specific process behavior in `internal/agent`.
+- Keep stage order, prompt assembly, retry, resume, and manifest mutation in
+  `internal/workflow`.
+- Keep schemas, artifact filenames, validation, and rendering in
+  `pkg/arcagent`.
+- Do not let generated agent output bypass `pkg/arcagent` validation.
+
+## Workflow Execution
+
+`arc-agent new` follows this path:
+
+1. `cmd/arc-agent/new.go` loads config and builds `workflow.PlanOptions`.
+2. `workflow.Plan` normalizes the prompt, output path, model, step budget,
+   retry count, resume stage, and stage list.
+3. `workflow.Run` creates the workspace and either loads an existing manifest or
+   creates a new one.
+4. Resume logic validates completed generated artifacts before deciding where to
+   start.
+5. Each runnable generated stage renders a prompt from
+   `internal/workflow/prompts/*.md`.
+6. `internal/agent.OpenCode` runs `opencode run -m <model> <prompt>`.
+7. The stage artifact is validated by `pkg/arcagent`.
+8. On validation failure, `internal/workflow/repair.go` renders the repair
+   prompt with validation errors and retries up to `--max-retries`.
+9. Completed workspaces render `DESIGN.md` and `diagram.mmd`.
+
+The manifest stage and assemble stage are not agent-generated. The manifest is
+written by the CLI; assemble is represented by render functions.
+
+## Stage Definitions
+
+Stage order is defined in `internal/workflow/stage.go`.
+
+Default generated stages:
+
+```text
+requirements -> entities -> api -> high-level-design -> diagram
+```
+
+When `--deep-dives` is set, `deep-dives` is inserted before `diagram` and the
+diagram stage depends on it.
+
+When adding or changing a stage, update these areas together:
+
+- `internal/workflow/stage.go` for order, dependencies, artifact path, and
+  prompt template.
+- `internal/workflow/prompts/<stage>.md` for the agent contract.
+- `pkg/arcagent/artifact.go` for canonical filenames and source artifact lists.
+- `pkg/arcagent/schema_requirements.go` or equivalent schema structs.
+- `pkg/arcagent/validate.go` for single-artifact and cross-artifact validation.
+- `pkg/arcagent/render.go` if rendered output should include the new data.
+- Tests next to the changed behavior and fixtures under `pkg/arcagent/testdata`.
+- `docs/artifacts.md` and `docs/usage.md`.
+
+## Prompt Contracts
+
+Prompt templates use `[% %]` delimiters:
+
+```text
+[% .ArtifactPath %]
+[% .MaxSteps %]
+[% .PriorContext %]
+[% .UserPrompt %]
+```
+
+`workflow.RenderStagePrompt` prepends the shared Hello Interview context,
+validates prior dependency artifacts, and then injects prior YAML verbatim.
+Prompt templates should tell the agent to write exactly one expected artifact
+and run `arc-agent validate <artifact>` before claiming completion.
+
+Do not rely on prompt wording for correctness. Any rule that matters should be
+enforced in `pkg/arcagent`.
+
+## Validation Model
+
+Validation has three layers:
+
+| Layer | Function | Purpose |
+|---|---|---|
+| Single file | `ValidateFile` | YAML syntax, schema fields, Mermaid syntax for `.mmd` and diagram YAML. |
+| Source workspace | `ValidateWorkspaceSources` | Source artifacts and cross-artifact references; ignores rendered files. |
+| Full workspace | `ValidateWorkspace` | Source workspace plus rendered Mermaid syntax when `diagram.mmd` exists. |
+
+Cross-artifact validation is intentionally conservative:
+
+- API endpoint groups reference requirement IDs from requirements.
+- API endpoint responses reference entities, `<Entity>Page`, or custom
+  `*Response` names.
+- High-level solution progression references requirement IDs.
+- Deep dives reference requirement IDs.
+- Diagram referenced components match high-level design component names.
+
+Mermaid validation shells out to `mmdc`. Missing `mmdc` is a validation failure,
+not a silent skip.
+
+## Resume Semantics
+
+`workflow.Run` aligns a plan with an existing manifest unless `--restart` is
+set. This preserves whether a workspace originally included deep dives.
+
+Resume decisions are:
+
+- `--from-stage`: load the manifest and require all dependencies for that stage
+  to be complete and valid.
+- `--restart`: create a fresh manifest and run all generated stages.
+- Existing workspace: scan generated stages in order and resume from the first
+  non-complete or invalid stage.
+- Complete workspace: run no agent stages and render outputs.
+
+When changing resume behavior, add tests for both manifest status and artifact
+validity. The important invariant is that completed status alone is not enough;
+the artifact must still validate.
+
+## Rendering
+
+Rendering is deterministic and belongs in `pkg/arcagent/render.go`.
+
+`RenderMarkdown` and `RenderMermaid` both call `ValidateWorkspaceSources`
+before loading artifacts. This lets regeneration proceed even when stale
+rendered files are missing or invalid.
+
+Keep rendered output stable. Tests should compare exact strings or exact files
+when practical.
+
+## Testing
+
+Use focused tests near the package that owns the behavior:
+
+| Area | Preferred Test Location |
+|---|---|
+| CLI flags and command output | `cmd/arc-agent/*_test.go` |
+| OpenCode command construction | `internal/agent/*_test.go` |
+| Planning, prompt context, resume, repair | `internal/workflow/*_test.go` |
+| Artifact validation and rendering | `pkg/arcagent/*_test.go` |
+| Workspace fixtures | `pkg/arcagent/testdata/` |
+
+Common local checks:
+
+```bash
+make format
+make test
+make lint
+make build
+```
+
+For validation regressions, add the smallest fixture under
+`pkg/arcagent/testdata/invalid/<case>` or extend the valid `bitly` workspace
+only when the shared sample contract changes.
+
+## Extension Checklist
+
+Before landing a workflow or artifact change:
+
+- The CLI command remains a thin wrapper.
+- Agent output is validated before it affects later stages.
+- Resume behavior is covered by tests.
+- Public `pkg/arcagent` APIs are added only when library consumers need them.
+- Artifact docs match struct tags and validation rules.
+- README examples still match command defaults.
