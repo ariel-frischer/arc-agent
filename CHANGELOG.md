@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Opt-in new_render_excalidraw config and arc-agent new --render-excalidraw flag for automatic diagram.excalidraw and diagram.excalidraw.png output.
 - Add GitLab CI quality gates for tests, lint, build, and GoReleaser snapshot dry-run.
 - agent doctor now reports Mermaid and Excalidraw render dependency availability, versions when available, supported formats, and install hints.
+- Repeatable benchmark scorecard command and Make target for fixed system-design outputs
 
 ### Fixed
 

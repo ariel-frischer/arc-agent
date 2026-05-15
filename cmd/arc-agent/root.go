@@ -40,6 +40,7 @@ func init() {
 	rootCmd.AddCommand(newCmd)
 	rootCmd.AddCommand(validateCmd)
 	rootCmd.AddCommand(renderCmd)
+	rootCmd.AddCommand(benchmarkCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(configCmd)
 }

@@ -11,6 +11,7 @@ func TestRootCommandIncludesWorkflowAndAgentCommands(t *testing.T) {
 		"new":          {args: []string{"new"}},
 		"validate":     {args: []string{"validate"}},
 		"render":       {args: []string{"render"}},
+		"benchmark":    {args: []string{"benchmark"}},
 	}
 
 	for name, tt := range tests {

@@ -44,6 +44,7 @@ arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent new "Design a URL shortener like Bitly" --dry-run
 arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
+arc-agent benchmark evaluate --no-mermaid
 arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 ```
@@ -196,6 +197,24 @@ Use `--excalidraw-exporter none` or omit `excalidraw-png`/`excalidraw-svg` from
 the `excalirender` binary is not on `PATH`, and `--excalidraw-export-scale` to
 override the default `2x` export scale. Use `--json` on `render` for the
 rendered output list.
+
+## Benchmarking
+
+Use the fixed system-design benchmark to compare existing outputs over time
+without invoking a model:
+
+```bash
+make benchmark
+arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
+```
+
+The command evaluates the two benchmark prompts documented in
+[docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md).
+It validates `arc-agent` workspaces under `designs/<prompt-slug>` with the
+built-in validator, checks public-skill `diagram.mmd` files with `mmdc` when
+`--no-mermaid` is not set, and writes a comparable JSON scorecard. Scores are
+deterministic coverage and completeness metrics for regression tracking, not a
+replacement for human design review.
 
 ## Troubleshooting
 

@@ -5,6 +5,40 @@ Date prepared: 2026-05-15
 This runbook prepares comparable prompts for benchmarking `arc-agent` against
 public system-design and diagram skills.
 
+## Repeatable Scorecard
+
+After generating or collecting benchmark outputs, write the deterministic
+scorecard:
+
+```bash
+make benchmark
+```
+
+Equivalent direct command:
+
+```bash
+go run ./cmd/arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
+```
+
+Omit `--no-mermaid` when `mmdc` from `@mermaid-js/mermaid-cli` is installed and
+you want public-skill `diagram.mmd` files parsed as part of the scorecard.
+`arc-agent` workspaces are validated with the built-in workspace validator in
+both modes; `--no-mermaid` skips only the external Mermaid parse.
+
+The scorecard records one row per fixed prompt and system:
+
+- validation status (`arc-agent` workspace validation or public-skill Mermaid
+  validation)
+- artifact completeness against the expected file set
+- word and diagram counts for regression tracking
+- deterministic coverage scores for scope, requirements, architecture,
+  API/data model, scale/reliability, trade-offs, diagram, artifacts, and
+  validation
+
+Use the numeric scores to spot regressions between runs. They are comparable
+heuristics, not a subjective design-quality verdict; keep the manual comparison
+report for qualitative review.
+
 ## Arc-Agent Baseline Runs
 
 Two DeepSeek-backed workspaces were generated with:

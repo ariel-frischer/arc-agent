@@ -1,5 +1,5 @@
 
-.PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run uninstall release patch minor major prep-release
+.PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run benchmark uninstall release patch minor major prep-release
 
 MODULE_PATH=gitlab.com/ariel-frischer/arc-agent
 VERSION?=$(shell git tag --sort=-v:refname 2>/dev/null | head -1)
@@ -64,6 +64,9 @@ bin: build ## Alias for build; writes bin/arc-agent
 
 run: ## Run main package
 	go run ${LDFLAGS} ./cmd/arc-agent/
+
+benchmark: ## Evaluate fixed benchmark outputs and write benchmark/scorecard.json
+	go run ${LDFLAGS} ./cmd/arc-agent/ benchmark evaluate --no-mermaid
 
 uninstall: ## Uninstall arc-agent
 	@./uninstall.sh

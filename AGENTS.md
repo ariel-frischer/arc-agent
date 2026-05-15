@@ -22,6 +22,7 @@ make test-coverage     # go test -race -coverprofile=coverage.out ./...
 make lint              # golangci-lint run, or go vet ./... fallback
 make format            # go fmt ./...
 make run               # go run ./cmd/arc-agent/
+make benchmark         # evaluate fixed benchmark outputs into benchmark/scorecard.json
 ```
 
 Useful local CLI checks:
