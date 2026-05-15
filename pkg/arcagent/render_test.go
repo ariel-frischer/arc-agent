@@ -256,6 +256,29 @@ func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
 	}
 }
 
+func TestRenderExcalidrawPreservesMermaidQueueShapesFromSVGLayout(t *testing.T) {
+	if _, err := exec.LookPath("mmdc"); err != nil {
+		t.Skip("mmdc not installed")
+	}
+	mermaid := readFile(t, filepath.Join("..", "..", "designs", "notifications", MermaidFilename))
+
+	got, err := renderExcalidraw(DiagramArtifact{
+		Title:   "Notification Delivery Architecture",
+		Mermaid: mermaid,
+	}, ExcalidrawRenderOptions{})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	scene := parseExcalidrawScene(t, got)
+	for _, id := range []string{"FanoutQ", "EmailQ", "PushQ", "SMSQ", "DLQ"} {
+		element := findExcalidrawElement(t, scene.Elements, id)
+		if elementFloat(element, "width") <= 0 || elementFloat(element, "height") <= 0 {
+			t.Fatalf("queue node %q has invalid bounds: %+v", id, element)
+		}
+	}
+}
+
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 

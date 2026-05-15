@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Diagram prompts now require explicit high-contrast Mermaid text colors for filled nodes.
 - Rendered DESIGN.md now inserts blank lines between adjacent sections and list groups for readable generated Markdown.
 - Keep Excalidraw diagram titles centered over compact graph bounds so cyclic diagrams do not export with huge empty canvases.
+- Preserve Mermaid queue/asymmetric nodes in SVG-backed Excalidraw rendering.
 
 ### Changed
 

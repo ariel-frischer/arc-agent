@@ -20,6 +20,7 @@ const excalidrawSVGLayoutTimeout = mermaidValidationTimeout
 var svgTranslatePattern = regexp.MustCompile(`translate\(\s*([-\d.]+)(?:[,\s]+([-\d.]+))?\s*\)`)
 var svgDatabaseArcPattern = regexp.MustCompile(`a([-\d.]+),([-\d.]+)`)
 var svgDatabaseHeightPattern = regexp.MustCompile(`l0,([-\d.]+)`)
+var svgNumberPattern = regexp.MustCompile(`[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?`)
 
 type svgLayoutNode struct {
 	id     string
@@ -267,6 +268,14 @@ func excalidrawSVGEdgeLabel(edge svgLayoutEdge, theme excalidrawTheme) excalidra
 }
 
 func applySVGNodeElement(node *svgLayoutNode, elementName string, attrs map[string]string) {
+	if elementName == "g" && svgClassHas(attrs["class"], "label-container") {
+		x, y, ok := parseSVGTranslate(attrs["transform"])
+		if ok {
+			node.x += x
+			node.y += y
+		}
+		return
+	}
 	if elementName == "rect" && svgClassHas(attrs["class"], "label-container") {
 		x := parseSVGFloat(attrs["x"])
 		y := parseSVGFloat(attrs["y"])
@@ -283,6 +292,17 @@ func applySVGNodeElement(node *svgLayoutNode, elementName string, attrs map[stri
 			return
 		}
 		node.shape = "database"
+		node.x += x
+		node.y += y
+		node.width = width
+		node.height = height
+		return
+	}
+	if elementName == "path" && node.width == 0 && node.height == 0 {
+		x, y, width, height, ok := parseSVGPathBounds(attrs["d"])
+		if !ok {
+			return
+		}
 		node.x += x
 		node.y += y
 		node.width = width
@@ -342,6 +362,28 @@ func parseSVGDatabasePathSize(path string) (float64, float64, bool) {
 		height += absFloat(parseSVGFloat(vertical[1]))
 	}
 	return rx * 2, height, rx > 0 && height > 0
+}
+
+func parseSVGPathBounds(path string) (float64, float64, float64, float64, bool) {
+	values := svgNumberPattern.FindAllString(path, -1)
+	if len(values) < 4 {
+		return 0, 0, 0, 0, false
+	}
+	minX := parseSVGFloat(values[0])
+	maxX := minX
+	minY := parseSVGFloat(values[1])
+	maxY := minY
+	for i := 2; i+1 < len(values); i += 2 {
+		x := parseSVGFloat(values[i])
+		y := parseSVGFloat(values[i+1])
+		minX = minFloat(minX, x)
+		maxX = maxFloat(maxX, x)
+		minY = minFloat(minY, y)
+		maxY = maxFloat(maxY, y)
+	}
+	width := maxX - minX
+	height := maxY - minY
+	return minX, minY, width, height, width > 0 && height > 0
 }
 
 func parseSVGTranslate(transform string) (float64, float64, bool) {
