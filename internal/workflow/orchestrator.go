@@ -75,11 +75,26 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 			cmd.Stdout = logFile
 			cmd.Stderr = logFile
 		} else {
-			cmd.Stdout = io.MultiWriter(os.Stdout, logFile)
+			stdout := io.Writer(os.Stdout)
+			if provider.Name() == agent.NameCodex && opts.CodexOutput.CompactEnabled() {
+				stdout = agent.NewCodexFormatterWriterWithOptions(agent.CodexFormatterOptions{
+					MaxLines:     opts.CodexOutput.LineLimit(),
+					ColorEnabled: opts.CodexOutput.ColorEnabled(),
+					Writer:       os.Stdout,
+				})
+				defer flushCodexFormatter(stdout)
+			}
+			cmd.Stdout = io.MultiWriter(stdout, logFile)
 			cmd.Stderr = io.MultiWriter(os.Stderr, logFile)
 		}
 	}
 	return cmd.Run()
+}
+
+func flushCodexFormatter(w io.Writer) {
+	if formatter, ok := w.(*agent.CodexFormatterWriter); ok {
+		formatter.Flush()
+	}
 }
 
 func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
@@ -513,6 +528,7 @@ func executeStageWithRepair(
 			MaxSteps:     plan.MaxSteps,
 			LogPath:      logPath,
 			AccessPolicy: plan.AccessPolicy.WithArtifact(stage.ArtifactPath),
+			CodexOutput:  plan.CodexOutput,
 		}); err != nil {
 			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}

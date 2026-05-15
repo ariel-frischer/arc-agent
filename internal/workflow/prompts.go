@@ -32,6 +32,7 @@ type PlanOptions struct {
 	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
 	AgentOutput            *bool
 	AccessPolicy           agent.AccessPolicy
+	CodexOutput            agent.CodexOutputOptions
 }
 
 type PlanResult struct {
@@ -52,6 +53,7 @@ type PlanResult struct {
 	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
 	AgentOutput            bool
 	AccessPolicy           agent.AccessPolicy
+	CodexOutput            agent.CodexOutputOptions
 }
 
 type PromptOptions struct {
@@ -112,6 +114,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		ExcalidrawImageOptions: opts.ExcalidrawImageOptions,
 		AgentOutput:            boolValue(opts.AgentOutput, true),
 		AccessPolicy:           accessPolicy,
+		CodexOutput:            opts.CodexOutput,
 	}, nil
 }
 
@@ -164,6 +167,7 @@ func (p PlanResult) CommandLine(prompt string, model string) string {
 		Quiet:        !p.AgentOutput,
 		MaxSteps:     p.MaxSteps,
 		AccessPolicy: p.AccessPolicy,
+		CodexOutput:  p.CodexOutput,
 	})
 	if err != nil {
 		return err.Error()

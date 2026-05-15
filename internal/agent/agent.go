@@ -46,6 +46,7 @@ type RunOptions struct {
 	MaxSteps     int
 	LogPath      string
 	AccessPolicy AccessPolicy
+	CodexOutput  CodexOutputOptions
 	Stdout       io.Writer
 	Stderr       io.Writer
 }

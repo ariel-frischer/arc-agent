@@ -64,6 +64,39 @@ func TestAgentRunDryRunUsesCodexProvider(t *testing.T) {
 	if !strings.HasPrefix(output, "provider: codex\ncommand: codex exec ") {
 		t.Fatalf("output %q missing codex exec command", output)
 	}
+	if !strings.Contains(output, " --json ") {
+		t.Fatalf("output %q missing default codex --json flag", output)
+	}
+}
+
+func TestAgentRunFormatsCodexCompactOutput(t *testing.T) {
+	binDir := t.TempDir()
+	codexCommand := filepath.Join(binDir, "codex-wrapper")
+	writeCLIFile(t, codexCommand, `#!/bin/sh
+printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"created artifact"}}'
+`)
+	if err := os.Chmod(codexCommand, 0o755); err != nil {
+		t.Fatalf("chmod fake codex: %v", err)
+	}
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := config.Save(&config.Config{
+		Agent:        "codex",
+		AgentCommand: codexCommand,
+	}, configPath); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", configPath)
+
+	output, err := executeAgentRunForTest([]string{"Design chat"})
+	if err != nil {
+		t.Fatalf("agent run: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "Agent message:") || !strings.Contains(output, "created artifact") {
+		t.Fatalf("output %q missing formatted codex message", output)
+	}
+	if strings.Contains(output, `"item.completed"`) {
+		t.Fatalf("output %q should not contain raw codex JSONL", output)
+	}
 }
 
 func TestAgentRunDryRunUsesClaudeProvider(t *testing.T) {
@@ -357,6 +390,7 @@ func executeAgentRunForTest(args []string) (string, error) {
 }
 
 func resetAgentRunOptions() {
+	resetFlagChanged(agentRunCmd.Flags())
 	agentRunOptions.agent = ""
 	agentRunOptions.model = ""
 	agentRunOptions.workDir = ""

@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Repeatable benchmark scorecard command and Make target for fixed system-design outputs
 - Workspace inspect/status command that summarizes manifest stages, validation failures, rendered outputs, resume point, and next action.
 - Provider-based CLI agent runtime for OpenCode, Codex, and Claude Code with selectable --agent support.
+- Codex runs now default to compact parsed JSONL output with configurable full-output opt-out.
 
 ### Fixed
 

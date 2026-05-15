@@ -102,6 +102,13 @@ new_render_excalidraw: false
 # Stream provider stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true
 
+# Codex output handling for automated codex exec runs.
+# compact uses codex exec --json and summarizes JSONL events; full streams native output.
+codex_output:
+  mode: compact
+  max_lines_per_message: 40
+  color: true
+
 # Default render outputs when arc-agent render is called without --format.
 # Available formats: markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png.
 render_formats:

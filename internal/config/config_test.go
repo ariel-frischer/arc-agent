@@ -39,6 +39,7 @@ func TestSaveAndLoad(t *testing.T) {
 		AgentWriteScope:         "workspace",
 		AgentBash:               "ask",
 		AgentWeb:                "deny",
+		CodexOutput:             CodexOutputConfig{Mode: CodexOutputModeFull, MaxLinesPerMessage: 12, Color: BoolPtr(false)},
 		RenderFormats:           []string{"markdown", "mermaid", "excalidraw"},
 		ExcalidrawTheme:         "dark",
 		ExcalidrawExporter:      "excalirender",
@@ -108,6 +109,15 @@ func TestSaveAndLoad(t *testing.T) {
 	if got.AgentWeb != orig.AgentWeb {
 		t.Errorf("AgentWeb = %q, want %q", got.AgentWeb, orig.AgentWeb)
 	}
+	if got.CodexOutput.Mode != orig.CodexOutput.Mode {
+		t.Errorf("CodexOutput.Mode = %q, want %q", got.CodexOutput.Mode, orig.CodexOutput.Mode)
+	}
+	if got.CodexOutput.MaxLinesPerMessage != orig.CodexOutput.MaxLinesPerMessage {
+		t.Errorf("CodexOutput.MaxLinesPerMessage = %d, want %d", got.CodexOutput.MaxLinesPerMessage, orig.CodexOutput.MaxLinesPerMessage)
+	}
+	if BoolVal(got.CodexOutput.Color, true) {
+		t.Error("CodexOutput.Color = true, want false")
+	}
 	if strings.Join(got.RenderFormats, ",") != strings.Join(orig.RenderFormats, ",") {
 		t.Errorf("RenderFormats = %v, want %v", got.RenderFormats, orig.RenderFormats)
 	}
@@ -122,6 +132,28 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.ExcalidrawExportScale != orig.ExcalidrawExportScale {
 		t.Errorf("ExcalidrawExportScale = %d, want %d", got.ExcalidrawExportScale, orig.ExcalidrawExportScale)
+	}
+}
+
+func TestLoadCodexOutputFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := []byte("codex_output:\n  mode: full\n  max_lines_per_message: 8\n  color: false\n")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.CodexOutput.Mode != CodexOutputModeFull {
+		t.Errorf("CodexOutput.Mode = %q, want full", got.CodexOutput.Mode)
+	}
+	if got.CodexOutput.MaxLinesPerMessage != 8 {
+		t.Errorf("CodexOutput.MaxLinesPerMessage = %d, want 8", got.CodexOutput.MaxLinesPerMessage)
+	}
+	if BoolVal(got.CodexOutput.Color, true) {
+		t.Error("CodexOutput.Color = true, want false")
 	}
 }
 

@@ -49,6 +49,9 @@ func (c Codex) BuildCommand(ctx context.Context, prompt string, opts RunOptions)
 	} else {
 		args = append(args, "--sandbox", codexSandbox(policy))
 	}
+	if opts.CodexOutput.CompactEnabled() {
+		args = append(args, "--json")
+	}
 	args = append(args, withStepBudget(prompt, opts.MaxSteps))
 
 	cmd := exec.CommandContext(ctx, c.commandName(opts), args...)

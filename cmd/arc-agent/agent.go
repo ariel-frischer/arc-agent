@@ -199,11 +199,12 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	defer cancel()
 
 	execCmd, err := provider.BuildCommand(ctx, args[0], agent.RunOptions{
-		Command:  agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
-		Model:    model,
-		WorkDir:  workDir,
-		Quiet:    agentRunOptions.quiet,
-		MaxSteps: maxSteps,
+		Command:     agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
+		Model:       model,
+		WorkDir:     workDir,
+		Quiet:       agentRunOptions.quiet,
+		MaxSteps:    maxSteps,
+		CodexOutput: codexOutputOptions(cfg.CodexOutput),
 	})
 	if err != nil {
 		return err
@@ -226,10 +227,29 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	execCmd.Stdout = cmd.OutOrStdout()
+	stdout := cmd.OutOrStdout()
+	if name == agent.NameCodex && codexOutputOptions(cfg.CodexOutput).CompactEnabled() {
+		formatter := agent.NewCodexFormatterWriterWithOptions(agent.CodexFormatterOptions{
+			MaxLines:     codexOutputOptions(cfg.CodexOutput).LineLimit(),
+			ColorEnabled: codexOutputOptions(cfg.CodexOutput).ColorEnabled(),
+			Writer:       stdout,
+		})
+		defer formatter.Flush()
+		execCmd.Stdout = formatter
+	} else {
+		execCmd.Stdout = stdout
+	}
 	execCmd.Stderr = cmd.ErrOrStderr()
 	execCmd.Stdin = os.Stdin
 	return execCmd.Run()
+}
+
+func codexOutputOptions(cfg config.CodexOutputConfig) agent.CodexOutputOptions {
+	return agent.CodexOutputOptions{
+		Mode:               cfg.Mode,
+		MaxLinesPerMessage: cfg.MaxLinesPerMessage,
+		Color:              cfg.Color,
+	}
 }
 
 func selectedProvider(flagChanged bool, flagValue string, cfg *config.Config) (agent.Name, agent.Provider, error) {

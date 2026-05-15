@@ -13,7 +13,10 @@ opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Supported providers are `opencode`, `codex`, and `claude`. Codex uses
-`codex exec`; Claude Code uses `claude -p`.
+`codex exec --json` by default and arc-agent formats the JSONL event stream
+into compact agent messages, command summaries, file changes, reasoning
+summaries, and useful tool labels. Set `codex_output.mode: full` to preserve
+Codex's native transcript. Claude Code uses `claude -p`.
 
 Install the selected provider CLI and verify the configured model before
 running a full workflow:
@@ -283,6 +286,10 @@ timeout: 30m
 deep_dives: false
 output_dir: designs
 agent_output: true
+codex_output:
+  mode: compact
+  max_lines_per_message: 40
+  color: true
 agent_permissions: restricted
 agent_read_scope: workspace
 agent_write_scope: artifact

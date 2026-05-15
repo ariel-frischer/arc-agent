@@ -42,6 +42,13 @@ func TestProviderBuildCommandShapes(t *testing.T) {
 		},
 		"codex default": {
 			name:     NameCodex,
+			wantArgs: []string{"codex", "exec", "-m", DefaultModel, "--sandbox", "workspace-write", "--json"},
+		},
+		"codex full output": {
+			name: NameCodex,
+			opts: RunOptions{
+				CodexOutput: CodexOutputOptions{Mode: CodexOutputModeFull},
+			},
 			wantArgs: []string{"codex", "exec", "-m", DefaultModel, "--sandbox", "workspace-write"},
 		},
 		"codex model workdir full": {
