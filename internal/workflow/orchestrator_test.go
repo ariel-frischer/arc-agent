@@ -17,6 +17,7 @@ import (
 func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.ManifestFilename)
 	fake := &fakeAgent{
 		workspace: dir,
 		fixtures: map[string]string{
@@ -46,8 +47,8 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 		t.Fatalf("running workflow: %v", err)
 	}
 
-	if len(fake.calls) != 5 {
-		t.Fatalf("agent calls = %d, want 5", len(fake.calls))
+	if len(fake.calls) != 6 {
+		t.Fatalf("agent calls = %d, want 6", len(fake.calls))
 	}
 	for _, call := range fake.calls {
 		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || call.opts.Quiet {
@@ -285,7 +286,6 @@ func TestOrchestratorRepairsInvalidStageOutput(t *testing.T) {
 			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
 			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
 			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
-			arcagent.DeepDivesFilename:       filepath.Join(source, arcagent.DeepDivesFilename),
 			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
 		},
 		content: map[string]string{
@@ -314,6 +314,49 @@ func TestOrchestratorRepairsInvalidStageOutput(t *testing.T) {
 	assertContains(t, fake.calls[1].prompt, "Stage: requirements")
 	assertContains(t, fake.calls[1].prompt, "Validation errors to fix:")
 	assertContains(t, fake.calls[1].prompt, "Write ONLY `01-requirements.yaml`")
+}
+
+func TestOrchestratorUsesRepairModelOnlyForRepairAttempts(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.ManifestFilename)
+	fake := &fakeAgent{
+		workspace: dir,
+		content: map[string]string{
+			arcagent.RequirementsFilename: "not: valid: yaml:",
+		},
+		repairFixtures: map[string]string{
+			arcagent.RequirementsFilename: filepath.Join(source, arcagent.RequirementsFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Out:         dir,
+		Model:       "generation-model",
+		RepairModel: "repair-model",
+		MaxRetries:  1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements))
+	if err != nil {
+		t.Fatalf("running stage with repair: %v", err)
+	}
+
+	if attempts != 2 || validationErrors != 1 {
+		t.Fatalf("attempts/errors = %d/%d, want 2/1", attempts, validationErrors)
+	}
+	if len(fake.calls) != 2 {
+		t.Fatalf("agent calls = %d, want 2", len(fake.calls))
+	}
+	if fake.calls[0].opts.Model != "generation-model" {
+		t.Fatalf("initial attempt model = %q, want generation-model", fake.calls[0].opts.Model)
+	}
+	if fake.calls[1].opts.Model != "repair-model" {
+		t.Fatalf("repair attempt model = %q, want repair-model", fake.calls[1].opts.Model)
+	}
 }
 
 func TestOrchestratorStopsAfterExhaustedRepair(t *testing.T) {

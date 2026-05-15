@@ -14,7 +14,7 @@ const (
 	DefaultCommand  = "opencode"
 	DefaultPreset   = "opencode"
 	DefaultModel    = "opencode/minimax-m2.5-free"
-	DefaultMaxSteps = 8
+	DefaultMaxSteps = 50
 )
 
 type OpenCode struct {

@@ -1,6 +1,7 @@
 package arcagent
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -16,6 +18,8 @@ const (
 	ValidationPass = "pass"
 	ValidationFail = "fail"
 )
+
+const mermaidValidationTimeout = 15 * time.Second
 
 const (
 	MermaidValidationStrict   MermaidValidationMode = "strict"
@@ -482,11 +486,16 @@ func validateMermaidSyntax(artifact string, mermaid string, options ValidationOp
 		return
 	}
 
-	out, err := exec.Command("mmdc", "-q", "-i", input, "-o", output).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), mermaidValidationTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "mmdc", "-q", "-i", input, "-o", output).CombinedOutput()
 	if err != nil {
 		message := strings.TrimSpace(string(out))
 		if message == "" {
 			message = err.Error()
+		}
+		if ctx.Err() == context.DeadlineExceeded {
+			message = fmt.Sprintf("mmdc timed out after %s", mermaidValidationTimeout)
 		}
 		report.addFail(artifact, "mermaid_syntax", message)
 	}

@@ -104,8 +104,16 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
 	}
+	workDir := cfg.WorkDir
+	if commandFlagChanged(cmd, "workdir") {
+		workDir = agentRunOptions.workDir
+	}
+	timeout := agentRunOptions.timeout
+	if !commandFlagChanged(cmd, "timeout") && cfg.Timeout > 0 {
+		timeout = cfg.Timeout
+	}
 
-	ctx, cancel := context.WithTimeout(cmd.Context(), agentRunOptions.timeout)
+	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
 
 	runner := agent.NewOpenCode()
@@ -114,13 +122,22 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	}
 	execCmd := runner.BuildCommand(ctx, args[0], agent.RunOptions{
 		Model:    model,
-		WorkDir:  agentRunOptions.workDir,
+		WorkDir:  workDir,
 		Quiet:    agentRunOptions.quiet,
 		MaxSteps: maxSteps,
 	})
 
 	if agentRunOptions.dryRun {
-		_, err := fmt.Fprintln(cmd.OutOrStdout(), shellArgs(execCmd.Args))
+		out := cmd.OutOrStdout()
+		if _, err := fmt.Fprintln(out, shellArgs(execCmd.Args)); err != nil {
+			return err
+		}
+		if workDir != "" {
+			if _, err := fmt.Fprintf(out, "workdir: %s\n", workDir); err != nil {
+				return err
+			}
+		}
+		_, err := fmt.Fprintf(out, "timeout: %s\n", timeout)
 		return err
 	}
 

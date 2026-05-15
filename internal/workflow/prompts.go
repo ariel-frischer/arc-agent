@@ -20,6 +20,7 @@ type PlanOptions struct {
 	Out              string
 	AgentCommand     string
 	Model            string
+	RepairModel      string
 	MaxSteps         int
 	MaxRetries       int
 	FromStage        string
@@ -34,6 +35,7 @@ type PlanResult struct {
 	Slug             string
 	AgentCommand     string
 	Model            string
+	RepairModel      string
 	MaxSteps         int
 	MaxRetries       int
 	FromStage        StageName
@@ -66,12 +68,19 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		workspace = filepath.Join("designs", slug)
 	}
 
+	model := agent.EffectiveModel(opts.Model)
+	repairModel := strings.TrimSpace(opts.RepairModel)
+	if repairModel == "" {
+		repairModel = model
+	}
+
 	return PlanResult{
 		Prompt:           prompt,
 		Workspace:        workspace,
 		Slug:             slug,
 		AgentCommand:     agent.EffectiveCommand(opts.AgentCommand),
-		Model:            agent.EffectiveModel(opts.Model),
+		Model:            model,
+		RepairModel:      repairModel,
 		MaxSteps:         agent.EffectiveMaxSteps(opts.MaxSteps),
 		MaxRetries:       effectiveMaxRetries(opts.MaxRetries),
 		FromStage:        fromStage,
@@ -86,6 +95,11 @@ func (p PlanResult) DryRunString() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "workspace: %s\n", p.Workspace)
 	fmt.Fprintf(&b, "model: %s\n", p.Model)
+	if p.RepairModel == p.Model {
+		fmt.Fprintf(&b, "repair_model: %s (defaults to model)\n", p.RepairModel)
+	} else {
+		fmt.Fprintf(&b, "repair_model: %s\n", p.RepairModel)
+	}
 	fmt.Fprintf(&b, "max_steps: %d\n", p.MaxSteps)
 	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
 	if p.FromStage != "" {
@@ -102,6 +116,9 @@ func (p PlanResult) DryRunString() string {
 		}
 		if stage.AgentGenerated {
 			fmt.Fprintf(&b, "    agent: %s run -m %s\n", p.AgentCommand, p.Model)
+			if p.MaxRetries > 0 {
+				fmt.Fprintf(&b, "    repair_agent: %s run -m %s\n", p.AgentCommand, p.RepairModel)
+			}
 		}
 	}
 	return b.String()

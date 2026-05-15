@@ -54,7 +54,7 @@ By default, `arc-agent` uses OpenCode in non-interactive run mode:
 opencode run -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-Each run injects a prompt-level step budget. The current default is 8 steps.
+Each run injects a prompt-level step budget. The current default is 50 steps.
 Set `agent_command` in config or `ARC_AGENT_COMMAND` to run an OpenCode-compatible
 wrapper instead of the default `opencode` executable.
 
@@ -65,36 +65,39 @@ stage as a separate non-interactive OpenCode session. Each generated YAML
 artifact is validated by the CLI before the next stage starts, and each stage
 prompt instructs the agent to run `arc-agent validate <artifact>` before
 claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid
-stage output gets one repair attempt by default, using the validation errors as
+stage output gets two repair attempts by default, using the validation errors as
 repair context.
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly"
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
-arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-free --max-steps 8
+arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-free --max-steps 50
+arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
 arc-agent new "Design a URL shortener like Bitly" --max-retries 0
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
-the prompt. If `--model` or `--max-steps` are omitted, `arc-agent` uses the
-selected config file when present, then falls back to
-`opencode/minimax-m2.5-free` and 8 steps. The config path defaults to
-`~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or pass
-`--config <path>` to use another file. The CLI flag takes precedence over the
-environment variable. Set `agent_command` in that config, or
+the prompt, or at `<output_dir>/<slug>` when `output_dir` is configured. If
+workflow flags are omitted, `arc-agent` uses the selected config file when
+present, then falls back to built-in defaults: `opencode/minimax-m2.5-free`, 50
+steps, two repair attempts, a 30 minute timeout, and no deep dives. The config
+path defaults to `~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or
+pass `--config <path>` to use another file. The CLI flag takes precedence over
+the environment variable. Repair attempts use `repair_model` or `--repair-model`
+when set, and otherwise reuse the generation model. Set `agent_command` in that config, or
 `ARC_AGENT_COMMAND`, to override the OpenCode executable used by `agent doctor`,
-`agent run`, and workflow generation. `--max-retries` defaults to 1.
-Deep dives are optional; pass `--deep-dives` to include
-`05-deep-dives.yaml` before diagram generation.
+`agent run`, and workflow generation. `agent run` also honors `workdir` and
+`timeout` config defaults, or `ARC_AGENT_WORKDIR` and `ARC_AGENT_TIMEOUT`;
+command flags take precedence.
 
 Successful generation runs print a final `summary:` block with the workspace
 path, files written, stages run, retries, and validation errors that required
 repair.
 
 Use `--dry-run` to inspect the planned workspace, stages, dependencies, expected
-artifact paths, model, step budget, and retry policy without generating stage
-artifacts:
+artifact paths, generation model, repair model, step budget, retry policy, and
+timeout without generating stage artifacts:
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly" --dry-run

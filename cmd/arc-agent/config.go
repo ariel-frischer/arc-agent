@@ -72,8 +72,26 @@ agent_command: opencode
 # Default free OpenCode model for non-interactive agent sessions.
 model: opencode/minimax-m2.5-free
 
+# Optional model for validation repair attempts. Defaults to model when omitted.
+repair_model:
+
 # Prompt-level step budget injected into each agent session.
-max_steps: 8
+max_steps: 50
+
+# Validation repair attempts per generated workflow stage.
+max_retries: 2
+
+# Default working directory for arc-agent agent run. Empty means inherit the current directory.
+# workdir: /path/to/workspace
+
+# Maximum runtime for arc-agent agent run and arc-agent new.
+timeout: 30m
+
+# Include the optional deep-dives workflow stage before diagram generation.
+deep_dives: false
+
+# Base directory for generated workspaces. The prompt slug is appended.
+output_dir: designs
 
 # Stream OpenCode stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true

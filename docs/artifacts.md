@@ -63,7 +63,7 @@ tool_version: 0.0.0
 agent:
   preset: opencode
   model: opencode/minimax-m2.5-free
-  max_steps: 8
+  max_steps: 50
 stages:
   - name: manifest
     status: complete

@@ -76,7 +76,7 @@ Default settings:
 ```yaml
 agent_preset: opencode
 model: opencode/minimax-m2.5-free
-max_steps: 8
+max_steps: 50
 ```
 
 ## Command Surface
@@ -95,8 +95,8 @@ Flags:
 |---|---:|---|
 | `--out` | derived from prompt | Output directory. |
 | `--model` | config/default | Override OpenCode model. |
-| `--max-steps` | `8` | Per-stage prompt-level step budget. |
-| `--max-retries` | `1` | Validation repair attempts per stage. |
+| `--max-steps` | `50` | Per-stage prompt-level step budget. |
+| `--max-retries` | `2` | Validation repair attempts per stage. |
 | `--from-stage` | empty | Resume from a named stage. |
 | `--restart` | `false` | Ignore existing workflow state and start over. |
 | `--dry-run` | `false` | Print planned stages and agent commands without execution. |
@@ -352,7 +352,7 @@ slug: bitly
 agent:
   preset: opencode
   model: opencode/minimax-m2.5-free
-  max_steps: 8
+  max_steps: 50
 stages:
   - name: requirements
     status: complete
@@ -382,7 +382,7 @@ Unit tests:
 Integration tests:
 
 - Full workflow with a fake agent binary that writes known valid YAML.
-- Failed validation triggers one repair attempt.
+- Failed validation triggers two repair attempts by default.
 - Exhausted repair attempts stop the workflow.
 - `validate` works on single files and directories.
 - `render` refuses invalid artifacts.
@@ -429,7 +429,7 @@ Done when:
 - Add sequential stage runner.
 - Use existing OpenCode runner for each stage.
 - Validate after each stage.
-- Add one repair attempt per stage.
+- Add two repair attempts per stage by default.
 - Update `arc.yaml` after each stage.
 
 Done when:

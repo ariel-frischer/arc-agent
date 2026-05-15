@@ -481,7 +481,7 @@ func executeStageWithRepair(
 			return attempts, validationErrors, err
 		}
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
-			Model:    plan.Model,
+			Model:    modelForAttempt(plan, attempt),
 			WorkDir:  plan.Workspace,
 			Quiet:    !plan.AgentOutput,
 			MaxSteps: plan.MaxSteps,
@@ -513,11 +513,18 @@ func initializeStageRunLog(plan PlanResult, stage StageDefinition, attempt int, 
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
 		return "", fmt.Errorf("creating run log directory: %w", err)
 	}
-	content := fmt.Sprintf("stage: %s\nartifact: %s\nattempt: %d\nmodel: %s\n\nprompt:\n%s\n\nagent output:\n", stage.Name, stage.ArtifactPath, attempt+1, plan.Model, prompt)
+	content := fmt.Sprintf("stage: %s\nartifact: %s\nattempt: %d\nmodel: %s\n\nprompt:\n%s\n\nagent output:\n", stage.Name, stage.ArtifactPath, attempt+1, modelForAttempt(plan, attempt), prompt)
 	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
 		return "", fmt.Errorf("writing run log %s: %w", logPath, err)
 	}
 	return logPath, nil
+}
+
+func modelForAttempt(plan PlanResult, attempt int) string {
+	if attempt == 0 {
+		return plan.Model
+	}
+	return plan.RepairModel
 }
 
 func stageRunLogPath(workspace string, stage StageName, attempt int) string {

@@ -1,6 +1,9 @@
 package workflow
 
-import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+import (
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+)
 
 type StageName string
 
@@ -98,7 +101,7 @@ func agentStage(
 		Name:            name,
 		ArtifactPath:    artifactPath,
 		Dependencies:    dependencies,
-		DefaultMaxSteps: 8,
+		DefaultMaxSteps: agent.DefaultMaxSteps,
 		AgentGenerated:  true,
 		PromptTemplate:  promptTemplate,
 	}

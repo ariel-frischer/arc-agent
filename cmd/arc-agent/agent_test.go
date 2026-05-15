@@ -52,6 +52,80 @@ func TestAgentRunDryRunUsesSelectedConfigPath(t *testing.T) {
 	}
 }
 
+func TestAgentRunDryRunUsesConfiguredWorkDirAndTimeout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	workDir := t.TempDir()
+	if err := config.Save(&config.Config{
+		WorkDir: workDir,
+		Timeout: 45 * time.Minute,
+	}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+
+	for _, want := range []string{"workdir: " + workDir, "timeout: 45m0s"} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
+func TestAgentRunFlagsOverrideConfiguredWorkDirAndTimeout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	configWorkDir := filepath.Join(t.TempDir(), "config-work")
+	flagWorkDir := filepath.Join(t.TempDir(), "flag-work")
+	if err := config.Save(&config.Config{
+		WorkDir: configWorkDir,
+		Timeout: 45 * time.Minute,
+	}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"--workdir", flagWorkDir,
+		"--timeout", "12m",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+
+	for _, want := range []string{"workdir: " + flagWorkDir, "timeout: 12m0s"} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+	if strings.Contains(output, configWorkDir) || strings.Contains(output, "45m0s") {
+		t.Fatalf("output %q unexpectedly used configured workdir or timeout", output)
+	}
+}
+
+func TestAgentRunDryRunKeepsUnsetWorkDirAndDefaultTimeout(t *testing.T) {
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+	if strings.Contains(output, "workdir:") {
+		t.Fatalf("output %q unexpectedly included workdir", output)
+	}
+	if !strings.Contains(output, "timeout: 30m0s") {
+		t.Fatalf("output %q missing default timeout", output)
+	}
+}
+
 func TestAgentRunConfigFlagBeatsEnvironmentPath(t *testing.T) {
 	envPath := filepath.Join(t.TempDir(), "env-config.yaml")
 	flagPath := filepath.Join(t.TempDir(), "flag-config.yaml")

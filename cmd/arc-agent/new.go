@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/internal/version"
@@ -20,23 +22,25 @@ var newCmd = &cobra.Command{
 }
 
 var newOptions = struct {
-	out        string
-	model      string
-	maxSteps   int
-	maxRetries int
-	fromStage  string
-	restart    bool
-	deepDives  bool
-	agentOut   bool
-	dryRun     bool
-	timeout    time.Duration
+	out         string
+	model       string
+	repairModel string
+	maxSteps    int
+	maxRetries  int
+	fromStage   string
+	restart     bool
+	deepDives   bool
+	agentOut    bool
+	dryRun      bool
+	timeout     time.Duration
 }{}
 
 func init() {
 	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory (default designs/<slug>)")
 	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
-	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 8)")
-	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
+	newCmd.Flags().StringVar(&newOptions.repairModel, "repair-model", "", "model to use for validation repair attempts (default matches generation model)")
+	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 50)")
+	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 2, "validation repair attempts per stage")
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
 	newCmd.Flags().BoolVar(&newOptions.restart, "restart", false, "overwrite any existing workflow state and start from requirements")
 	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
@@ -60,20 +64,37 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
 	}
+	maxRetries := newOptions.maxRetries
+	if !commandFlagChanged(cmd, "max-retries") && cfg.MaxRetries != 0 {
+		maxRetries = cfg.MaxRetries
+	}
+	deepDives := cfg.DeepDives
+	if commandFlagChanged(cmd, "deep-dives") {
+		deepDives = newOptions.deepDives
+	}
+	output := newOptions.out
+	if output == "" && cfg.OutputDir != "" {
+		output = filepath.Join(cfg.OutputDir, workflow.Slugify(args[0]))
+	}
+	timeout := newOptions.timeout
+	if !commandFlagChanged(cmd, "timeout") && cfg.Timeout > 0 {
+		timeout = cfg.Timeout
+	}
 	agentOutput := config.BoolVal(cfg.AgentOutput, true)
 	if commandFlagChanged(cmd, "agent-output") {
 		agentOutput = newOptions.agentOut
 	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
-		Out:              newOptions.out,
+		Out:              output,
 		AgentCommand:     firstNonEmpty(cfg.AgentCommand, agent.DefaultCommand),
 		Model:            firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
+		RepairModel:      firstNonEmpty(newOptions.repairModel, cfg.RepairModel),
 		MaxSteps:         maxSteps,
-		MaxRetries:       newOptions.maxRetries,
+		MaxRetries:       maxRetries,
 		FromStage:        newOptions.fromStage,
 		Restart:          newOptions.restart,
-		IncludeDeepDives: newOptions.deepDives,
+		IncludeDeepDives: deepDives,
 		AgentOutput:      config.BoolPtr(agentOutput),
 	})
 	if err != nil {
@@ -81,13 +102,16 @@ func runNew(cmd *cobra.Command, args []string) error {
 	}
 
 	if newOptions.dryRun {
-		_, err := fmt.Fprint(cmd.OutOrStdout(), plan.DryRunString())
+		if _, err := fmt.Fprint(cmd.OutOrStdout(), plan.DryRunString()); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintf(cmd.OutOrStdout(), "timeout: %s\n", timeout)
 		return err
 	}
 
-	ctx, cancel := context.WithTimeout(cmd.Context(), newOptions.timeout)
+	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", plan.AgentCommand, plan.Model, plan.AgentOutput); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
 		return err
 	}
 	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()})
@@ -102,14 +126,22 @@ func commandFlagChanged(cmd *cobra.Command, name string) bool {
 
 func resetNewOptions() {
 	configPathOverride = ""
+	resetFlagChanged(newCmd.Flags())
 	newOptions.out = ""
 	newOptions.model = ""
+	newOptions.repairModel = ""
 	newOptions.maxSteps = 0
-	newOptions.maxRetries = 1
+	newOptions.maxRetries = 2
 	newOptions.fromStage = ""
 	newOptions.restart = false
 	newOptions.deepDives = false
 	newOptions.agentOut = true
 	newOptions.dryRun = false
 	newOptions.timeout = 30 * time.Minute
+}
+
+func resetFlagChanged(flags *pflag.FlagSet) {
+	flags.VisitAll(func(flag *pflag.Flag) {
+		flag.Changed = false
+	})
 }

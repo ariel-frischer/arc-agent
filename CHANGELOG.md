@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Configurable Mermaid validation opt-out for arc-agent validate via --no-mermaid while keeping strict defaults.
 - Config file path can now be overridden with --config or ARC_AGENT_CONFIG.
 - OpenCode executable can be overridden with agent_command or ARC_AGENT_COMMAND.
+- agent run now honors workdir and timeout defaults from config or environment.
+- Config-backed defaults for workflow timeout, repair attempts, deep dives, and generated workspace output directory.
+- Configurable repair_model and --repair-model for validation repair attempts, defaulting to the generation model when unset.
 
 ### Fixed
 
@@ -35,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Clarified arc-agent positioning as software engineering system design
 - Workflow stage dividers now include an inline arc-agent marker.
+- Increase the default per-stage OpenCode step budget from 8 to 50.
+- Increase the default validation repair attempts from 1 to 2.
 
 ## [0.0.1] - 2026-01-01
 

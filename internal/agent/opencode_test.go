@@ -17,7 +17,7 @@ func TestOpenCodeBuildCommandDefaults(t *testing.T) {
 	if !strings.Contains(cmd.Args[4], "design a cache") {
 		t.Errorf("prompt missing original text: %q", cmd.Args[4])
 	}
-	if !strings.Contains(cmd.Args[4], "Use at most 8 agent steps") {
+	if !strings.Contains(cmd.Args[4], "Use at most 50 agent steps") {
 		t.Errorf("prompt missing default step budget: %q", cmd.Args[4])
 	}
 	if cmd.Stdout == nil || cmd.Stderr == nil {

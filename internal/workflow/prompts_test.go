@@ -110,7 +110,7 @@ durability: Replicate durable storage.
 		Name:            StageEntities,
 		ArtifactPath:    "02-entities.yaml",
 		Dependencies:    []StageName{StageRequirements},
-		DefaultMaxSteps: 8,
+		DefaultMaxSteps: 50,
 		AgentGenerated:  true,
 		PromptTemplate:  "entities.md",
 	}, PromptOptions{
@@ -189,7 +189,7 @@ func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 	prompt, err := RenderStagePrompt(mustStage(t, StageDiagram), PromptOptions{
 		Workspace:  filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
 		UserPrompt: "Design a URL shortener like Bitly",
-		MaxSteps:   8,
+		MaxSteps:   50,
 	})
 	if err != nil {
 		t.Fatalf("rendering diagram prompt: %v", err)
@@ -213,7 +213,7 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 		AgentCommand: "opencode-wrapper",
 		Model:        "test-model",
 		MaxSteps:     5,
-		MaxRetries:   1,
+		MaxRetries:   2,
 	})
 	if err != nil {
 		t.Fatalf("planning workflow: %v", err)
@@ -223,10 +223,57 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "workspace: designs/chat")
 	assertContains(t, out, "model: test-model")
 	assertContains(t, out, "max_steps: 5")
-	assertContains(t, out, "max_retries: 1")
+	assertContains(t, out, "max_retries: 2")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")
 	assertContains(t, out, "depends_on: manifest")
 	assertContains(t, out, "agent: opencode-wrapper run -m test-model")
+}
+
+func TestPlanDefaultsRepairModelToGenerationModel(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt: "Design chat",
+		Model:  "generation-model",
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	if plan.RepairModel != "generation-model" {
+		t.Fatalf("RepairModel = %q, want generation-model", plan.RepairModel)
+	}
+}
+
+func TestDryRunStringIncludesDistinctRepairModel(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt:       "Design chat",
+		Out:          "designs/chat",
+		AgentCommand: "opencode-wrapper",
+		Model:        "generation-model",
+		RepairModel:  "repair-model",
+		MaxRetries:   1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	out := plan.DryRunString()
+	assertContains(t, out, "model: generation-model")
+	assertContains(t, out, "repair_model: repair-model")
+	assertContains(t, out, "agent: opencode-wrapper run -m generation-model")
+	assertContains(t, out, "repair_agent: opencode-wrapper run -m repair-model")
+}
+
+func TestDryRunStringShowsRepairModelDefault(t *testing.T) {
+	plan, err := Plan(PlanOptions{
+		Prompt: "Design chat",
+		Model:  "generation-model",
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	out := plan.DryRunString()
+	assertContains(t, out, "repair_model: generation-model (defaults to model)")
 }
 
 func mustStage(t *testing.T, name StageName) StageDefinition {

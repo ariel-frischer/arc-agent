@@ -47,13 +47,14 @@ Useful generation flags:
 
 | Flag | Default | Purpose |
 |---|---:|---|
-| `--out` | `designs/<slug>` | Workspace directory. |
+| `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
 | `--model` | config or `opencode/minimax-m2.5-free` | OpenCode model. |
-| `--max-steps` | config or `8` | Prompt-level step budget per generated stage. |
-| `--max-retries` | `1` | Repair attempts after validation failure. |
-| `--deep-dives` | `false` | Include `05-deep-dives.yaml` before the diagram stage. |
+| `--repair-model` | config `repair_model` or effective `--model` | OpenCode model for validation repair attempts. |
+| `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
+| `--max-retries` | config or `1` | Repair attempts after validation failure. |
+| `--deep-dives` | config or `false` | Include `05-deep-dives.yaml` before the diagram stage. |
 | `--agent-output` | config or `true` | Stream OpenCode stdout and stderr. |
-| `--timeout` | `30m` | Maximum total workflow runtime. |
+| `--timeout` | config or `30m` | Maximum total workflow runtime. |
 
 Use `--dry-run` to inspect the plan without creating generated artifacts:
 
@@ -61,8 +62,8 @@ Use `--dry-run` to inspect the plan without creating generated artifacts:
 arc-agent new "Design a URL shortener like Bitly" --dry-run
 ```
 
-The dry run prints the workspace path, effective model, retry policy, stage
-order, dependencies, and generated artifact paths.
+The dry run prints the workspace path, effective generation model, repair model,
+retry policy, timeout, stage order, dependencies, and generated artifact paths.
 
 Successful generation runs end with a `summary:` block showing the workspace
 directory, files written during the run, stage count, total retries, and total
@@ -167,7 +168,14 @@ For configuration defaults, edit `~/.config/arc-agent/config.yaml`:
 agent_preset: opencode
 agent_command: opencode
 model: opencode/minimax-m2.5-free
-max_steps: 8
+repair_model:
+max_steps: 50
+max_retries: 2
+# Optional default only for arc-agent agent run.
+# workdir: /path/to/workspace
+timeout: 30m
+deep_dives: false
+output_dir: designs
 agent_output: true
 ```
 
@@ -175,3 +183,6 @@ To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or
 pass `--config /path/to/config.yaml` before the subcommand. The CLI flag wins
 over `ARC_AGENT_CONFIG`, which wins over the default path. To override only the
 executable, set `ARC_AGENT_COMMAND=/path/to/opencode-wrapper`.
+To override only `agent run` defaults, set `ARC_AGENT_WORKDIR` or
+`ARC_AGENT_TIMEOUT`. CLI flags still take precedence over config and
+environment values.

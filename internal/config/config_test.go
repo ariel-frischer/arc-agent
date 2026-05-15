@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLoadMissing(t *testing.T) {
@@ -22,7 +23,13 @@ func TestSaveAndLoad(t *testing.T) {
 		AgentPreset:  "opencode",
 		AgentCommand: "opencode-wrapper",
 		Model:        "opencode/minimax-m2.5-free",
-		MaxSteps:     8,
+		RepairModel:  "opencode/repair-model",
+		MaxSteps:     50,
+		MaxRetries:   3,
+		WorkDir:      "/tmp/arc-agent-work",
+		Timeout:      45 * time.Minute,
+		DeepDives:    true,
+		OutputDir:    "custom-designs",
 		AgentOutput:  BoolPtr(false),
 	}
 
@@ -43,11 +50,72 @@ func TestSaveAndLoad(t *testing.T) {
 	if got.Model != orig.Model {
 		t.Errorf("Model = %q, want %q", got.Model, orig.Model)
 	}
+	if got.RepairModel != orig.RepairModel {
+		t.Errorf("RepairModel = %q, want %q", got.RepairModel, orig.RepairModel)
+	}
 	if got.MaxSteps != orig.MaxSteps {
 		t.Errorf("MaxSteps = %d, want %d", got.MaxSteps, orig.MaxSteps)
 	}
+	if got.MaxRetries != orig.MaxRetries {
+		t.Errorf("MaxRetries = %d, want %d", got.MaxRetries, orig.MaxRetries)
+	}
+	if got.WorkDir != orig.WorkDir {
+		t.Errorf("WorkDir = %q, want %q", got.WorkDir, orig.WorkDir)
+	}
+	if got.Timeout != orig.Timeout {
+		t.Errorf("Timeout = %s, want %s", got.Timeout, orig.Timeout)
+	}
+	if got.DeepDives != orig.DeepDives {
+		t.Errorf("DeepDives = %v, want %v", got.DeepDives, orig.DeepDives)
+	}
+	if got.OutputDir != orig.OutputDir {
+		t.Errorf("OutputDir = %q, want %q", got.OutputDir, orig.OutputDir)
+	}
 	if BoolVal(got.AgentOutput, true) {
 		t.Error("AgentOutput = true, want false")
+	}
+}
+
+func TestLoadWorkDirAndTimeoutFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("workdir: /tmp/agent-work\ntimeout: 45m\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.WorkDir != "/tmp/agent-work" {
+		t.Errorf("WorkDir = %q, want /tmp/agent-work", got.WorkDir)
+	}
+	if got.Timeout != 45*time.Minute {
+		t.Errorf("Timeout = %s, want 45m", got.Timeout)
+	}
+}
+
+func TestLoadWorkflowDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := []byte("timeout: 45m\nmax_retries: 4\ndeep_dives: true\noutput_dir: configured-designs\n")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.Timeout != 45*time.Minute {
+		t.Errorf("Timeout = %s, want 45m", got.Timeout)
+	}
+	if got.MaxRetries != 4 {
+		t.Errorf("MaxRetries = %d, want 4", got.MaxRetries)
+	}
+	if !got.DeepDives {
+		t.Error("DeepDives = false, want true")
+	}
+	if got.OutputDir != "configured-designs" {
+		t.Errorf("OutputDir = %q, want configured-designs", got.OutputDir)
 	}
 }
 
@@ -64,6 +132,35 @@ func TestLoadAgentCommandFromEnv(t *testing.T) {
 	}
 	if got.AgentCommand != "env-opencode" {
 		t.Errorf("AgentCommand = %q, want env-opencode", got.AgentCommand)
+	}
+}
+
+func TestLoadWorkDirAndTimeoutFromEnv(t *testing.T) {
+	t.Setenv("ARC_AGENT_WORKDIR", " /tmp/env-work ")
+	t.Setenv("ARC_AGENT_TIMEOUT", " 12m ")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("workdir: /tmp/config-work\ntimeout: 45m\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.WorkDir != "/tmp/env-work" {
+		t.Errorf("WorkDir = %q, want /tmp/env-work", got.WorkDir)
+	}
+	if got.Timeout != 12*time.Minute {
+		t.Errorf("Timeout = %s, want 12m", got.Timeout)
+	}
+}
+
+func TestLoadInvalidTimeoutFromEnv(t *testing.T) {
+	t.Setenv("ARC_AGENT_TIMEOUT", "not-a-duration")
+
+	_, err := Load(filepath.Join(t.TempDir(), "config.yaml"))
+	if err == nil {
+		t.Fatal("Load() expected error for invalid ARC_AGENT_TIMEOUT")
 	}
 }
 
