@@ -1,0 +1,66 @@
+schema_version: "1.0"
+problem: Design a music streaming service enabling users to stream, search, play, organize, and discover music with offline capability.
+functional_requirements:
+  - id: FR-001
+    description: Users can stream music tracks with continuous playback and minimal interruptions.
+  - id: FR-002
+    description: Users can search for songs, artists, albums, and playlists by name or metadata.
+  - id: FR-003
+    description: Users can control playback (play, pause, skip, seek, adjust volume, shuffle, repeat).
+  - id: FR-004
+    description: Users can create, edit, delete, and share playlists and follow other users' playlists.
+  - id: FR-005
+    description: Users receive personalized music recommendations based on listening history and preferences.
+  - id: FR-006
+    description: Users can download tracks for offline playback without internet connectivity.
+non_functional_requirements:
+  - id: NFR-001
+    category: availability
+    description: Music streaming must remain available during regional outages.
+    measurable_target: 99.9% availability across regions.
+  - id: NFR-002
+    category: consistency
+    description: Playlist modifications and offline downloads must be durably stored.
+    measurable_target: Strong consistency for writes; playback state tolerates eventual consistency.
+  - id: NFR-003
+    category: latency
+    description: Music playback must start quickly after user action.
+    measurable_target: p95 stream start under 1 second.
+  - id: NFR-004
+    category: latency
+    description: Search results must return relevant matches promptly.
+    measurable_target: p95 search latency under 200 ms.
+  - id: NFR-005
+    category: throughput
+    description: System must support millions of concurrent active streams.
+    measurable_target: 10 million concurrent streams with graceful degradation.
+cap_choice:
+  choice: AP for reads, CP for writes.
+  rationale: Music streaming serves read-heavy workloads requiring low-latency playback and high availability. AP allows serving from regional caches during outages. Playlist modifications and offline download syncing require CP for data integrity. User preferences and recommendations can tolerate eventual consistency.
+latency_targets:
+  - operation: stream start
+    target: p95 under 1 second
+  - operation: search query
+    target: p95 under 200 ms
+  - operation: playlist load
+    target: p95 under 100 ms
+  - operation: recommendation fetch
+    target: p95 under 150 ms
+throughput: 10 million concurrent streams; 50 million daily active users; 1 billion API requests per day.
+scalability: Horizontally scale streaming servers per region; stateless recommendation engines; partitioned user data stores; edge caching for audio content.
+durability: User playlists and offline downloads persisted in replicated storage with multi-region redundancy; audio files stored durably in object storage with lifecycle policies.
+out_of_scope:
+  - Podcast and audiobook content
+  - Social features (comments, direct messaging, activity feeds)
+  - Artist dashboard and analytics
+  - Lyrics display and synchronized visualization
+  - Concert and event ticketing
+  - Video content and music videos
+  - Ad-supported free tier infrastructure
+  - Artist payment processing and royalty tracking
+assumptions:
+  - Audio files are pre-encoded in multiple bitrates (96k, 160k, 320k) stored in object storage.
+  - Users have stable internet for most listening sessions; offline is supplementary use case.
+  - Recommendations can be served from cached models updated hourly.
+  - Search indexes update with near-real-time propagation.
+  - Third-party licensing agreements constrain content availability by region.

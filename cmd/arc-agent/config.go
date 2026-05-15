@@ -72,6 +72,9 @@ model: opencode/minimax-m2.5-free
 
 # Prompt-level step budget injected into each agent session.
 max_steps: 8
+
+# Stream OpenCode stdout/stderr while workflow stages run. Set false for quiet runs.
+agent_output: true
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

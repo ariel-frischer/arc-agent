@@ -20,6 +20,9 @@ func TestOpenCodeBuildCommandDefaults(t *testing.T) {
 	if !strings.Contains(cmd.Args[4], "Use at most 8 agent steps") {
 		t.Errorf("prompt missing default step budget: %q", cmd.Args[4])
 	}
+	if cmd.Stdout == nil || cmd.Stderr == nil {
+		t.Fatal("default command should stream stdout and stderr")
+	}
 }
 
 func TestOpenCodeBuildCommandOptions(t *testing.T) {
@@ -39,6 +42,9 @@ func TestOpenCodeBuildCommandOptions(t *testing.T) {
 	}
 	if !strings.Contains(cmd.Args[4], "Use at most 3 agent steps") {
 		t.Errorf("prompt missing custom step budget: %q", cmd.Args[4])
+	}
+	if cmd.Stdout != nil || cmd.Stderr != nil {
+		t.Fatal("quiet command should not wire stdout or stderr")
 	}
 }
 

@@ -47,7 +47,7 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 		t.Fatalf("agent calls = %d, want 5", len(fake.calls))
 	}
 	for _, call := range fake.calls {
-		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || !call.opts.Quiet {
+		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || call.opts.Quiet {
 			t.Fatalf("unexpected run options: %+v", call.opts)
 		}
 	}
@@ -61,6 +61,39 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	}
 	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Understanding the Problem")
 	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
+}
+
+func TestOrchestratorCanDisableAgentOutput(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename:    filepath.Join(source, arcagent.RequirementsFilename),
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+
+	plan, err := Plan(PlanOptions{
+		Prompt:      "Design a URL shortener like Bitly",
+		Out:         dir,
+		AgentOutput: boolPtr(false),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	for _, call := range fake.calls {
+		if !call.opts.Quiet {
+			t.Fatalf("agent output disabled should pass quiet run options: %+v", call.opts)
+		}
+	}
 }
 
 func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
@@ -351,4 +384,8 @@ func assertWorkflowFileContains(t *testing.T, path string, want string) {
 	if !strings.Contains(string(data), want) {
 		t.Fatalf("%s missing %q:\n%s", path, want, data)
 	}
+}
+
+func boolPtr(value bool) *bool {
+	return &value
 }

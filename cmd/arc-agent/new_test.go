@@ -82,7 +82,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "deep-dives", "dry-run"} {
+	for _, name := range []string{"out", "model", "max-steps", "max-retries", "from-stage", "deep-dives", "agent-output", "dry-run"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}
@@ -119,6 +119,7 @@ func TestNewCommandUsesOutputDirectory(t *testing.T) {
 func executeNewForTest(args []string) (string, error) {
 	var output bytes.Buffer
 	cmd := &cobra.Command{}
+	cmd.Flags().AddFlagSet(newCmd.Flags())
 	cmd.SetOut(&output)
 	cmd.SetErr(&output)
 

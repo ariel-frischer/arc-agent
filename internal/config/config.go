@@ -29,6 +29,7 @@ type Config struct {
 	AgentPreset string `yaml:"agent_preset,omitempty"`
 	Model       string `yaml:"model,omitempty"`
 	MaxSteps    int    `yaml:"max_steps,omitempty"`
+	AgentOutput *bool  `yaml:"agent_output,omitempty"`
 }
 
 // Load reads config from path. Returns empty config (no error) if file is missing.

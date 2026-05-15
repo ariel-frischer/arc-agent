@@ -23,6 +23,7 @@ type PlanOptions struct {
 	MaxRetries       int
 	FromStage        string
 	IncludeDeepDives bool
+	AgentOutput      *bool
 }
 
 type PlanResult struct {
@@ -35,6 +36,7 @@ type PlanResult struct {
 	FromStage        StageName
 	Stages           []StageDefinition
 	IncludeDeepDives bool
+	AgentOutput      bool
 }
 
 type PromptOptions struct {
@@ -70,6 +72,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		FromStage:        fromStage,
 		Stages:           WorkflowStages(WorkflowStageOptions{IncludeDeepDives: opts.IncludeDeepDives}),
 		IncludeDeepDives: opts.IncludeDeepDives,
+		AgentOutput:      boolValue(opts.AgentOutput, true),
 	}, nil
 }
 
@@ -115,7 +118,7 @@ func RenderStagePrompt(stage StageDefinition, opts PromptOptions) (string, error
 		"PriorContext": context,
 		"UserPrompt":   strings.TrimSpace(opts.UserPrompt),
 	}
-	return renderTemplate(string(template), replacements), nil
+	return renderTemplate(helloInterviewPromptContext+"\n\n"+string(template), replacements), nil
 }
 
 func Slugify(prompt string) string {
@@ -139,6 +142,13 @@ func effectiveMaxRetries(value int) int {
 		return 0
 	}
 	return value
+}
+
+func boolValue(value *bool, fallback bool) bool {
+	if value != nil {
+		return *value
+	}
+	return fallback
 }
 
 func parseFromStage(value string) (StageName, error) {

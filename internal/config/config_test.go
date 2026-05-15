@@ -22,6 +22,7 @@ func TestSaveAndLoad(t *testing.T) {
 		AgentPreset: "opencode",
 		Model:       "opencode/minimax-m2.5-free",
 		MaxSteps:    8,
+		AgentOutput: BoolPtr(false),
 	}
 
 	if err := Save(orig, path); err != nil {
@@ -40,6 +41,9 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.MaxSteps != orig.MaxSteps {
 		t.Errorf("MaxSteps = %d, want %d", got.MaxSteps, orig.MaxSteps)
+	}
+	if BoolVal(got.AgentOutput, true) {
+		t.Error("AgentOutput = true, want false")
 	}
 }
 

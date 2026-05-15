@@ -1,0 +1,54 @@
+prompt: 'Design Spotify: music streaming, search, playback, playlists, recommendations, and offline downloads'
+slug: design-spotify-music-streaming-search-playback-playlists-recommendations
+created: 2026-05-15T02:24:31.708463716Z
+tool_version: dev
+agent:
+    preset: opencode
+    model: opencode/minimax-m2.5-free
+    max_steps: 8
+stages:
+    - name: manifest
+      status: complete
+      artifact: arc.yaml
+      validation_result:
+        status: pass
+    - name: requirements
+      status: complete
+      artifact: 01-requirements.yaml
+      dependencies:
+        - manifest
+      validation_result:
+        status: pass
+        artifact: 01-requirements.yaml
+    - name: entities
+      status: complete
+      artifact: 02-entities.yaml
+      dependencies:
+        - requirements
+      validation_result:
+        status: pass
+        artifact: 02-entities.yaml
+    - name: api
+      status: complete
+      artifact: 03-api.yaml
+      dependencies:
+        - requirements
+        - entities
+      validation_result:
+        status: pass
+        artifact: 03-api.yaml
+    - name: high-level-design
+      status: running
+      artifact: 04-high-level-design.yaml
+      dependencies:
+        - requirements
+        - entities
+        - api
+    - name: diagram
+      status: pending
+      artifact: 06-diagram.yaml
+      dependencies:
+        - requirements
+        - entities
+        - api
+        - high-level-design

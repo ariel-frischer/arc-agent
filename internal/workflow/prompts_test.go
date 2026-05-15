@@ -128,6 +128,36 @@ durability: Replicate durable storage.
 	assertContains(t, prompt, "Use at most 6 agent steps")
 	assertContains(t, prompt, "--- 01-requirements.yaml ---")
 	assertContains(t, prompt, "schema_version: \"1.0\"")
+	assertContains(t, prompt, "Hello Interview system design rubric:")
+	assertContains(t, prompt, "Bad is the naive design")
+	assertContains(t, prompt, "URL shortener redirects: Bad = read every redirect from primary storage")
+}
+
+func TestRenderRepairPromptIncludesSelfContainedRubricAndEntityContract(t *testing.T) {
+	dir := t.TempDir()
+	plan, err := Plan(PlanOptions{
+		Prompt:    "Design a URL shortener like Bitly",
+		Out:       dir,
+		MaxSteps:  6,
+		FromStage: string(StageEntities),
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+	stage := StageDefinition{
+		Name:         StageEntities,
+		ArtifactPath: "02-entities.yaml",
+	}
+
+	prompt, err := RenderRepairPrompt(stage, plan)
+	if err != nil {
+		t.Fatalf("rendering repair prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Hello Interview system design rubric:")
+	assertContains(t, prompt, "Reference solution shapes to imitate:")
+	assertContains(t, prompt, "Generate 02-entities.yaml with schema_version and entities.")
+	assertContains(t, prompt, "Include User unless explicitly out of scope.")
 }
 
 func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {

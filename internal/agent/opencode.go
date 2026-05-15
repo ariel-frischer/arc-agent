@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -46,6 +47,10 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	cmd := exec.CommandContext(ctx, o.commandName(), args...)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
+	}
+	if !opts.Quiet {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
 	}
 	return cmd
 }

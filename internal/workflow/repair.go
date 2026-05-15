@@ -17,7 +17,7 @@ func RenderRepairPrompt(stage StageDefinition, plan PlanResult) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return renderTemplate(string(template), map[string]string{
+	return renderTemplate(helloInterviewPromptContext+"\n\n"+string(template), map[string]string{
 		"ArtifactPath":     stage.ArtifactPath,
 		"ArtifactContract": stageArtifactContract(stage.ArtifactPath),
 		"MaxSteps":         fmt.Sprint(plan.MaxSteps),
@@ -42,6 +42,8 @@ func stageArtifactContract(artifact string) string {
 	switch artifact {
 	case arcagent.RequirementsFilename:
 		return requirementsContract()
+	case arcagent.EntitiesFilename:
+		return entitiesContract()
 	case arcagent.APIFilename:
 		return apiContract()
 	case arcagent.HighLevelDesignFilename:
@@ -61,6 +63,16 @@ functional_requirements items use id and description.
 non_functional_requirements items use id, category, description, and measurable_target.
 cap_choice must be an object with choice and rationale.
 latency_targets items use operation and target.`
+}
+
+func entitiesContract() string {
+	return `Generate 02-entities.yaml with schema_version and entities.
+Include 3-6 entities.
+Include User unless explicitly out of scope.
+Each entity must use name, description, id_field, and fields.
+Each field must use name, type, and description.
+Use one consistent ID style across entities.
+Do not produce a full database schema.`
 }
 
 func apiContract() string {

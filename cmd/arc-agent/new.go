@@ -26,6 +26,7 @@ var newOptions = struct {
 	maxRetries int
 	fromStage  string
 	deepDives  bool
+	agentOut   bool
 	dryRun     bool
 	timeout    time.Duration
 }{}
@@ -37,6 +38,7 @@ func init() {
 	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 1, "validation repair attempts per stage")
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
 	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
+	newCmd.Flags().BoolVar(&newOptions.agentOut, "agent-output", true, "stream agent stdout/stderr while workflow stages run")
 	newCmd.Flags().BoolVar(&newOptions.dryRun, "dry-run", false, "print the workflow plan without running stages")
 	newCmd.Flags().DurationVar(&newOptions.timeout, "timeout", 30*time.Minute, "maximum workflow runtime")
 }
@@ -54,6 +56,10 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
 	}
+	agentOutput := config.BoolVal(cfg.AgentOutput, true)
+	if commandFlagChanged(cmd, "agent-output") {
+		agentOutput = newOptions.agentOut
+	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              newOptions.out,
@@ -62,6 +68,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		MaxRetries:       newOptions.maxRetries,
 		FromStage:        newOptions.fromStage,
 		IncludeDeepDives: newOptions.deepDives,
+		AgentOutput:      config.BoolPtr(agentOutput),
 	})
 	if err != nil {
 		return err
@@ -74,7 +81,15 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), newOptions.timeout)
 	defer cancel()
+	fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nagent_output: %t\n", agent.DefaultPreset, plan.Model, plan.AgentOutput)
 	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version})
+}
+
+func commandFlagChanged(cmd *cobra.Command, name string) bool {
+	if flag := cmd.Flags().Lookup(name); flag != nil {
+		return flag.Changed
+	}
+	return false
 }
 
 func resetNewOptions() {
@@ -84,6 +99,7 @@ func resetNewOptions() {
 	newOptions.maxRetries = 1
 	newOptions.fromStage = ""
 	newOptions.deepDives = false
+	newOptions.agentOut = true
 	newOptions.dryRun = false
 	newOptions.timeout = 30 * time.Minute
 }

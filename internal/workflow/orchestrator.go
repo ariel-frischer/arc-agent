@@ -53,6 +53,9 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	}
 
 	for _, stage := range runnableStages(plan) {
+		if plan.AgentOutput {
+			fmt.Printf("stage: %s -> %s\n", stage.Name, stage.ArtifactPath)
+		}
 		if err := runStage(ctx, plan, runner, stage, &manifest); err != nil {
 			return err
 		}
@@ -190,7 +193,7 @@ func executeStageWithRepair(
 		if err := runner.Run(ctx, prompt, agent.RunOptions{
 			Model:    plan.Model,
 			WorkDir:  plan.Workspace,
-			Quiet:    true,
+			Quiet:    !plan.AgentOutput,
 			MaxSteps: plan.MaxSteps,
 		}); err != nil {
 			return fmt.Errorf("running %s stage: %w", stage.Name, err)
