@@ -2,11 +2,13 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/fatih/color"
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
@@ -15,6 +17,18 @@ import (
 
 type AgentRunner interface {
 	Run(ctx context.Context, prompt string, opts agent.RunOptions) error
+}
+
+type RetryableRunError struct {
+	Err error
+}
+
+func (e RetryableRunError) Error() string {
+	return e.Err.Error()
+}
+
+func (e RetryableRunError) Unwrap() error {
+	return e.Err
 }
 
 type CLIRunner struct {
@@ -38,6 +52,7 @@ type runSummary struct {
 	workspace string
 	files     []string
 	stages    []stageRunResult
+	elapsed   time.Duration
 }
 
 type stageRunResult struct {
@@ -107,7 +122,15 @@ func flushClaudeFormatter(w io.Writer) {
 	}
 }
 
-func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
+func Run(ctx context.Context, plan PlanResult, opts RunOptions) (err error) {
+	started := time.Now()
+	out := outputWriter(opts.Output)
+	defer func() {
+		if err != nil {
+			_ = printElapsed(out, time.Since(started))
+		}
+	}()
+
 	runner := opts.Runner
 	if runner == nil {
 		provider, err := agent.Get(plan.AgentName)
@@ -131,11 +154,10 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	if err := savePlanManifest(plan, manifest); err != nil {
 		return err
 	}
-	if err := printResumeDecision(outputWriter(opts.Output), decision); err != nil {
+	if err := printResumeDecision(out, decision); err != nil {
 		return err
 	}
 
-	out := outputWriter(opts.Output)
 	summary := runSummary{
 		workspace: plan.Workspace,
 		files:     []string{arcagent.ManifestFilename},
@@ -167,6 +189,7 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 		return err
 	}
 	summary.files = append(summary.files, rendered...)
+	summary.elapsed = time.Since(started)
 	return printRunSummary(out, summary)
 }
 
@@ -402,6 +425,9 @@ func printRunSummary(w io.Writer, summary runSummary) error {
 	if _, err := fmt.Fprintf(w, "%s %d\n", workflowLabel("errors:"), errors); err != nil {
 		return err
 	}
+	if err := printElapsed(w, summary.elapsed); err != nil {
+		return err
+	}
 	for _, stage := range summary.stages {
 		if stage.retries == 0 && stage.errors == 0 {
 			continue
@@ -419,6 +445,11 @@ func printRunSummary(w io.Writer, summary runSummary) error {
 		}
 	}
 	return nil
+}
+
+func printElapsed(w io.Writer, elapsed time.Duration) error {
+	_, err := fmt.Fprintf(w, "%s %s\n", workflowLabel("elapsed:"), elapsed.Round(time.Millisecond))
+	return err
 }
 
 func summarizeStageRuns(stages []stageRunResult) (int, int, int) {
@@ -541,6 +572,10 @@ func executeStageWithRepair(
 			CodexOutput:  plan.CodexOutput,
 			CleanOutput:  plan.CleanOutput,
 		}); err != nil {
+			if isRetryableRunError(err) && attempt < plan.MaxRetries {
+				validationErrors++
+				continue
+			}
 			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}
 		if err := validateGeneratedArtifact(plan.Workspace, stage); err == nil {
@@ -553,6 +588,11 @@ func executeStageWithRepair(
 		}
 	}
 	return attempts, validationErrors, nil
+}
+
+func isRetryableRunError(err error) bool {
+	var retryable RetryableRunError
+	return errors.As(err, &retryable)
 }
 
 func retryCount(attempts int) int {

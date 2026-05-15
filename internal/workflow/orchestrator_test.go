@@ -286,6 +286,7 @@ func TestOrchestratorPrintsRunSummary(t *testing.T) {
 	assertContains(t, output, "stages_run: 5")
 	assertContains(t, output, "retries: 1")
 	assertContains(t, output, "errors: 1")
+	assertContains(t, output, "elapsed:")
 	assertContains(t, output, "- requirements: 1 retry")
 }
 
@@ -302,7 +303,8 @@ func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
 		t.Fatalf("planning workflow: %v", err)
 	}
 
-	err = Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"})
+	var out bytes.Buffer
+	err = Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out})
 	if err == nil {
 		t.Fatal("expected invalid stage error")
 	}
@@ -312,6 +314,7 @@ func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
 	if len(fake.calls) != 1 {
 		t.Fatalf("agent calls = %d, want 1", len(fake.calls))
 	}
+	assertContains(t, out.String(), "elapsed:")
 
 	manifest, loadErr := LoadManifest(filepath.Join(dir, arcagent.ManifestFilename))
 	if loadErr != nil {
@@ -405,6 +408,39 @@ func TestOrchestratorUsesRepairModelOnlyForRepairAttempts(t *testing.T) {
 	}
 	if fake.calls[1].opts.Model != "repair-model" {
 		t.Fatalf("repair attempt model = %q, want repair-model", fake.calls[1].opts.Model)
+	}
+}
+
+func TestOrchestratorRetriesRetryableRunError(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	copyPromptFixture(t, dir, source, arcagent.ManifestFilename)
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename: filepath.Join(source, arcagent.RequirementsFilename),
+		},
+		runErrors: []error{RetryableRunError{Err: fmt.Errorf("direct runner response content was empty")}},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt:     "Design a URL shortener like Bitly",
+		Out:        dir,
+		MaxRetries: 1,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	attempts, validationErrors, err := executeStageWithRepair(context.Background(), plan, fake, mustStage(t, StageRequirements))
+	if err != nil {
+		t.Fatalf("running stage with retryable error: %v", err)
+	}
+
+	if attempts != 2 || validationErrors != 1 {
+		t.Fatalf("attempts/errors = %d/%d, want 2/1", attempts, validationErrors)
+	}
+	if len(fake.calls) != 2 {
+		t.Fatalf("agent calls = %d, want 2", len(fake.calls))
 	}
 }
 
@@ -757,6 +793,7 @@ type fakeAgent struct {
 	fixtures       map[string]string
 	repairFixtures map[string]string
 	content        map[string]string
+	runErrors      []error
 	calls          []fakeAgentCall
 }
 
@@ -767,6 +804,11 @@ type fakeAgentCall struct {
 
 func (f *fakeAgent) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
 	f.calls = append(f.calls, fakeAgentCall{prompt: prompt, opts: opts})
+	if len(f.runErrors) > 0 {
+		err := f.runErrors[0]
+		f.runErrors = f.runErrors[1:]
+		return err
+	}
 	artifact := expectedWriteArtifact(prompt)
 	if artifact == "" {
 		return nil

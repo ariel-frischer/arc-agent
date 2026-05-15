@@ -23,7 +23,7 @@ const (
 	DirectRunnerName         = "direct"
 	DefaultDirectModel       = "kimi-k2.6"
 	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
-	defaultDirectMaxTokens   = 6000
+	defaultDirectMaxTokens   = 12000
 	defaultDirectTemperature = 0
 )
 
@@ -65,7 +65,8 @@ type directJSONSchema struct {
 
 type directChatResponse struct {
 	Choices []struct {
-		Message directMessage `json:"message"`
+		Message      directMessage `json:"message"`
+		FinishReason string        `json:"finish_reason,omitempty"`
 	} `json:"choices"`
 	Error *struct {
 		Message string `json:"message"`
@@ -171,6 +172,9 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 
 	response, err := r.client.Do(req)
 	if err != nil {
+		if ctx.Err() == nil {
+			return RetryableRunError{Err: fmt.Errorf("calling direct runner: %w", err)}
+		}
 		return fmt.Errorf("calling direct runner: %w", err)
 	}
 	defer response.Body.Close()
@@ -180,6 +184,9 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	}
 	appendDirectLog(opts.LogPath, response.Status, responseBody)
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500 {
+			return RetryableRunError{Err: fmt.Errorf("direct runner returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(responseBody)))}
+		}
 		return fmt.Errorf("direct runner returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(responseBody)))
 	}
 
@@ -226,7 +233,7 @@ func directResponseContent(data []byte) (string, error) {
 		return "", fmt.Errorf("direct runner API error: %s", response.Error.Message)
 	}
 	if len(response.Choices) == 0 {
-		return "", fmt.Errorf("direct runner response contained no choices")
+		return "", RetryableRunError{Err: fmt.Errorf("direct runner response contained no choices")}
 	}
 	content := strings.TrimSpace(response.Choices[0].Message.Content)
 	content = strings.TrimPrefix(content, "```json")
@@ -234,7 +241,11 @@ func directResponseContent(data []byte) (string, error) {
 	content = strings.TrimSuffix(content, "```")
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return "", fmt.Errorf("direct runner response content was empty")
+		finishReason := strings.TrimSpace(response.Choices[0].FinishReason)
+		if finishReason != "" {
+			return "", RetryableRunError{Err: fmt.Errorf("direct runner response content was empty (finish_reason %s)", finishReason)}
+		}
+		return "", RetryableRunError{Err: fmt.Errorf("direct runner response content was empty")}
 	}
 	return content, nil
 }

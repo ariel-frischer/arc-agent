@@ -3,10 +3,12 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
@@ -115,5 +117,28 @@ func TestDirectRunnerLoadsAPIKeyFromDotEnv(t *testing.T) {
 	}
 	if key != "dotenv-key" {
 		t.Fatalf("key = %q, want dotenv-key", key)
+	}
+}
+
+func TestDirectResponseContentReturnsRetryableErrorForLengthFinish(t *testing.T) {
+	_, err := directResponseContent([]byte(`{
+		"choices": [{
+			"finish_reason": "length",
+			"message": {
+				"role": "assistant",
+				"content": null,
+				"reasoning": "valid yaml was emitted in the wrong provider field"
+			}
+		}]
+	}`))
+	if err == nil {
+		t.Fatal("expected retryable empty content error")
+	}
+	var retryable RetryableRunError
+	if !errors.As(err, &retryable) {
+		t.Fatalf("error %T is not retryable: %v", err, err)
+	}
+	if !strings.Contains(err.Error(), "finish_reason length") {
+		t.Fatalf("error %q does not explain length finish", err)
 	}
 }
