@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct runner empty or length-capped responses now retry with the existing repair budget instead of failing the stage immediately.
 - Direct runner HTTP client timeouts now fail after the timed-out attempt instead of silently spending the full retry budget.
 - Agentic CLI runs now default to workspace-only project context and expose agent_context_scope/--agent-context-scope to opt into caller repo context.
+- Provider runs now set PWD to the normalized workspace directory so OpenCode resolves the generated workspace as cwd instead of inheriting the caller repository root.
 
 ### Changed
 

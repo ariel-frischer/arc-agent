@@ -172,6 +172,9 @@ func effectivePolicy(policy AccessPolicy) AccessPolicy {
 }
 
 func applyContextScopeEnv(cmd *exec.Cmd, workDir string, scope ContextScope) {
+	if workDir != "" {
+		cmd.Env = setEnvValue(cmd.Env, "PWD", workDir)
+	}
 	if EffectiveContextScope(scope) != ContextScopeWorkspace || workDir == "" {
 		return
 	}

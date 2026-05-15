@@ -158,6 +158,9 @@ func TestProviderBuildCommandWorkspaceContextSetsGitCeiling(t *testing.T) {
 			if !slices.Contains(cmd.Env, want) {
 				t.Fatalf("env missing %q: %#v", want, cmd.Env)
 			}
+			if !slices.Contains(cmd.Env, "PWD="+workDir) {
+				t.Fatalf("env missing PWD=%q: %#v", workDir, cmd.Env)
+			}
 		})
 	}
 }
@@ -179,5 +182,8 @@ func TestProviderBuildCommandCWDContextDoesNotSetGitCeiling(t *testing.T) {
 		if strings.HasPrefix(item, "GIT_CEILING_DIRECTORIES=") {
 			t.Fatalf("env unexpectedly set git ceiling: %#v", cmd.Env)
 		}
+	}
+	if !slices.Contains(cmd.Env, "PWD="+cmd.Dir) {
+		t.Fatalf("env missing PWD=%q: %#v", cmd.Dir, cmd.Env)
 	}
 }
