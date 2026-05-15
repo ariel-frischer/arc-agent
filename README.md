@@ -96,7 +96,7 @@ arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
 arc-agent new "Design a URL shortener like Bitly" --from-stage api
 ```
 
-If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are the `agent` runner, `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
+If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are the `agent` runner, `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, workspace-only project context, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
 
 See [docs/usage.md](docs/usage.md) for the full flag and config reference.
 

@@ -33,6 +33,7 @@ type PlanOptions struct {
 	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
 	AgentOutput            *bool
 	AccessPolicy           agent.AccessPolicy
+	AgentContextScope      agent.ContextScope
 	CodexOutput            agent.CodexOutputOptions
 	CleanOutput            agent.CleanOutputOptions
 }
@@ -56,6 +57,7 @@ type PlanResult struct {
 	ExcalidrawImageOptions arcagent.ExcalidrawImageRenderOptions
 	AgentOutput            bool
 	AccessPolicy           agent.AccessPolicy
+	AgentContextScope      agent.ContextScope
 	CodexOutput            agent.CodexOutputOptions
 	CleanOutput            agent.CleanOutputOptions
 }
@@ -106,6 +108,10 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	if err != nil {
 		return PlanResult{}, err
 	}
+	contextScope := agent.EffectiveContextScope(opts.AgentContextScope)
+	if !agent.ValidContextScope(contextScope) {
+		return PlanResult{}, fmt.Errorf("unknown agent context scope %q (valid: workspace, cwd)", opts.AgentContextScope)
+	}
 
 	return PlanResult{
 		Prompt:                 prompt,
@@ -126,6 +132,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		ExcalidrawImageOptions: opts.ExcalidrawImageOptions,
 		AgentOutput:            boolValue(opts.AgentOutput, true),
 		AccessPolicy:           accessPolicy,
+		AgentContextScope:      contextScope,
 		CodexOutput:            opts.CodexOutput,
 		CleanOutput:            opts.CleanOutput,
 	}, nil
@@ -149,6 +156,7 @@ func (p PlanResult) DryRunString() string {
 	fmt.Fprintf(&b, "agent_permissions: %s\n", p.AccessPolicy.Profile)
 	fmt.Fprintf(&b, "agent_read_scope: %s\n", p.AccessPolicy.ReadScope)
 	fmt.Fprintf(&b, "agent_write_scope: %s\n", p.AccessPolicy.WriteScope)
+	fmt.Fprintf(&b, "agent_context_scope: %s\n", p.AgentContextScope)
 	fmt.Fprintf(&b, "agent_bash: %s\n", p.AccessPolicy.Bash)
 	fmt.Fprintf(&b, "agent_web: %s\n", p.AccessPolicy.Web)
 	if p.FromStage != "" {
@@ -199,6 +207,7 @@ func (p PlanResult) CommandLine(prompt string, model string) string {
 		WorkDir:      p.Workspace,
 		Quiet:        !p.AgentOutput,
 		MaxSteps:     p.MaxSteps,
+		ContextScope: p.AgentContextScope,
 		AccessPolicy: p.AccessPolicy,
 		CodexOutput:  p.CodexOutput,
 		CleanOutput:  p.CleanOutput,

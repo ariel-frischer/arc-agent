@@ -124,7 +124,7 @@ func TestAgentRunDryRunUsesConfiguredWorkDirAndTimeout(t *testing.T) {
 		t.Fatalf("agent run dry-run: %v", err)
 	}
 
-	for _, want := range []string{"workdir: " + workDir, "timeout: 45m0s"} {
+	for _, want := range []string{"workdir: " + workDir, "context_scope: workspace", "timeout: 45m0s"} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
@@ -153,7 +153,7 @@ func TestAgentRunFlagsOverrideConfiguredWorkDirAndTimeout(t *testing.T) {
 		t.Fatalf("agent run dry-run: %v", err)
 	}
 
-	for _, want := range []string{"workdir: " + flagWorkDir, "timeout: 12m0s"} {
+	for _, want := range []string{"workdir: " + flagWorkDir, "context_scope: workspace", "timeout: 12m0s"} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
@@ -176,6 +176,29 @@ func TestAgentRunDryRunKeepsUnsetWorkDirAndDefaultTimeout(t *testing.T) {
 	}
 	if !strings.Contains(output, "timeout: 30m0s") {
 		t.Fatalf("output %q missing default timeout", output)
+	}
+	if !strings.Contains(output, "context_scope: workspace") {
+		t.Fatalf("output %q missing default context scope", output)
+	}
+}
+
+func TestAgentRunContextScopeFlagOverridesConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	if err := config.Save(&config.Config{AgentContextScope: "cwd"}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"--agent-context-scope", "workspace",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+	if !strings.Contains(output, "context_scope: workspace") {
+		t.Fatalf("output %q missing flag context scope", output)
 	}
 }
 
@@ -385,6 +408,7 @@ func resetAgentRunOptions() {
 	agentRunOptions.agent = ""
 	agentRunOptions.model = ""
 	agentRunOptions.workDir = ""
+	agentRunOptions.contextScope = ""
 	agentRunOptions.quiet = true
 	agentRunOptions.dryRun = false
 	agentRunOptions.maxSteps = 0
@@ -392,6 +416,7 @@ func resetAgentRunOptions() {
 	_ = agentRunCmd.Flags().Set("agent", "")
 	_ = agentRunCmd.Flags().Set("model", "")
 	_ = agentRunCmd.Flags().Set("workdir", "")
+	_ = agentRunCmd.Flags().Set("agent-context-scope", "")
 	_ = agentRunCmd.Flags().Set("quiet", "true")
 	_ = agentRunCmd.Flags().Set("dry-run", "false")
 	_ = agentRunCmd.Flags().Set("max-steps", "0")

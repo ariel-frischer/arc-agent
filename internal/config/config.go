@@ -12,19 +12,20 @@ import (
 )
 
 const (
-	EnvConfigPath       = "ARC_AGENT_CONFIG"
-	EnvAgent            = "ARC_AGENT_AGENT"
-	EnvAgentCommand     = "ARC_AGENT_COMMAND"
-	EnvWorkDir          = "ARC_AGENT_WORKDIR"
-	EnvTimeout          = "ARC_AGENT_TIMEOUT"
-	EnvAgentPermissions = "ARC_AGENT_PERMISSIONS"
-	EnvAgentReadScope   = "ARC_AGENT_READ_SCOPE"
-	EnvAgentWriteScope  = "ARC_AGENT_WRITE_SCOPE"
-	EnvAgentBash        = "ARC_AGENT_BASH"
-	EnvAgentWeb         = "ARC_AGENT_WEB"
-	EnvCcleanVerbose    = "ARC_AGENT_CCLEAN_VERBOSE"
-	EnvCcleanLineNums   = "ARC_AGENT_CCLEAN_LINE_NUMBERS"
-	EnvCcleanStyle      = "ARC_AGENT_CCLEAN_STYLE"
+	EnvConfigPath        = "ARC_AGENT_CONFIG"
+	EnvAgent             = "ARC_AGENT_AGENT"
+	EnvAgentCommand      = "ARC_AGENT_COMMAND"
+	EnvWorkDir           = "ARC_AGENT_WORKDIR"
+	EnvTimeout           = "ARC_AGENT_TIMEOUT"
+	EnvAgentPermissions  = "ARC_AGENT_PERMISSIONS"
+	EnvAgentReadScope    = "ARC_AGENT_READ_SCOPE"
+	EnvAgentWriteScope   = "ARC_AGENT_WRITE_SCOPE"
+	EnvAgentContextScope = "ARC_AGENT_CONTEXT_SCOPE"
+	EnvAgentBash         = "ARC_AGENT_BASH"
+	EnvAgentWeb          = "ARC_AGENT_WEB"
+	EnvCcleanVerbose     = "ARC_AGENT_CCLEAN_VERBOSE"
+	EnvCcleanLineNums    = "ARC_AGENT_CCLEAN_LINE_NUMBERS"
+	EnvCcleanStyle       = "ARC_AGENT_CCLEAN_STYLE"
 )
 
 const (
@@ -97,6 +98,7 @@ type Config struct {
 	AgentPermissions        string            `yaml:"agent_permissions,omitempty"`
 	AgentReadScope          string            `yaml:"agent_read_scope,omitempty"`
 	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
+	AgentContextScope       string            `yaml:"agent_context_scope,omitempty"`
 	AgentBash               string            `yaml:"agent_bash,omitempty"`
 	AgentWeb                string            `yaml:"agent_web,omitempty"`
 	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
@@ -125,6 +127,7 @@ type configYAML struct {
 	AgentPermissions        string            `yaml:"agent_permissions,omitempty"`
 	AgentReadScope          string            `yaml:"agent_read_scope,omitempty"`
 	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
+	AgentContextScope       string            `yaml:"agent_context_scope,omitempty"`
 	AgentBash               string            `yaml:"agent_bash,omitempty"`
 	AgentWeb                string            `yaml:"agent_web,omitempty"`
 	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
@@ -153,6 +156,7 @@ func (c Config) MarshalYAML() (interface{}, error) {
 		AgentPermissions:        c.AgentPermissions,
 		AgentReadScope:          c.AgentReadScope,
 		AgentWriteScope:         c.AgentWriteScope,
+		AgentContextScope:       c.AgentContextScope,
 		AgentBash:               c.AgentBash,
 		AgentWeb:                c.AgentWeb,
 		Cclean:                  c.Cclean,
@@ -190,6 +194,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.AgentPermissions = raw.AgentPermissions
 	c.AgentReadScope = raw.AgentReadScope
 	c.AgentWriteScope = raw.AgentWriteScope
+	c.AgentContextScope = raw.AgentContextScope
 	c.AgentBash = raw.AgentBash
 	c.AgentWeb = raw.AgentWeb
 	c.Cclean = raw.Cclean
@@ -314,6 +319,9 @@ func applyEnv(cfg *Config) error {
 	}
 	if value := strings.TrimSpace(os.Getenv(EnvAgentWriteScope)); value != "" {
 		cfg.AgentWriteScope = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvAgentContextScope)); value != "" {
+		cfg.AgentContextScope = value
 	}
 	if value := strings.TrimSpace(os.Getenv(EnvAgentBash)); value != "" {
 		cfg.AgentBash = value

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -17,12 +18,18 @@ const (
 )
 
 type Name string
+type ContextScope string
 
 const (
 	DefaultName  Name = NameOpenCode
 	NameOpenCode Name = "opencode"
 	NameCodex    Name = "codex"
 	NameClaude   Name = "claude"
+)
+
+const (
+	ContextScopeWorkspace ContextScope = "workspace"
+	ContextScopeCWD       ContextScope = "cwd"
 )
 
 type RuntimeConfig struct {
@@ -45,6 +52,7 @@ type RunOptions struct {
 	Quiet        bool
 	MaxSteps     int
 	LogPath      string
+	ContextScope ContextScope
 	AccessPolicy AccessPolicy
 	CodexOutput  CodexOutputOptions
 	CleanOutput  CleanOutputOptions
@@ -114,6 +122,21 @@ func EffectiveMaxSteps(maxSteps int) int {
 	return maxSteps
 }
 
+func EffectiveContextScope(scope ContextScope) ContextScope {
+	switch scope {
+	case "", ContextScopeWorkspace:
+		return ContextScopeWorkspace
+	case ContextScopeCWD:
+		return ContextScopeCWD
+	default:
+		return scope
+	}
+}
+
+func ValidContextScope(scope ContextScope) bool {
+	return scope == ContextScopeWorkspace || scope == ContextScopeCWD
+}
+
 func ShellArgs(args []string) string {
 	quoted := make([]string, len(args))
 	for i, arg := range args {
@@ -146,6 +169,27 @@ func effectivePolicy(policy AccessPolicy) AccessPolicy {
 		policy.Profile = PermissionProfileRestricted
 	}
 	return policy
+}
+
+func applyContextScopeEnv(cmd *exec.Cmd, workDir string, scope ContextScope) {
+	if EffectiveContextScope(scope) != ContextScopeWorkspace || workDir == "" {
+		return
+	}
+	cmd.Env = setEnvValue(cmd.Env, "GIT_CEILING_DIRECTORIES", filepath.Dir(workDir))
+}
+
+func setEnvValue(env []string, key string, value string) []string {
+	if env == nil {
+		env = os.Environ()
+	}
+	prefix := key + "="
+	for i, item := range env {
+		if strings.HasPrefix(item, prefix) {
+			env[i] = prefix + value
+			return env
+		}
+	}
+	return append(env, prefix+value)
 }
 
 func normalizedWorkDir(workDir string) (string, error) {

@@ -68,6 +68,9 @@ func TestOpenCodeBuildCommandOptions(t *testing.T) {
 	if !envContainsPrefix(cmd.Env, "OPENCODE_CONFIG_CONTENT=") {
 		t.Fatalf("OPENCODE_CONFIG_CONTENT missing from env: %#v", cmd.Env)
 	}
+	if !envContainsPrefix(cmd.Env, "GIT_CEILING_DIRECTORIES=/tmp") {
+		t.Fatalf("GIT_CEILING_DIRECTORIES missing from env: %#v", cmd.Env)
+	}
 }
 
 func TestEffectiveModel(t *testing.T) {

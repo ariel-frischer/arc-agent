@@ -56,9 +56,10 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	if workDir != "" {
 		cmd.Dir = workDir
 	}
+	applyContextScopeEnv(cmd, workDir, opts.ContextScope)
 	if opts.AccessPolicy.Profile != "" && opts.AccessPolicy.Profile != PermissionProfileFull {
 		if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {
-			cmd.Env = append(os.Environ(), "OPENCODE_CONFIG_CONTENT="+content)
+			cmd.Env = setEnvValue(cmd.Env, "OPENCODE_CONFIG_CONTENT", content)
 		} else if err != nil {
 			return nil, err
 		}

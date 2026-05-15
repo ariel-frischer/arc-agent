@@ -105,12 +105,56 @@ func TestAccessPolicyOpenCodeConfigContent(t *testing.T) {
 	if cfg.Permission["external_directory"] != "deny" {
 		t.Fatalf("external_directory = %#v, want deny", cfg.Permission["external_directory"])
 	}
+	read, ok := cfg.Permission["read"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("read permission = %#v, want object", cfg.Permission["read"])
+	}
+	if read["*"] != "deny" || read["/repo/designs/chat/**"] != "allow" {
+		t.Fatalf("read permission = %#v", read)
+	}
+	glob, ok := cfg.Permission["glob"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("glob permission = %#v, want object", cfg.Permission["glob"])
+	}
+	if glob["*"] != "deny" || glob["/repo/designs/chat/**"] != "allow" {
+		t.Fatalf("glob permission = %#v", glob)
+	}
 	edit, ok := cfg.Permission["edit"].(map[string]interface{})
 	if !ok {
 		t.Fatalf("edit permission = %#v, want object", cfg.Permission["edit"])
 	}
 	if edit["*"] != "deny" || edit["01-requirements.yaml"] != "allow" {
 		t.Fatalf("edit permission = %#v", edit)
+	}
+}
+
+func TestAccessPolicyAllowsRelativeWorkspaceWhenWorkspaceIsOutsideRepo(t *testing.T) {
+	policy, err := ResolveAccessPolicy(AccessPolicyOptions{
+		Profile:   PermissionProfileRestricted,
+		Workspace: "/tmp/arc-agent-designs/chat",
+		Repo:      "/repo",
+	})
+	if err != nil {
+		t.Fatalf("ResolveAccessPolicy() error = %v", err)
+	}
+
+	content, err := policy.OpenCodeConfigContent()
+	if err != nil {
+		t.Fatalf("OpenCodeConfigContent() error = %v", err)
+	}
+
+	var cfg struct {
+		Permission map[string]interface{} `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(content), &cfg); err != nil {
+		t.Fatalf("config should be JSON: %v\n%s", err, content)
+	}
+	read, ok := cfg.Permission["read"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("read permission = %#v, want object", cfg.Permission["read"])
+	}
+	if read["*"] != "allow" || read["/tmp/arc-agent-designs/chat/**"] != "allow" {
+		t.Fatalf("read permission = %#v", read)
 	}
 }
 

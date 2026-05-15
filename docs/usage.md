@@ -97,6 +97,7 @@ Useful generation flags:
 | `--agent-permissions` | config or `restricted` (`full` for Claude) | Permission profile: `restricted`, `workspace`, or `full`. |
 | `--agent-read-scope` | profile default | Read scope override: `workspace`, `repo`, or `all`. |
 | `--agent-write-scope` | profile default | Write scope override: `artifact`, `workspace`, `repo`, or `all`. |
+| `--agent-context-scope` | config or `workspace` | Project context scope: `workspace` stops provider VCS/project discovery above the generated workspace; `cwd` preserves caller repository context. |
 | `--agent-bash` | profile default | Bash permission override: `deny`, `ask`, or `allow`. |
 | `--agent-web` | config or `deny` | Web fetch/search permission override: `deny`, `ask`, or `allow`. |
 | `--json` | `false` | With `--dry-run`, print the plan as structured JSON. |
@@ -326,6 +327,7 @@ codex_output:
 agent_permissions: restricted
 agent_read_scope: workspace
 agent_write_scope: artifact
+agent_context_scope: workspace
 agent_bash: deny
 agent_web: deny
 ```
@@ -338,7 +340,7 @@ executable, set `ARC_AGENT_COMMAND=/path/to/provider-wrapper`.
 To override only `agent run` defaults, set `ARC_AGENT_WORKDIR` or
 `ARC_AGENT_TIMEOUT`. Permission defaults can also come from
 `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`,
-`ARC_AGENT_BASH`, and `ARC_AGENT_WEB`. Claude stream formatting can also come
-from `ARC_AGENT_CCLEAN_VERBOSE`, `ARC_AGENT_CCLEAN_LINE_NUMBERS`, and
-`ARC_AGENT_CCLEAN_STYLE`. CLI flags still take precedence over config and
-environment values.
+`ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and `ARC_AGENT_WEB`. Claude stream
+formatting can also come from `ARC_AGENT_CCLEAN_VERBOSE`,
+`ARC_AGENT_CCLEAN_LINE_NUMBERS`, and `ARC_AGENT_CCLEAN_STYLE`. CLI flags still
+take precedence over config and environment values.

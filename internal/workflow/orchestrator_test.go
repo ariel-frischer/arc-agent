@@ -55,6 +55,9 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 		if call.opts.Model != "test-model" || call.opts.MaxSteps != 4 || call.opts.WorkDir != dir || call.opts.Quiet {
 			t.Fatalf("unexpected run options: %+v", call.opts)
 		}
+		if call.opts.ContextScope != agent.ContextScopeWorkspace {
+			t.Fatalf("context scope = %q, want workspace", call.opts.ContextScope)
+		}
 		if call.opts.AccessPolicy.WriteScope != agent.AccessScopeArtifact {
 			t.Fatalf("write scope = %q, want artifact", call.opts.AccessPolicy.WriteScope)
 		}

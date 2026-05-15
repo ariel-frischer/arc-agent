@@ -58,6 +58,7 @@ func (c Codex) BuildCommand(ctx context.Context, prompt string, opts RunOptions)
 	if workDir != "" {
 		cmd.Dir = workDir
 	}
+	applyContextScopeEnv(cmd, workDir, opts.ContextScope)
 	if opts.Stdout != nil || opts.Stderr != nil {
 		cmd.Stdout = opts.Stdout
 		cmd.Stderr = opts.Stderr

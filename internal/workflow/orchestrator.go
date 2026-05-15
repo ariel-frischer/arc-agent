@@ -587,6 +587,7 @@ func executeStageWithRepair(
 			Quiet:        !plan.AgentOutput,
 			MaxSteps:     plan.MaxSteps,
 			LogPath:      logPath,
+			ContextScope: plan.AgentContextScope,
 			AccessPolicy: plan.AccessPolicy.WithArtifact(stage.ArtifactPath),
 			CodexOutput:  plan.CodexOutput,
 			CleanOutput:  plan.CleanOutput,

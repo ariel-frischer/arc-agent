@@ -45,6 +45,7 @@ var newOptions = struct {
 	permissions      string
 	readScope        string
 	writeScope       string
+	contextScope     string
 	bash             string
 	web              string
 }{}
@@ -70,6 +71,7 @@ func init() {
 	newCmd.Flags().StringVar(&newOptions.permissions, "agent-permissions", "", "agent permission profile: restricted, workspace, or full (default restricted)")
 	newCmd.Flags().StringVar(&newOptions.readScope, "agent-read-scope", "", "agent read scope override: workspace, repo, or all")
 	newCmd.Flags().StringVar(&newOptions.writeScope, "agent-write-scope", "", "agent write scope override: artifact, workspace, repo, or all")
+	newCmd.Flags().StringVar(&newOptions.contextScope, "agent-context-scope", "", "agent project context scope: workspace or cwd (default workspace)")
 	newCmd.Flags().StringVar(&newOptions.bash, "agent-bash", "", "agent bash permission override: deny, ask, or allow")
 	newCmd.Flags().StringVar(&newOptions.web, "agent-web", "", "agent web permission override: deny, ask, or allow")
 }
@@ -159,8 +161,14 @@ func runNew(cmd *cobra.Command, args []string) error {
 		},
 		AgentOutput:  config.BoolPtr(agentOutput),
 		AccessPolicy: accessPolicy,
-		CodexOutput:  codexOutputOptions(cfg.CodexOutput),
-		CleanOutput:  cleanOutputOptions(cfg.Cclean),
+		AgentContextScope: agent.ContextScope(firstFlagOrConfig(
+			cmd,
+			"agent-context-scope",
+			newOptions.contextScope,
+			cfg.AgentContextScope,
+		)),
+		CodexOutput: codexOutputOptions(cfg.CodexOutput),
+		CleanOutput: cleanOutputOptions(cfg.Cclean),
 	})
 	if err != nil {
 		return err
@@ -219,6 +227,7 @@ func resetNewOptions() {
 	newOptions.permissions = ""
 	newOptions.readScope = ""
 	newOptions.writeScope = ""
+	newOptions.contextScope = ""
 	newOptions.bash = ""
 	newOptions.web = ""
 }
@@ -274,6 +283,7 @@ type newDryRunJSON struct {
 	RenderExcalidraw bool                 `json:"render_excalidraw"`
 	AgentOutput      bool                 `json:"agent_output"`
 	AccessPolicy     newDryRunAccessJSON  `json:"access_policy"`
+	ContextScope     string               `json:"agent_context_scope"`
 	Timeout          string               `json:"timeout"`
 	Stages           []newDryRunStageJSON `json:"stages"`
 }
@@ -340,8 +350,9 @@ func newDryRunJSONPlan(plan workflow.PlanResult, timeout time.Duration) newDryRu
 			Bash:       string(plan.AccessPolicy.Bash),
 			Web:        string(plan.AccessPolicy.Web),
 		},
-		Timeout: timeout.String(),
-		Stages:  stages,
+		ContextScope: string(plan.AgentContextScope),
+		Timeout:      timeout.String(),
+		Stages:       stages,
 	}
 }
 

@@ -558,6 +558,7 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "agent_permissions: restricted")
 	assertContains(t, out, "agent_read_scope: workspace")
 	assertContains(t, out, "agent_write_scope: artifact")
+	assertContains(t, out, "agent_context_scope: workspace")
 	assertContains(t, out, "agent_bash: deny")
 	assertContains(t, out, "agent_web: deny")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")

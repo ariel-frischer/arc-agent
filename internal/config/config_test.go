@@ -37,6 +37,7 @@ func TestSaveAndLoad(t *testing.T) {
 		AgentPermissions:        "workspace",
 		AgentReadScope:          "repo",
 		AgentWriteScope:         "workspace",
+		AgentContextScope:       "cwd",
 		AgentBash:               "ask",
 		AgentWeb:                "deny",
 		Cclean:                  CcleanConfig{Verbose: true, LineNumbers: true, Style: CcleanStyleCompact},
@@ -103,6 +104,9 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.AgentWriteScope != orig.AgentWriteScope {
 		t.Errorf("AgentWriteScope = %q, want %q", got.AgentWriteScope, orig.AgentWriteScope)
+	}
+	if got.AgentContextScope != orig.AgentContextScope {
+		t.Errorf("AgentContextScope = %q, want %q", got.AgentContextScope, orig.AgentContextScope)
 	}
 	if got.AgentBash != orig.AgentBash {
 		t.Errorf("AgentBash = %q, want %q", got.AgentBash, orig.AgentBash)
@@ -351,6 +355,7 @@ func TestLoadAgentAccessFromEnv(t *testing.T) {
 	t.Setenv("ARC_AGENT_PERMISSIONS", " full ")
 	t.Setenv("ARC_AGENT_READ_SCOPE", " all ")
 	t.Setenv("ARC_AGENT_WRITE_SCOPE", " repo ")
+	t.Setenv("ARC_AGENT_CONTEXT_SCOPE", " cwd ")
 	t.Setenv("ARC_AGENT_BASH", " allow ")
 	t.Setenv("ARC_AGENT_WEB", " deny ")
 
@@ -358,7 +363,7 @@ func TestLoadAgentAccessFromEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if got.AgentPermissions != "full" || got.AgentReadScope != "all" || got.AgentWriteScope != "repo" || got.AgentBash != "allow" || got.AgentWeb != "deny" {
+	if got.AgentPermissions != "full" || got.AgentReadScope != "all" || got.AgentWriteScope != "repo" || got.AgentContextScope != "cwd" || got.AgentBash != "allow" || got.AgentWeb != "deny" {
 		t.Fatalf("unexpected agent access config: %+v", got)
 	}
 }

@@ -109,6 +109,14 @@ codex_output:
   max_lines_per_message: 40
   color: true
 
+# Agent permissions and context.
+agent_permissions: restricted
+agent_read_scope: workspace
+agent_write_scope: artifact
+agent_context_scope: workspace
+agent_bash: deny
+agent_web: deny
+
 # Default render outputs when arc-agent render is called without --format.
 # Available formats: markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png.
 render_formats:
@@ -127,6 +135,7 @@ excalidraw_exporter: excalirender
 
 # Scale passed to excalirender. 2 is a good default for readable PNG/SVG output.
 excalidraw_export_scale: 2
+
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

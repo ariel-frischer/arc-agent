@@ -137,3 +137,47 @@ func TestCodexBuildCommandNormalizesRelativeWorkDir(t *testing.T) {
 		t.Fatalf("args %q missing normalized -C %s", args, wantWorkDir)
 	}
 }
+
+func TestProviderBuildCommandWorkspaceContextSetsGitCeiling(t *testing.T) {
+	workDir := filepath.Join(t.TempDir(), "designs", "chat")
+	for _, name := range SupportedNames() {
+		t.Run(string(name), func(t *testing.T) {
+			provider, err := Get(name)
+			if err != nil {
+				t.Fatalf("Get(%s): %v", name, err)
+			}
+			cmd, err := provider.BuildCommand(context.Background(), "design chat", RunOptions{
+				WorkDir:      workDir,
+				Quiet:        true,
+				ContextScope: ContextScopeWorkspace,
+			})
+			if err != nil {
+				t.Fatalf("BuildCommand() error = %v", err)
+			}
+			want := "GIT_CEILING_DIRECTORIES=" + filepath.Dir(workDir)
+			if !slices.Contains(cmd.Env, want) {
+				t.Fatalf("env missing %q: %#v", want, cmd.Env)
+			}
+		})
+	}
+}
+
+func TestProviderBuildCommandCWDContextDoesNotSetGitCeiling(t *testing.T) {
+	provider, err := Get(NameOpenCode)
+	if err != nil {
+		t.Fatalf("Get(%s): %v", NameOpenCode, err)
+	}
+	cmd, err := provider.BuildCommand(context.Background(), "design chat", RunOptions{
+		WorkDir:      filepath.Join(t.TempDir(), "designs", "chat"),
+		Quiet:        true,
+		ContextScope: ContextScopeCWD,
+	})
+	if err != nil {
+		t.Fatalf("BuildCommand() error = %v", err)
+	}
+	for _, item := range cmd.Env {
+		if strings.HasPrefix(item, "GIT_CEILING_DIRECTORIES=") {
+			t.Fatalf("env unexpectedly set git ceiling: %#v", cmd.Env)
+		}
+	}
+}

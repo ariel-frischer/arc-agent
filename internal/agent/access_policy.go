@@ -183,11 +183,11 @@ func (p AccessPolicy) pathPermission(scope AccessScope, action PermissionAction)
 		return rules
 	case AccessScopeWorkspace:
 		rules := map[string]string{"*": string(action)}
-		if p.Repo != "" {
-			rules[filepath.Join(p.Repo, "**")] = string(PermissionDeny)
+		if workspaceIsInsideRepo(p.Workspace, p.Repo) {
+			rules["*"] = string(PermissionDeny)
 		}
-		if p.Workspace != "" {
-			rules[filepath.Join(p.Workspace, "**")] = string(action)
+		for _, pattern := range workspacePatterns(p.Workspace, p.Repo) {
+			rules[pattern] = string(action)
 		}
 		return rules
 	case AccessScopeAll:
@@ -197,6 +197,68 @@ func (p AccessPolicy) pathPermission(scope AccessScope, action PermissionAction)
 	default:
 		return string(PermissionDeny)
 	}
+}
+
+func workspacePatterns(workspace string, repo string) []string {
+	workspace = strings.TrimSpace(workspace)
+	if workspace == "" {
+		return nil
+	}
+
+	patterns := []string{
+		filepath.Join(workspace, "**"),
+	}
+	if abs := absoluteWorkspace(workspace, repo); abs != "" && abs != workspace {
+		patterns = append(patterns, filepath.Join(abs, "**"))
+	}
+	return uniquePermissionPatterns(patterns)
+}
+
+func absoluteWorkspace(workspace string, repo string) string {
+	if filepath.IsAbs(workspace) {
+		return filepath.Clean(workspace)
+	}
+	if strings.TrimSpace(repo) != "" {
+		return filepath.Join(filepath.Clean(repo), workspace)
+	}
+	abs, err := filepath.Abs(workspace)
+	if err != nil {
+		return ""
+	}
+	return abs
+}
+
+func workspaceIsInsideRepo(workspace string, repo string) bool {
+	repo = strings.TrimSpace(repo)
+	if workspace == "" || repo == "" {
+		return false
+	}
+	absWorkspace := absoluteWorkspace(workspace, repo)
+	if absWorkspace == "" {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(repo), absWorkspace)
+	if err != nil {
+		return false
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}
+
+func uniquePermissionPatterns(patterns []string) []string {
+	seen := make(map[string]struct{}, len(patterns))
+	out := make([]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		pattern = filepath.Clean(pattern)
+		if pattern == "." || pattern == "" {
+			continue
+		}
+		if _, ok := seen[pattern]; ok {
+			continue
+		}
+		seen[pattern] = struct{}{}
+		out = append(out, pattern)
+	}
+	return out
 }
 
 func (p AccessPolicy) externalDirectoryPermission() interface{} {

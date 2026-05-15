@@ -32,13 +32,14 @@ var agentRunCmd = &cobra.Command{
 }
 
 var agentRunOptions struct {
-	agent    string
-	model    string
-	workDir  string
-	quiet    bool
-	dryRun   bool
-	maxSteps int
-	timeout  time.Duration
+	agent        string
+	model        string
+	workDir      string
+	contextScope string
+	quiet        bool
+	dryRun       bool
+	maxSteps     int
+	timeout      time.Duration
 }
 
 func init() {
@@ -46,6 +47,7 @@ func init() {
 	agentRunCmd.Flags().StringVar(&agentRunOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	agentRunCmd.Flags().StringVarP(&agentRunOptions.model, "model", "m", "", "model to use")
 	agentRunCmd.Flags().StringVar(&agentRunOptions.workDir, "workdir", "", "working directory for the agent")
+	agentRunCmd.Flags().StringVar(&agentRunOptions.contextScope, "agent-context-scope", "", "agent project context scope: workspace or cwd (default workspace)")
 	agentRunCmd.Flags().BoolVarP(&agentRunOptions.quiet, "quiet", "q", true, "deprecated; OpenCode run output is controlled by OpenCode")
 	agentRunCmd.Flags().BoolVar(&agentRunOptions.dryRun, "dry-run", false, "print the agent command without executing it")
 	agentRunCmd.Flags().IntVar(&agentRunOptions.maxSteps, "max-steps", 0, "agent step budget injected into the prompt")
@@ -190,6 +192,11 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	if commandFlagChanged(cmd, "workdir") {
 		workDir = agentRunOptions.workDir
 	}
+	contextScope := agent.ContextScope(firstFlagOrConfig(cmd, "agent-context-scope", agentRunOptions.contextScope, cfg.AgentContextScope))
+	contextScope = agent.EffectiveContextScope(contextScope)
+	if !agent.ValidContextScope(contextScope) {
+		return fmt.Errorf("unknown agent context scope %q (valid: workspace, cwd)", contextScope)
+	}
 	timeout := agentRunOptions.timeout
 	if !commandFlagChanged(cmd, "timeout") && cfg.Timeout > 0 {
 		timeout = cfg.Timeout
@@ -199,13 +206,14 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	defer cancel()
 
 	execCmd, err := provider.BuildCommand(ctx, args[0], agent.RunOptions{
-		Command:     agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
-		Model:       model,
-		WorkDir:     workDir,
-		Quiet:       agentRunOptions.quiet,
-		MaxSteps:    maxSteps,
-		CodexOutput: codexOutputOptions(cfg.CodexOutput),
-		CleanOutput: cleanOutputOptions(cfg.Cclean),
+		Command:      agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
+		Model:        model,
+		WorkDir:      workDir,
+		ContextScope: contextScope,
+		Quiet:        agentRunOptions.quiet,
+		MaxSteps:     maxSteps,
+		CodexOutput:  codexOutputOptions(cfg.CodexOutput),
+		CleanOutput:  cleanOutputOptions(cfg.Cclean),
 	})
 	if err != nil {
 		return err
@@ -223,6 +231,9 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 			if _, err := fmt.Fprintf(out, "workdir: %s\n", workDir); err != nil {
 				return err
 			}
+		}
+		if _, err := fmt.Fprintf(out, "context_scope: %s\n", contextScope); err != nil {
+			return err
 		}
 		_, err := fmt.Fprintf(out, "timeout: %s\n", timeout)
 		return err
