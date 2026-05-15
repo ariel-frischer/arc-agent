@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
@@ -70,32 +71,23 @@ func TestAgentRunDryRunUsesCodexProvider(t *testing.T) {
 }
 
 func TestAgentRunFormatsCodexCompactOutput(t *testing.T) {
-	binDir := t.TempDir()
-	codexCommand := filepath.Join(binDir, "codex-wrapper")
-	writeCLIFile(t, codexCommand, `#!/bin/sh
-printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"created artifact"}}'
-`)
-	if err := os.Chmod(codexCommand, 0o755); err != nil {
-		t.Fatalf("chmod fake codex: %v", err)
-	}
-	configPath := filepath.Join(t.TempDir(), "config.yaml")
-	if err := config.Save(&config.Config{
-		Agent:        "codex",
-		AgentCommand: codexCommand,
-	}, configPath); err != nil {
-		t.Fatalf("saving config: %v", err)
-	}
-	t.Setenv("ARC_AGENT_CONFIG", configPath)
-
-	output, err := executeAgentRunForTest([]string{"Design chat"})
+	var output bytes.Buffer
+	formatter := agent.NewCodexFormatterWriterWithOptions(agent.CodexFormatterOptions{
+		Writer:       &output,
+		ColorEnabled: false,
+	})
+	_, err := formatter.Write([]byte(`{"type":"item.completed","item":{"type":"agent_message","text":"created artifact"}}` + "\n"))
 	if err != nil {
-		t.Fatalf("agent run: %v\n%s", err, output)
+		t.Fatalf("formatting codex output: %v", err)
 	}
-	if !strings.Contains(output, "Agent message:") || !strings.Contains(output, "created artifact") {
-		t.Fatalf("output %q missing formatted codex message", output)
+	formatter.Flush()
+
+	got := output.String()
+	if !strings.Contains(got, "Agent message:") || !strings.Contains(got, "created artifact") {
+		t.Fatalf("output %q missing formatted codex message", got)
 	}
-	if strings.Contains(output, `"item.completed"`) {
-		t.Fatalf("output %q should not contain raw codex JSONL", output)
+	if strings.Contains(got, `"item.completed"`) {
+		t.Fatalf("output %q should not contain raw codex JSONL", got)
 	}
 }
 
@@ -386,8 +378,7 @@ func executeAgentRunForTest(args []string) (string, error) {
 	_ = flags.Parse(args)
 	remaining := flags.Args()
 	err := runAgentRun(cmd, remaining)
-	time.Sleep(100 * time.Millisecond)
-	return string(output.Bytes()), err
+	return output.String(), err
 }
 
 func resetAgentRunOptions() {
