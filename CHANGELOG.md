@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workspace validation accepts default designs without deep dives
 - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
 - Diagram prompts now require explicit high-contrast Mermaid text colors for filled nodes.
+- Rendered DESIGN.md now inserts blank lines between adjacent sections and list groups for readable generated Markdown.
 
 ### Changed
 

@@ -47,6 +47,25 @@ func TestRenderMarkdownIsByteIdenticalForUnchangedInputs(t *testing.T) {
 	}
 }
 
+func TestRenderMarkdownSeparatesSectionsWithBlankLines(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+
+	if err := RenderMarkdown(dir); err != nil {
+		t.Fatalf("rendering markdown: %v", err)
+	}
+
+	document := readFile(t, filepath.Join(dir, MarkdownFilename))
+	lines := strings.Split(document, "\n")
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "## ") || i == 0 {
+			continue
+		}
+		if strings.TrimSpace(lines[i-1]) != "" {
+			t.Fatalf("section %q is not preceded by a blank line", line)
+		}
+	}
+}
+
 func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 

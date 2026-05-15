@@ -67,10 +67,12 @@ func writeRequirements(b *strings.Builder, item RequirementsArtifact) {
 	for _, req := range item.FunctionalRequirements {
 		writeBullet(b, req.ID+": "+req.Description)
 	}
+	writeBlankLineIfPresent(b, len(item.FunctionalRequirements))
 	writeHeading(b, "Non-Functional Requirements")
 	for _, req := range item.NonFunctionalRequirements {
 		writeBullet(b, req.ID+" ("+req.Category+"): "+req.Description+" Target: "+req.MeasurableTarget)
 	}
+	writeBlankLineIfPresent(b, len(item.NonFunctionalRequirements))
 	writeHeading(b, "Out of Scope")
 	writeBullets(b, item.OutOfScope)
 }
@@ -80,6 +82,7 @@ func writeEntities(b *strings.Builder, item EntitiesArtifact) {
 	for _, entity := range item.Entities {
 		writeBullet(b, entity.Name+": "+entity.Description)
 	}
+	writeBlankLineIfPresent(b, len(item.Entities))
 }
 
 func writeAPI(b *strings.Builder, item APIArtifact) {
@@ -90,6 +93,7 @@ func writeAPI(b *strings.Builder, item APIArtifact) {
 		for _, endpoint := range group.Endpoints {
 			writeBullet(b, endpoint.Method+" "+endpoint.Path+": "+endpoint.Description)
 		}
+		writeBlankLineIfPresent(b, len(group.Endpoints))
 	}
 }
 
@@ -99,6 +103,7 @@ func writeDesign(b *strings.Builder, item HighLevelDesignArtifact) {
 	for _, component := range item.Components {
 		writeBullet(b, component.Name+": "+component.Description)
 	}
+	writeBlankLineIfPresent(b, len(item.Components))
 }
 
 func writeDiagram(b *strings.Builder, item DiagramArtifact) {
@@ -116,6 +121,7 @@ func writeDeepDives(b *strings.Builder, item DeepDivesArtifact) {
 	for _, dive := range item.DeepDives {
 		writeBullet(b, dive.Title+": "+dive.Summary)
 	}
+	writeBlankLineIfPresent(b, len(item.DeepDives))
 }
 
 func writeKeyDecisions(b *strings.Builder, decisions []string) {
@@ -141,7 +147,11 @@ func writeBullets(b *strings.Builder, items []string) {
 	for _, item := range items {
 		writeBullet(b, item)
 	}
-	if len(items) > 0 {
+	writeBlankLineIfPresent(b, len(items))
+}
+
+func writeBlankLineIfPresent(b *strings.Builder, count int) {
+	if count > 0 {
 		b.WriteString("\n")
 	}
 }
