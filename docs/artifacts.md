@@ -50,6 +50,11 @@ Rendered artifacts:
 |---|---|
 | `diagram.mmd` | `title` frontmatter plus `mermaid` field from `06-diagram.yaml` |
 | `DESIGN.md` | Validated YAML workspace |
+| `diagram.svg` | Optional Mermaid SVG render from `diagram.mmd` via `mmdc` |
+| `diagram.png` | Optional Mermaid PNG render from `diagram.mmd` via `mmdc` |
+| `diagram.excalidraw` | Optional editable Excalidraw scene rendered from the canonical Mermaid subset |
+| `diagram.excalidraw.svg` | Optional Excalidraw SVG image export via `excalirender` |
+| `diagram.excalidraw.png` | Optional Excalidraw PNG image export via `excalirender` |
 
 ## Manifest
 
@@ -253,6 +258,8 @@ err := arcagent.RenderSVG("designs/bitly")
 err := arcagent.RenderPNG("designs/bitly")
 err := arcagent.RenderExcalidraw("designs/bitly")
 err := arcagent.RenderExcalidrawWithOptions("designs/bitly", arcagent.ExcalidrawRenderOptions{Theme: "dark"})
+err := arcagent.RenderExcalidrawSVG("designs/bitly", arcagent.ExcalidrawImageRenderOptions{Theme: "dark"})
+err := arcagent.RenderExcalidrawPNG("designs/bitly", arcagent.ExcalidrawImageRenderOptions{Theme: "dark"})
 ```
 
 Use `ValidateWorkspaceSources` before rendering or regeneration when rendered

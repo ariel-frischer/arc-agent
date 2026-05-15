@@ -295,26 +295,7 @@ type excalidrawPoint struct {
 }
 
 func layoutMermaidGraph(graph mermaidGraph) map[string]excalidrawPoint {
-	ranks := map[string]int{}
-	for _, id := range graph.order {
-		ranks[id] = 0
-	}
-	for range graph.order {
-		changed := false
-		for _, edge := range graph.edges {
-			if edge.from == edge.to {
-				continue
-			}
-			next := ranks[edge.from] + 1
-			if next > ranks[edge.to] {
-				ranks[edge.to] = next
-				changed = true
-			}
-		}
-		if !changed {
-			break
-		}
-	}
+	ranks := rankMermaidGraph(graph)
 
 	columns := map[int][]string{}
 	for _, id := range graph.order {
@@ -333,8 +314,9 @@ func layoutMermaidGraph(graph mermaidGraph) map[string]excalidrawPoint {
 		startY := 120.0 - totalHeight/2
 		for row, id := range ids {
 			if graph.direction == "TB" || graph.direction == "TD" {
+				totalWidth := float64(len(ids))*excalidrawNodeWidth + float64(len(ids)-1)*excalidrawXGap
 				points[id] = excalidrawPoint{
-					x: 220 - totalHeight/2 + float64(row)*(excalidrawNodeWidth+excalidrawXGap),
+					x: 220 - totalWidth/2 + float64(row)*(excalidrawNodeWidth+excalidrawXGap),
 					y: 80 + float64(rank)*(excalidrawNodeHeight+excalidrawYGap),
 				}
 			} else {
@@ -348,12 +330,54 @@ func layoutMermaidGraph(graph mermaidGraph) map[string]excalidrawPoint {
 	return points
 }
 
+func rankMermaidGraph(graph mermaidGraph) map[string]int {
+	ranks := map[string]int{}
+	indegree := map[string]int{}
+	outgoing := map[string][]string{}
+	for _, id := range graph.order {
+		ranks[id] = -1
+	}
+	for _, edge := range graph.edges {
+		if edge.from == edge.to {
+			continue
+		}
+		outgoing[edge.from] = append(outgoing[edge.from], edge.to)
+		indegree[edge.to]++
+	}
+
+	var queue []string
+	for _, id := range graph.order {
+		if indegree[id] == 0 {
+			ranks[id] = 0
+			queue = append(queue, id)
+		}
+	}
+	if len(queue) == 0 && len(graph.order) > 0 {
+		ranks[graph.order[0]] = 0
+		queue = append(queue, graph.order[0])
+	}
+
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		for _, next := range outgoing[id] {
+			if ranks[next] != -1 {
+				continue
+			}
+			ranks[next] = ranks[id] + 1
+			queue = append(queue, next)
+		}
+	}
+	for _, id := range graph.order {
+		if ranks[id] == -1 {
+			ranks[id] = 0
+		}
+	}
+	return ranks
+}
+
 func renderExcalidrawElements(item DiagramArtifact, graph mermaidGraph, layout map[string]excalidrawPoint, theme excalidrawTheme) []excalidrawElement {
 	var elements []excalidrawElement
-	title := strings.TrimSpace(item.Title)
-	if title != "" {
-		elements = append(elements, excalidrawText("title", 80, 24, title, 28, theme.text))
-	}
 	for _, id := range graph.order {
 		node := graph.nodes[id]
 		point := layout[id]
@@ -366,6 +390,14 @@ func renderExcalidrawElements(item DiagramArtifact, graph mermaidGraph, layout m
 			elements = append(elements, excalidrawEdgeLabel(i, edge, layout, theme))
 		}
 	}
+	if title := strings.TrimSpace(item.Title); title != "" {
+		bounds := excalidrawElementsBounds(elements)
+		titleWidth := textWidth(title, 28)
+		titleX := bounds.minX + (bounds.width()-titleWidth)/2
+		titleY := bounds.minY - 64
+		elements = append([]excalidrawElement{excalidrawText("title", titleX, titleY, title, 28, theme.text)}, elements...)
+	}
+	normalizeExcalidrawElementPositions(elements, 80, 40)
 	return elements
 }
 
@@ -540,4 +572,66 @@ func absFloat(value float64) float64 {
 		return -value
 	}
 	return value
+}
+
+type excalidrawBounds struct {
+	minX float64
+	minY float64
+	maxX float64
+	maxY float64
+}
+
+func (bounds excalidrawBounds) width() float64 {
+	return bounds.maxX - bounds.minX
+}
+
+func excalidrawElementsBounds(elements []excalidrawElement) excalidrawBounds {
+	bounds := excalidrawBounds{minX: 1<<31 - 1, minY: 1<<31 - 1, maxX: -1 << 31, maxY: -1 << 31}
+	for _, element := range elements {
+		x := elementFloat(element, "x")
+		y := elementFloat(element, "y")
+		width := elementFloat(element, "width")
+		height := elementFloat(element, "height")
+		minX := minFloat(x, x+width)
+		maxX := maxFloat(x, x+width)
+		minY := minFloat(y, y+height)
+		maxY := maxFloat(y, y+height)
+		bounds.minX = minFloat(bounds.minX, minX)
+		bounds.minY = minFloat(bounds.minY, minY)
+		bounds.maxX = maxFloat(bounds.maxX, maxX)
+		bounds.maxY = maxFloat(bounds.maxY, maxY)
+	}
+	if len(elements) == 0 {
+		return excalidrawBounds{}
+	}
+	return bounds
+}
+
+func normalizeExcalidrawElementPositions(elements []excalidrawElement, marginX float64, marginY float64) {
+	bounds := excalidrawElementsBounds(elements)
+	deltaX := marginX - bounds.minX
+	deltaY := marginY - bounds.minY
+	for _, element := range elements {
+		element["x"] = elementFloat(element, "x") + deltaX
+		element["y"] = elementFloat(element, "y") + deltaY
+	}
+}
+
+func elementFloat(element excalidrawElement, key string) float64 {
+	value, _ := element[key].(float64)
+	return value
+}
+
+func minFloat(a float64, b float64) float64 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxFloat(a float64, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
 }

@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Optional render outputs for diagram.svg, diagram.png, and diagram.excalidraw, with configurable default render formats.
 - Dark-theme Excalidraw rendering via excalidraw_theme config and --excalidraw-theme.
 - Configurable OpenCode permission profiles and scoped access controls for arc-agent new.
+- Optional excalirender-backed image exports for diagram.excalidraw.svg and diagram.excalidraw.png.
 
 ### Fixed
 
@@ -41,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Suppressed irrelevant usage output for workflow validation failures and added failing stage/artifact context to errors.
 - Diagram prompts now require explicit high-contrast Mermaid text colors for filled nodes.
 - Rendered DESIGN.md now inserts blank lines between adjacent sections and list groups for readable generated Markdown.
+- Keep Excalidraw diagram titles centered over compact graph bounds so cyclic diagrams do not export with huge empty canvases.
 
 ### Changed
 
@@ -48,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workflow stage dividers now include an inline arc-agent marker.
 - Increase the default per-stage OpenCode step budget from 8 to 50.
 - Increase the default validation repair attempts from 1 to 2.
+- Document excalirender installation and config-driven Excalidraw PNG/SVG auto-export.
 
 ## [0.0.1] - 2026-01-01
 

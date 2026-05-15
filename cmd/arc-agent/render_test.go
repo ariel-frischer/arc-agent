@@ -114,6 +114,39 @@ func TestRenderCommandExcalidrawThemeFlagOverridesConfig(t *testing.T) {
 	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"theme": "dark"`)
 }
 
+func TestRenderCommandUsesExcalirenderForExcalidrawImageFormats(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+	command := fakeCLIExcalirender(t)
+
+	output, err := executeRenderCommandForTest([]string{
+		"--format", "excalidraw-png",
+		"--excalidraw-export-command", command,
+		"--excalidraw-export-scale", "3",
+		dir,
+	})
+	if err != nil {
+		t.Fatalf("rendering excalidraw png: %v\n%s", err, output)
+	}
+
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawPNGFilename), "scale=3")
+}
+
+func TestRenderCommandCanDisableExcalidrawImageExporter(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+
+	output, err := executeRenderCommandForTest([]string{
+		"--format", "excalidraw-png",
+		"--excalidraw-exporter", "none",
+		dir,
+	})
+	if err == nil {
+		t.Fatal("expected disabled exporter error")
+	}
+	if !strings.Contains(output, "excalidraw image export is disabled") {
+		t.Fatalf("output %q missing disabled exporter guidance", output)
+	}
+}
+
 func TestRenderCommandDefaultFormatWritesMarkdownAndMermaid(t *testing.T) {
 	dir := copyCLIWorkspace(t)
 
@@ -264,6 +297,34 @@ func readCLIFile(t *testing.T, path string) string {
 		t.Fatalf("reading file: %v", err)
 	}
 	return string(data)
+}
+
+func fakeCLIExcalirender(t *testing.T) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "excalirender")
+	script := `#!/bin/sh
+out=""
+scale=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o)
+      shift
+      out="$1"
+      ;;
+    -s)
+      shift
+      scale="$1"
+      ;;
+  esac
+  shift
+done
+printf 'scale=%s\n' "$scale" > "$out"
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake excalirender: %v", err)
+	}
+	return path
 }
 
 func writeCLIFile(t *testing.T, path string, content string) {

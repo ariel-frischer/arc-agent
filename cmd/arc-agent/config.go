@@ -97,13 +97,23 @@ output_dir: designs
 agent_output: true
 
 # Default render outputs when arc-agent render is called without --format.
-# Available formats: markdown, mermaid, svg, png, excalidraw.
+# Available formats: markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png.
 render_formats:
   - markdown
   - mermaid
 
 # Theme for diagram.excalidraw. Available values: dark, light.
 excalidraw_theme: dark
+
+# Optional image exporter for excalidraw-svg and excalidraw-png.
+# Available values: excalirender, none.
+excalidraw_exporter: excalirender
+
+# Command used when excalidraw_exporter is excalirender. Empty means "excalirender" from PATH.
+# excalidraw_export_command: /usr/local/bin/excalirender
+
+# Scale passed to excalirender. 2 is a good default for readable PNG/SVG output.
+excalidraw_export_scale: 2
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

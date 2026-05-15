@@ -471,7 +471,7 @@ Done when:
 Defer until Mermaid MVP is stable.
 
 - Add `diagram.excalidraw` schema or renderer.
-- Consider `excalidraw-canvas` only when drawing automation is needed.
+- Prefer `excalirender` for optional Excalidraw PNG/SVG exports.
 - Keep Mermaid as the canonical intermediate diagram format.
 
 ## Open Questions

@@ -21,24 +21,27 @@ func TestLoadMissing(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{
-		AgentPreset:      "opencode",
-		AgentCommand:     "opencode-wrapper",
-		Model:            "opencode/minimax-m2.5-free",
-		RepairModel:      "opencode/repair-model",
-		MaxSteps:         50,
-		MaxRetries:       3,
-		WorkDir:          "/tmp/arc-agent-work",
-		Timeout:          45 * time.Minute,
-		DeepDives:        true,
-		OutputDir:        "custom-designs",
-		AgentOutput:      BoolPtr(false),
-		AgentPermissions: "workspace",
-		AgentReadScope:   "repo",
-		AgentWriteScope:  "workspace",
-		AgentBash:        "ask",
-		AgentWeb:         "deny",
-		RenderFormats:    []string{"markdown", "mermaid", "excalidraw"},
-		ExcalidrawTheme:  "dark",
+		AgentPreset:             "opencode",
+		AgentCommand:            "opencode-wrapper",
+		Model:                   "opencode/minimax-m2.5-free",
+		RepairModel:             "opencode/repair-model",
+		MaxSteps:                50,
+		MaxRetries:              3,
+		WorkDir:                 "/tmp/arc-agent-work",
+		Timeout:                 45 * time.Minute,
+		DeepDives:               true,
+		OutputDir:               "custom-designs",
+		AgentOutput:             BoolPtr(false),
+		AgentPermissions:        "workspace",
+		AgentReadScope:          "repo",
+		AgentWriteScope:         "workspace",
+		AgentBash:               "ask",
+		AgentWeb:                "deny",
+		RenderFormats:           []string{"markdown", "mermaid", "excalidraw"},
+		ExcalidrawTheme:         "dark",
+		ExcalidrawExporter:      "excalirender",
+		ExcalidrawExportCommand: "/usr/local/bin/excalirender",
+		ExcalidrawExportScale:   3,
 	}
 
 	if err := Save(orig, path); err != nil {
@@ -103,6 +106,15 @@ func TestSaveAndLoad(t *testing.T) {
 	if got.ExcalidrawTheme != orig.ExcalidrawTheme {
 		t.Errorf("ExcalidrawTheme = %q, want %q", got.ExcalidrawTheme, orig.ExcalidrawTheme)
 	}
+	if got.ExcalidrawExporter != orig.ExcalidrawExporter {
+		t.Errorf("ExcalidrawExporter = %q, want %q", got.ExcalidrawExporter, orig.ExcalidrawExporter)
+	}
+	if got.ExcalidrawExportCommand != orig.ExcalidrawExportCommand {
+		t.Errorf("ExcalidrawExportCommand = %q, want %q", got.ExcalidrawExportCommand, orig.ExcalidrawExportCommand)
+	}
+	if got.ExcalidrawExportScale != orig.ExcalidrawExportScale {
+		t.Errorf("ExcalidrawExportScale = %d, want %d", got.ExcalidrawExportScale, orig.ExcalidrawExportScale)
+	}
 }
 
 func TestLoadWorkDirAndTimeoutFromYAML(t *testing.T) {
@@ -150,6 +162,28 @@ func TestLoadExcalidrawThemeFromYAML(t *testing.T) {
 	}
 	if got.ExcalidrawTheme != "dark" {
 		t.Errorf("ExcalidrawTheme = %q, want dark", got.ExcalidrawTheme)
+	}
+}
+
+func TestLoadExcalidrawExportOptionsFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := []byte("excalidraw_exporter: excalirender\nexcalidraw_export_command: /opt/bin/excalirender\nexcalidraw_export_scale: 3\n")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.ExcalidrawExporter != "excalirender" {
+		t.Errorf("ExcalidrawExporter = %q, want excalirender", got.ExcalidrawExporter)
+	}
+	if got.ExcalidrawExportCommand != "/opt/bin/excalirender" {
+		t.Errorf("ExcalidrawExportCommand = %q, want /opt/bin/excalirender", got.ExcalidrawExportCommand)
+	}
+	if got.ExcalidrawExportScale != 3 {
+		t.Errorf("ExcalidrawExportScale = %d, want 3", got.ExcalidrawExportScale)
 	}
 }
 

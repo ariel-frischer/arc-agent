@@ -2,172 +2,97 @@ package arcagent
 
 import (
 	"bytes"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
-	"time"
 )
 
-const DefaultExcalidrawCanvasURL = "http://localhost:3939"
+const (
+	ExcalidrawExporterExcalirender = "excalirender"
+	ExcalidrawExporterNone         = "none"
+	DefaultExcalidrawExportScale   = 2
+)
 
 type ExcalidrawImageRenderOptions struct {
-	CanvasURL  string
-	Background *bool
-	HTTPClient *http.Client
+	Exporter string
+	Command  string
+	Scale    int
+	Theme    string
 }
 
-type excalidrawImageScene struct {
-	Elements []json.RawMessage          `json:"elements"`
-	Files    map[string]json.RawMessage `json:"files"`
-}
-
-// RenderExcalidrawPNG renders diagram.excalidraw.png from diagram.excalidraw via the Excalidraw canvas server.
+// RenderExcalidrawPNG renders diagram.excalidraw.png from diagram.excalidraw via excalirender.
 func RenderExcalidrawPNG(workspacePath string, options ExcalidrawImageRenderOptions) error {
 	return renderExcalidrawImage(workspacePath, "png", ExcalidrawPNGFilename, options)
 }
 
-// RenderExcalidrawSVG renders diagram.excalidraw.svg from diagram.excalidraw via the Excalidraw canvas server.
+// RenderExcalidrawSVG renders diagram.excalidraw.svg from diagram.excalidraw via excalirender.
 func RenderExcalidrawSVG(workspacePath string, options ExcalidrawImageRenderOptions) error {
 	return renderExcalidrawImage(workspacePath, "svg", ExcalidrawSVGFilename, options)
 }
 
 func renderExcalidrawImage(workspacePath string, format string, filename string, options ExcalidrawImageRenderOptions) error {
-	scenePath := filepath.Join(workspacePath, ExcalidrawFilename)
-	if _, err := os.Stat(scenePath); os.IsNotExist(err) {
-		if err := RenderExcalidraw(workspacePath); err != nil {
-			return err
-		}
-	} else if err != nil {
-		return fmt.Errorf("reading %s: %w", ExcalidrawFilename, err)
+	exporter := normalizeExcalidrawExporter(options.Exporter)
+	if exporter == ExcalidrawExporterNone {
+		return fmt.Errorf("excalidraw image export is disabled; set excalidraw_exporter: excalirender or pass --excalidraw-exporter excalirender")
+	}
+	if exporter != ExcalidrawExporterExcalirender {
+		return fmt.Errorf("unsupported excalidraw exporter %q; supported values are excalirender and none", options.Exporter)
 	}
 
-	scene, err := loadExcalidrawImageScene(scenePath)
-	if err != nil {
+	if err := RenderExcalidrawWithOptions(workspacePath, ExcalidrawRenderOptions{Theme: options.Theme}); err != nil {
 		return err
 	}
-	client := options.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 45 * time.Second}
-	}
-	baseURL := strings.TrimRight(strings.TrimSpace(options.CanvasURL), "/")
-	if baseURL == "" {
-		baseURL = DefaultExcalidrawCanvasURL
-	}
-	if err := syncExcalidrawScene(client, baseURL, scene); err != nil {
-		return err
-	}
-	background := true
-	if options.Background != nil {
-		background = *options.Background
-	}
-	data, err := exportExcalidrawImage(client, baseURL, format, background)
-	if err != nil {
-		return err
-	}
+	input := filepath.Join(workspacePath, ExcalidrawFilename)
 	output := filepath.Join(workspacePath, filename)
-	if format == "svg" {
-		return os.WriteFile(output, data, 0o600)
-	}
-	decoded, err := base64.StdEncoding.DecodeString(string(data))
-	if err != nil {
-		return fmt.Errorf("decoding Excalidraw PNG export: %w", err)
-	}
-	return os.WriteFile(output, decoded, 0o600)
+	return runExcalirender(input, output, options)
 }
 
-func loadExcalidrawImageScene(path string) (excalidrawImageScene, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return excalidrawImageScene{}, fmt.Errorf("reading %s: %w", path, err)
+func runExcalirender(input string, output string, options ExcalidrawImageRenderOptions) error {
+	command := strings.TrimSpace(options.Command)
+	if command == "" {
+		command = ExcalidrawExporterExcalirender
 	}
-	var scene excalidrawImageScene
-	if err := json.Unmarshal(data, &scene); err != nil {
-		return excalidrawImageScene{}, fmt.Errorf("parsing %s: %w", path, err)
+	scale := options.Scale
+	if scale <= 0 {
+		scale = DefaultExcalidrawExportScale
 	}
-	if len(scene.Elements) == 0 {
-		return excalidrawImageScene{}, fmt.Errorf("%s contains no Excalidraw elements", path)
+	args := []string{input, "-o", output, "-s", strconv.Itoa(scale)}
+	if strings.EqualFold(strings.TrimSpace(options.Theme), "dark") || strings.TrimSpace(options.Theme) == "" {
+		args = append(args, "--dark")
 	}
-	return scene, nil
-}
-
-func syncExcalidrawScene(client *http.Client, baseURL string, scene excalidrawImageScene) error {
-	body := map[string]any{
-		"elements":  scene.Elements,
-		"timestamp": time.Now().UTC().Format(time.RFC3339Nano),
+	cmd := exec.Command(command, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.Stdout = ioDiscard{}
+	if err := cmd.Run(); err != nil {
+		if strings.Contains(err.Error(), "executable file not found") {
+			return fmt.Errorf("excalirender is not installed or not on PATH; install it from https://github.com/JonRC/excalirender")
+		}
+		detail := strings.TrimSpace(stderr.String())
+		if detail != "" {
+			return fmt.Errorf("running excalirender: %w: %s", err, detail)
+		}
+		return fmt.Errorf("running excalirender: %w", err)
 	}
-	if err := postJSON(client, baseURL+"/api/elements/sync", body, nil); err != nil {
-		return fmt.Errorf("syncing Excalidraw scene to canvas: %w", err)
-	}
-	if len(scene.Files) == 0 {
-		return nil
-	}
-	files := make([]json.RawMessage, 0, len(scene.Files))
-	for _, file := range scene.Files {
-		files = append(files, file)
-	}
-	if err := postJSON(client, baseURL+"/api/files", map[string]any{"files": files}, nil); err != nil {
-		return fmt.Errorf("syncing Excalidraw scene files to canvas: %w", err)
+	if _, err := os.Stat(output); err != nil {
+		return fmt.Errorf("checking excalirender output %s: %w", output, err)
 	}
 	return nil
 }
 
-func exportExcalidrawImage(client *http.Client, baseURL string, format string, background bool) ([]byte, error) {
-	var response struct {
-		Success bool   `json:"success"`
-		Format  string `json:"format"`
-		Data    string `json:"data"`
-		Error   string `json:"error"`
+func normalizeExcalidrawExporter(exporter string) string {
+	exporter = strings.ToLower(strings.TrimSpace(exporter))
+	if exporter == "" {
+		return ExcalidrawExporterExcalirender
 	}
-	if err := postJSON(client, baseURL+"/api/export/image", map[string]any{
-		"format":     format,
-		"background": background,
-	}, &response); err != nil {
-		return nil, fmt.Errorf("exporting Excalidraw %s from canvas: %w", format, err)
-	}
-	if !response.Success {
-		if response.Error == "" {
-			response.Error = "canvas export failed"
-		}
-		return nil, fmt.Errorf("exporting Excalidraw %s from canvas: %s", format, response.Error)
-	}
-	return []byte(response.Data), nil
+	return exporter
 }
 
-func postJSON(client *http.Client, url string, body any, target any) error {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	resp, err := client.Post(url, "application/json", bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-	responseData, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var errorResponse struct {
-			Error string `json:"error"`
-		}
-		if json.Unmarshal(responseData, &errorResponse) == nil && errorResponse.Error != "" {
-			return fmt.Errorf("%s", errorResponse.Error)
-		}
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(responseData)))
-	}
-	if target == nil {
-		return nil
-	}
-	if err := json.Unmarshal(responseData, target); err != nil {
-		return err
-	}
-	return nil
+type ioDiscard struct{}
+
+func (ioDiscard) Write(p []byte) (int, error) {
+	return len(p), nil
 }

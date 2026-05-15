@@ -1,6 +1,7 @@
 package arcagent
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -158,6 +159,37 @@ func TestRenderExcalidrawSupportsDarkTheme(t *testing.T) {
 	assertContains(t, document, `"strokeColor": "#e5e5e5"`)
 }
 
+func TestRenderExcalidrawKeepsCyclicGraphsCompact(t *testing.T) {
+	item := DiagramArtifact{
+		Title: "Ride-Hailing Dispatch Architecture",
+		Mermaid: "flowchart LR\n" +
+			"  Rider[Rider Client] -->|1 Request trip| TripAPI[Trip Request API]\n" +
+			"  TripAPI -->|2 Offer| Driver[Driver Client]\n" +
+			"  Driver -->|3 Accept trip| TripAPI\n" +
+			"  TripAPI --> MatchQueue[Matching Queue]\n" +
+			"  MatchQueue --> MatchingSvc[Matching Service]\n" +
+			"  MatchingSvc --> DriverIndex[(Driver Location Index)]\n" +
+			"  MatchingSvc --> TripStore[(Trip Store)]\n" +
+			"  TripStore --> Rider\n",
+	}
+
+	got, err := renderExcalidraw(item, ExcalidrawRenderOptions{})
+	if err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+	scene := parseExcalidrawScene(t, got)
+	bounds := excalidrawElementsBounds(scene.Elements)
+	if bounds.width() > 1800 {
+		t.Fatalf("cyclic graph rendered too wide: bounds=%+v", bounds)
+	}
+	title := findExcalidrawElement(t, scene.Elements, "title")
+	titleCenter := elementFloat(title, "x") + elementFloat(title, "width")/2
+	graphCenter := graphElementCenter(scene.Elements)
+	if absFloat(titleCenter-graphCenter) > 2 {
+		t.Fatalf("title is not centered over graph: titleCenter=%f graphCenter=%f", titleCenter, graphCenter)
+	}
+}
+
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 
@@ -210,4 +242,38 @@ func assertContains(t *testing.T, document string, want string) {
 	if !strings.Contains(document, want) {
 		t.Fatalf("document missing %q:\n%s", want, document)
 	}
+}
+
+func parseExcalidrawScene(t *testing.T, data []byte) excalidrawScene {
+	t.Helper()
+
+	var scene excalidrawScene
+	if err := json.Unmarshal(data, &scene); err != nil {
+		t.Fatalf("parsing excalidraw scene: %v", err)
+	}
+	return scene
+}
+
+func findExcalidrawElement(t *testing.T, elements []excalidrawElement, id string) excalidrawElement {
+	t.Helper()
+
+	for _, element := range elements {
+		if element["id"] == id {
+			return element
+		}
+	}
+	t.Fatalf("element %q not found", id)
+	return nil
+}
+
+func graphElementCenter(elements []excalidrawElement) float64 {
+	var graphElements []excalidrawElement
+	for _, element := range elements {
+		if element["id"] == "title" {
+			continue
+		}
+		graphElements = append(graphElements, element)
+	}
+	bounds := excalidrawElementsBounds(graphElements)
+	return bounds.minX + bounds.width()/2
 }

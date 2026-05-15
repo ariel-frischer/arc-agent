@@ -11,10 +11,12 @@ import (
 )
 
 var renderOptions = struct {
-	format              string
-	json                bool
-	excalidrawTheme     string
-	excalidrawCanvasURL string
+	format                  string
+	json                    bool
+	excalidrawTheme         string
+	excalidrawExporter      string
+	excalidrawExportCommand string
+	excalidrawExportScale   int
 }{}
 
 var renderCmd = &cobra.Command{
@@ -31,15 +33,19 @@ func init() {
 	renderCmd.Flags().StringVar(&renderOptions.format, "format", "", "output format: markdown, mermaid, svg, png, excalidraw, all, or comma list")
 	renderCmd.Flags().BoolVar(&renderOptions.json, "json", false, "print machine-readable render outcome")
 	renderCmd.Flags().StringVar(&renderOptions.excalidrawTheme, "excalidraw-theme", "", "theme for excalidraw output: light or dark")
-	renderCmd.Flags().StringVar(&renderOptions.excalidrawCanvasURL, "excalidraw-canvas-url", "", "Excalidraw canvas server URL for excalidraw-png/excalidraw-svg")
+	renderCmd.Flags().StringVar(&renderOptions.excalidrawExporter, "excalidraw-exporter", "", "excalidraw image exporter: excalirender or none")
+	renderCmd.Flags().StringVar(&renderOptions.excalidrawExportCommand, "excalidraw-export-command", "", "command path for excalirender")
+	renderCmd.Flags().IntVar(&renderOptions.excalidrawExportScale, "excalidraw-export-scale", 0, "scale for excalirender PNG/SVG export")
 }
 
 func runRender(cmd *cobra.Command, args []string, format string) error {
 	workspace := args[0]
 	jsonOutput, _ := cmd.Flags().GetBool("json")
 	themeOverride, _ := cmd.Flags().GetString("excalidraw-theme")
-	canvasURL, _ := cmd.Flags().GetString("excalidraw-canvas-url")
-	formats, effectiveFormat, excalidrawTheme, err := selectedRenderOptions(format, themeOverride)
+	exporterOverride, _ := cmd.Flags().GetString("excalidraw-exporter")
+	exportCommandOverride, _ := cmd.Flags().GetString("excalidraw-export-command")
+	exportScaleOverride, _ := cmd.Flags().GetInt("excalidraw-export-scale")
+	selection, err := selectedRenderOptions(format, themeOverride, exporterOverride, exportCommandOverride, exportScaleOverride)
 	if err != nil {
 		if jsonOutput {
 			silenceCobraErrorOutput(cmd)
@@ -55,13 +61,13 @@ func runRender(cmd *cobra.Command, args []string, format string) error {
 		}
 		return err
 	}
-	rendered, err := renderWorkspace(workspace, formats, excalidrawTheme, canvasURL)
+	rendered, err := renderWorkspace(workspace, selection)
 	if err != nil {
 		if jsonOutput {
 			silenceCobraErrorOutput(cmd)
 			if writeErr := writeRenderJSON(cmd, renderJSONOutcome{
 				Workspace: workspace,
-				Format:    effectiveFormat,
+				Format:    selection.effectiveFormat,
 				Rendered:  rendered,
 				Error:     err.Error(),
 			}); writeErr != nil {
@@ -75,43 +81,82 @@ func runRender(cmd *cobra.Command, args []string, format string) error {
 	if jsonOutput {
 		return writeRenderJSON(cmd, renderJSONOutcome{
 			Workspace: workspace,
-			Format:    effectiveFormat,
+			Format:    selection.effectiveFormat,
 			Rendered:  rendered,
 		})
 	}
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "rendered %s: %s\n", effectiveFormat, workspace)
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "rendered %s: %s\n", selection.effectiveFormat, workspace)
 	return err
 }
 
-func selectedRenderOptions(format string, themeOverride string) ([]string, string, string, error) {
+type renderSelection struct {
+	formats                 []string
+	effectiveFormat         string
+	excalidrawTheme         string
+	excalidrawExporter      string
+	excalidrawExportCommand string
+	excalidrawExportScale   int
+}
+
+func selectedRenderOptions(format string, themeOverride string, exporterOverride string, exportCommandOverride string, exportScaleOverride int) (renderSelection, error) {
 	format = strings.TrimSpace(format)
 	themeOverride = strings.TrimSpace(themeOverride)
 	if themeOverride != "" && !isExcalidrawTheme(themeOverride) {
-		return nil, "", "", fmt.Errorf("excalidraw theme must be light or dark")
+		return renderSelection{}, fmt.Errorf("excalidraw theme must be light or dark")
 	}
 	cfg, err := config.Load(selectedConfigPath())
 	if err != nil {
-		return nil, "", "", err
+		return renderSelection{}, err
 	}
 	excalidrawTheme := themeOverride
 	if excalidrawTheme == "" {
 		excalidrawTheme = strings.TrimSpace(cfg.ExcalidrawTheme)
 	}
 	if excalidrawTheme != "" && !isExcalidrawTheme(excalidrawTheme) {
-		return nil, "", "", fmt.Errorf("excalidraw theme must be light or dark")
+		return renderSelection{}, fmt.Errorf("excalidraw theme must be light or dark")
+	}
+	excalidrawExporter := strings.TrimSpace(exporterOverride)
+	if excalidrawExporter == "" {
+		excalidrawExporter = strings.TrimSpace(cfg.ExcalidrawExporter)
+	}
+	if excalidrawExporter != "" && !isExcalidrawExporter(excalidrawExporter) {
+		return renderSelection{}, fmt.Errorf("excalidraw exporter must be excalirender or none")
+	}
+	exportCommand := strings.TrimSpace(exportCommandOverride)
+	if exportCommand == "" {
+		exportCommand = strings.TrimSpace(cfg.ExcalidrawExportCommand)
+	}
+	exportScale := exportScaleOverride
+	if exportScale == 0 {
+		exportScale = cfg.ExcalidrawExportScale
+	}
+	if exportScale < 0 {
+		return renderSelection{}, fmt.Errorf("excalidraw export scale must be greater than zero")
+	}
+	selection := renderSelection{
+		excalidrawTheme:         excalidrawTheme,
+		excalidrawExporter:      excalidrawExporter,
+		excalidrawExportCommand: exportCommand,
+		excalidrawExportScale:   exportScale,
 	}
 	if format != "" {
 		formats, err := expandRenderFormats(format)
-		return formats, format, excalidrawTheme, err
+		selection.formats = formats
+		selection.effectiveFormat = format
+		return selection, err
 	}
 
 	if len(cfg.RenderFormats) > 0 {
 		joined := strings.Join(cfg.RenderFormats, ",")
 		formats, err := expandRenderFormats(joined)
-		return formats, strings.Join(formats, ","), excalidrawTheme, err
+		selection.formats = formats
+		selection.effectiveFormat = strings.Join(formats, ",")
+		return selection, err
 	}
 	formats, err := expandRenderFormats("all")
-	return formats, "all", excalidrawTheme, err
+	selection.formats = formats
+	selection.effectiveFormat = "all"
+	return selection, err
 }
 
 func expandRenderFormats(format string) ([]string, error) {
@@ -163,10 +208,19 @@ func isExcalidrawTheme(theme string) bool {
 	}
 }
 
-func renderWorkspace(workspace string, formats []string, excalidrawTheme string, excalidrawCanvasURL string) ([]string, error) {
+func isExcalidrawExporter(exporter string) bool {
+	switch strings.ToLower(exporter) {
+	case "excalirender", "none":
+		return true
+	default:
+		return false
+	}
+}
+
+func renderWorkspace(workspace string, selection renderSelection) ([]string, error) {
 	var rendered []string
-	for _, format := range formats {
-		filename, err := renderWorkspaceFormat(workspace, format, excalidrawTheme, excalidrawCanvasURL)
+	for _, format := range selection.formats {
+		filename, err := renderWorkspaceFormat(workspace, format, selection)
 		if err != nil {
 			return rendered, err
 		}
@@ -175,7 +229,7 @@ func renderWorkspace(workspace string, formats []string, excalidrawTheme string,
 	return rendered, nil
 }
 
-func renderWorkspaceFormat(workspace string, format string, excalidrawTheme string, excalidrawCanvasURL string) (string, error) {
+func renderWorkspaceFormat(workspace string, format string, selection renderSelection) (string, error) {
 	switch format {
 	case "markdown":
 		return arcagent.MarkdownFilename, arcagent.RenderMarkdown(workspace)
@@ -186,13 +240,22 @@ func renderWorkspaceFormat(workspace string, format string, excalidrawTheme stri
 	case "png":
 		return arcagent.PNGFilename, arcagent.RenderPNG(workspace)
 	case "excalidraw":
-		return arcagent.ExcalidrawFilename, arcagent.RenderExcalidrawWithOptions(workspace, arcagent.ExcalidrawRenderOptions{Theme: excalidrawTheme})
+		return arcagent.ExcalidrawFilename, arcagent.RenderExcalidrawWithOptions(workspace, arcagent.ExcalidrawRenderOptions{Theme: selection.excalidrawTheme})
 	case "excalidraw-svg":
-		return arcagent.ExcalidrawSVGFilename, arcagent.RenderExcalidrawSVG(workspace, arcagent.ExcalidrawImageRenderOptions{CanvasURL: excalidrawCanvasURL})
+		return arcagent.ExcalidrawSVGFilename, arcagent.RenderExcalidrawSVG(workspace, excalidrawImageOptions(selection))
 	case "excalidraw-png":
-		return arcagent.ExcalidrawPNGFilename, arcagent.RenderExcalidrawPNG(workspace, arcagent.ExcalidrawImageRenderOptions{CanvasURL: excalidrawCanvasURL})
+		return arcagent.ExcalidrawPNGFilename, arcagent.RenderExcalidrawPNG(workspace, excalidrawImageOptions(selection))
 	default:
 		return "", fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png, all, or a comma list")
+	}
+}
+
+func excalidrawImageOptions(selection renderSelection) arcagent.ExcalidrawImageRenderOptions {
+	return arcagent.ExcalidrawImageRenderOptions{
+		Exporter: selection.excalidrawExporter,
+		Command:  selection.excalidrawExportCommand,
+		Scale:    selection.excalidrawExportScale,
+		Theme:    selection.excalidrawTheme,
 	}
 }
 

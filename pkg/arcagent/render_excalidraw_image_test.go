@@ -1,68 +1,64 @@
 package arcagent
 
 import (
-	"encoding/base64"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestRenderExcalidrawImageSyncsSceneAndExportsPNG(t *testing.T) {
-	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, ExcalidrawFilename), `{
-  "type": "excalidraw",
-  "version": 2,
-  "source": "arc-agent",
-  "elements": [{"id": "a", "type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 50}],
-  "appState": {"theme": "dark"},
-  "files": {}
-}`)
+func TestRenderExcalidrawImageUsesExcalirender(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	command := fakeExcalirender(t)
 
-	var synced bool
-	var exported bool
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/elements/sync":
-			synced = true
-			var body struct {
-				Elements []json.RawMessage `json:"elements"`
-			}
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Fatalf("decoding sync body: %v", err)
-			}
-			if len(body.Elements) != 1 {
-				t.Fatalf("synced elements = %d, want 1", len(body.Elements))
-			}
-			_, _ = w.Write([]byte(`{"success":true}`))
-		case "/api/export/image":
-			exported = true
-			var body struct {
-				Format     string `json:"format"`
-				Background bool   `json:"background"`
-			}
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Fatalf("decoding export body: %v", err)
-			}
-			if body.Format != "png" || !body.Background {
-				t.Fatalf("export body = %+v", body)
-			}
-			data := base64.StdEncoding.EncodeToString([]byte("png-data"))
-			_, _ = w.Write([]byte(`{"success":true,"format":"png","data":"` + data + `"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer server.Close()
-
-	if err := RenderExcalidrawPNG(dir, ExcalidrawImageRenderOptions{CanvasURL: server.URL}); err != nil {
+	if err := RenderExcalidrawPNG(dir, ExcalidrawImageRenderOptions{Command: command, Theme: "dark"}); err != nil {
 		t.Fatalf("rendering excalidraw png: %v", err)
 	}
-	if !synced || !exported {
-		t.Fatalf("synced=%v exported=%v", synced, exported)
+
+	output := readFile(t, filepath.Join(dir, ExcalidrawPNGFilename))
+	if !strings.Contains(output, "format=.png") {
+		t.Fatalf("output = %q", output)
 	}
-	if got := readFile(t, filepath.Join(dir, ExcalidrawPNGFilename)); got != "png-data" {
-		t.Fatalf("png output = %q", got)
+	if !strings.Contains(output, "dark=true") {
+		t.Fatalf("expected dark mode flag in output: %q", output)
 	}
+}
+
+func TestRenderExcalidrawImageCanBeDisabled(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+
+	err := RenderExcalidrawPNG(dir, ExcalidrawImageRenderOptions{Exporter: ExcalidrawExporterNone})
+	if err == nil {
+		t.Fatal("expected disabled exporter error")
+	}
+	if !strings.Contains(err.Error(), "excalidraw image export is disabled") {
+		t.Fatalf("error = %q", err)
+	}
+}
+
+func fakeExcalirender(t *testing.T) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "excalirender")
+	script := `#!/bin/sh
+out=""
+dark="false"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o)
+      shift
+      out="$1"
+      ;;
+    --dark)
+      dark="true"
+      ;;
+  esac
+  shift
+done
+printf 'format=%s dark=%s args=%s\n' "${out##*.}" "$dark" "$*" > "$out"
+`
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing fake excalirender: %v", err)
+	}
+	return path
 }

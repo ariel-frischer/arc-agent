@@ -170,8 +170,23 @@ Optional formats write `diagram.svg`, `diagram.png`, and `diagram.excalidraw`.
 SVG and PNG use `mmdc`; Excalidraw is rendered directly in Go from arc-agent's
 canonical `flowchart LR` Mermaid subset. Set `render_formats` in config to
 change the default render outputs, and set `excalidraw_theme` or
-`--excalidraw-theme` to choose `light` or `dark`. Use `--json` on `render` for
-the rendered output list.
+`--excalidraw-theme` to choose `light` or `dark`.
+
+For Excalidraw PNG/SVG exports, install
+[`excalirender`](https://github.com/JonRC/excalirender) and request
+`excalidraw-png` or `excalidraw-svg`. The exporter is optional; arc-agent only
+requires it when those formats are enabled:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
+arc-agent render designs/bitly --format excalidraw,excalidraw-png,excalidraw-svg
+```
+
+Use `--excalidraw-exporter none` or omit `excalidraw-png`/`excalidraw-svg` from
+`render_formats` to disable image export. Use `--excalidraw-export-command` if
+the `excalirender` binary is not on `PATH`, and `--excalidraw-export-scale` to
+override the default `2x` export scale. Use `--json` on `render` for the
+rendered output list.
 
 ## Troubleshooting
 

@@ -51,66 +51,75 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	AgentPreset      string        `yaml:"agent_preset,omitempty"`
-	AgentCommand     string        `yaml:"agent_command,omitempty"`
-	Model            string        `yaml:"model,omitempty"`
-	RepairModel      string        `yaml:"repair_model,omitempty"`
-	MaxSteps         int           `yaml:"max_steps,omitempty"`
-	MaxRetries       int           `yaml:"max_retries,omitempty"`
-	WorkDir          string        `yaml:"workdir,omitempty"`
-	Timeout          time.Duration `yaml:"-"`
-	DeepDives        bool          `yaml:"deep_dives,omitempty"`
-	OutputDir        string        `yaml:"output_dir,omitempty"`
-	AgentOutput      *bool         `yaml:"agent_output,omitempty"`
-	AgentPermissions string        `yaml:"agent_permissions,omitempty"`
-	AgentReadScope   string        `yaml:"agent_read_scope,omitempty"`
-	AgentWriteScope  string        `yaml:"agent_write_scope,omitempty"`
-	AgentBash        string        `yaml:"agent_bash,omitempty"`
-	AgentWeb         string        `yaml:"agent_web,omitempty"`
-	RenderFormats    []string      `yaml:"render_formats,omitempty"`
-	ExcalidrawTheme  string        `yaml:"excalidraw_theme,omitempty"`
+	AgentPreset             string        `yaml:"agent_preset,omitempty"`
+	AgentCommand            string        `yaml:"agent_command,omitempty"`
+	Model                   string        `yaml:"model,omitempty"`
+	RepairModel             string        `yaml:"repair_model,omitempty"`
+	MaxSteps                int           `yaml:"max_steps,omitempty"`
+	MaxRetries              int           `yaml:"max_retries,omitempty"`
+	WorkDir                 string        `yaml:"workdir,omitempty"`
+	Timeout                 time.Duration `yaml:"-"`
+	DeepDives               bool          `yaml:"deep_dives,omitempty"`
+	OutputDir               string        `yaml:"output_dir,omitempty"`
+	AgentOutput             *bool         `yaml:"agent_output,omitempty"`
+	AgentPermissions        string        `yaml:"agent_permissions,omitempty"`
+	AgentReadScope          string        `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope         string        `yaml:"agent_write_scope,omitempty"`
+	AgentBash               string        `yaml:"agent_bash,omitempty"`
+	AgentWeb                string        `yaml:"agent_web,omitempty"`
+	RenderFormats           []string      `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme         string        `yaml:"excalidraw_theme,omitempty"`
+	ExcalidrawExporter      string        `yaml:"excalidraw_exporter,omitempty"`
+	ExcalidrawExportCommand string        `yaml:"excalidraw_export_command,omitempty"`
+	ExcalidrawExportScale   int           `yaml:"excalidraw_export_scale,omitempty"`
 }
 
 type configYAML struct {
-	AgentPreset      string   `yaml:"agent_preset,omitempty"`
-	AgentCommand     string   `yaml:"agent_command,omitempty"`
-	Model            string   `yaml:"model,omitempty"`
-	RepairModel      string   `yaml:"repair_model,omitempty"`
-	MaxSteps         int      `yaml:"max_steps,omitempty"`
-	MaxRetries       int      `yaml:"max_retries,omitempty"`
-	WorkDir          string   `yaml:"workdir,omitempty"`
-	Timeout          string   `yaml:"timeout,omitempty"`
-	DeepDives        bool     `yaml:"deep_dives,omitempty"`
-	OutputDir        string   `yaml:"output_dir,omitempty"`
-	AgentOutput      *bool    `yaml:"agent_output,omitempty"`
-	AgentPermissions string   `yaml:"agent_permissions,omitempty"`
-	AgentReadScope   string   `yaml:"agent_read_scope,omitempty"`
-	AgentWriteScope  string   `yaml:"agent_write_scope,omitempty"`
-	AgentBash        string   `yaml:"agent_bash,omitempty"`
-	AgentWeb         string   `yaml:"agent_web,omitempty"`
-	RenderFormats    []string `yaml:"render_formats,omitempty"`
-	ExcalidrawTheme  string   `yaml:"excalidraw_theme,omitempty"`
+	AgentPreset             string   `yaml:"agent_preset,omitempty"`
+	AgentCommand            string   `yaml:"agent_command,omitempty"`
+	Model                   string   `yaml:"model,omitempty"`
+	RepairModel             string   `yaml:"repair_model,omitempty"`
+	MaxSteps                int      `yaml:"max_steps,omitempty"`
+	MaxRetries              int      `yaml:"max_retries,omitempty"`
+	WorkDir                 string   `yaml:"workdir,omitempty"`
+	Timeout                 string   `yaml:"timeout,omitempty"`
+	DeepDives               bool     `yaml:"deep_dives,omitempty"`
+	OutputDir               string   `yaml:"output_dir,omitempty"`
+	AgentOutput             *bool    `yaml:"agent_output,omitempty"`
+	AgentPermissions        string   `yaml:"agent_permissions,omitempty"`
+	AgentReadScope          string   `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope         string   `yaml:"agent_write_scope,omitempty"`
+	AgentBash               string   `yaml:"agent_bash,omitempty"`
+	AgentWeb                string   `yaml:"agent_web,omitempty"`
+	RenderFormats           []string `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme         string   `yaml:"excalidraw_theme,omitempty"`
+	ExcalidrawExporter      string   `yaml:"excalidraw_exporter,omitempty"`
+	ExcalidrawExportCommand string   `yaml:"excalidraw_export_command,omitempty"`
+	ExcalidrawExportScale   int      `yaml:"excalidraw_export_scale,omitempty"`
 }
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
-		AgentPreset:      c.AgentPreset,
-		AgentCommand:     c.AgentCommand,
-		Model:            c.Model,
-		RepairModel:      c.RepairModel,
-		MaxSteps:         c.MaxSteps,
-		MaxRetries:       c.MaxRetries,
-		WorkDir:          c.WorkDir,
-		DeepDives:        c.DeepDives,
-		OutputDir:        c.OutputDir,
-		AgentOutput:      c.AgentOutput,
-		AgentPermissions: c.AgentPermissions,
-		AgentReadScope:   c.AgentReadScope,
-		AgentWriteScope:  c.AgentWriteScope,
-		AgentBash:        c.AgentBash,
-		AgentWeb:         c.AgentWeb,
-		RenderFormats:    c.RenderFormats,
-		ExcalidrawTheme:  c.ExcalidrawTheme,
+		AgentPreset:             c.AgentPreset,
+		AgentCommand:            c.AgentCommand,
+		Model:                   c.Model,
+		RepairModel:             c.RepairModel,
+		MaxSteps:                c.MaxSteps,
+		MaxRetries:              c.MaxRetries,
+		WorkDir:                 c.WorkDir,
+		DeepDives:               c.DeepDives,
+		OutputDir:               c.OutputDir,
+		AgentOutput:             c.AgentOutput,
+		AgentPermissions:        c.AgentPermissions,
+		AgentReadScope:          c.AgentReadScope,
+		AgentWriteScope:         c.AgentWriteScope,
+		AgentBash:               c.AgentBash,
+		AgentWeb:                c.AgentWeb,
+		RenderFormats:           c.RenderFormats,
+		ExcalidrawTheme:         c.ExcalidrawTheme,
+		ExcalidrawExporter:      c.ExcalidrawExporter,
+		ExcalidrawExportCommand: c.ExcalidrawExportCommand,
+		ExcalidrawExportScale:   c.ExcalidrawExportScale,
 	}
 	if c.Timeout > 0 {
 		out.Timeout = c.Timeout.String()
@@ -141,6 +150,9 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.AgentWeb = raw.AgentWeb
 	c.RenderFormats = raw.RenderFormats
 	c.ExcalidrawTheme = raw.ExcalidrawTheme
+	c.ExcalidrawExporter = raw.ExcalidrawExporter
+	c.ExcalidrawExportCommand = raw.ExcalidrawExportCommand
+	c.ExcalidrawExportScale = raw.ExcalidrawExportScale
 	if timeout := strings.TrimSpace(raw.Timeout); timeout != "" {
 		parsed, err := time.ParseDuration(timeout)
 		if err != nil {

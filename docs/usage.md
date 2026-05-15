@@ -171,6 +171,8 @@ Formats:
 | `svg` | `diagram.svg` rendered with `mmdc` |
 | `png` | `diagram.png` rendered with `mmdc` |
 | `excalidraw` | `diagram.excalidraw` rendered directly from the canonical Mermaid subset |
+| `excalidraw-svg` | `diagram.excalidraw.svg` exported from `diagram.excalidraw` with `excalirender` |
+| `excalidraw-png` | `diagram.excalidraw.png` exported from `diagram.excalidraw` with `excalirender` |
 | `all` | Both outputs. |
 
 Use comma-separated formats to render multiple optional outputs in one command.
@@ -178,6 +180,35 @@ Set `render_formats` in config to change what `arc-agent render <workspace>`
 writes by default. Set `excalidraw_theme: dark` in config, or pass
 `--excalidraw-theme dark`, to render dark Excalidraw scenes. Use `--json` to
 emit the workspace, effective format, and rendered file list.
+
+Excalidraw image export is optional and uses
+[`excalirender`](https://github.com/JonRC/excalirender). Install it when you
+want `excalidraw-png` or `excalidraw-svg` outputs:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
+arc-agent render designs/bitly --format excalidraw,excalidraw-png,excalidraw-svg
+```
+
+To auto-run Excalidraw image export by default, include the image formats in
+config:
+
+```yaml
+render_formats:
+  - markdown
+  - mermaid
+  - excalidraw
+  - excalidraw-png
+  - excalidraw-svg
+excalidraw_theme: dark
+excalidraw_exporter: excalirender
+excalidraw_export_scale: 2
+```
+
+Disable image export by omitting `excalidraw-png`/`excalidraw-svg` from
+`render_formats`, or pass `--excalidraw-exporter none` to reject those formats
+explicitly. Use `--excalidraw-export-command /path/to/excalirender` when the
+binary is not on `PATH`.
 
 Rendered files are derived from validated YAML, so stale rendered output cannot
 block regeneration.
