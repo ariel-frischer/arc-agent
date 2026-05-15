@@ -125,6 +125,37 @@ referenced_components:
 	assertInvalidResult(t, report, DiagramFilename, "unknown_reference", "Missing Component")
 }
 
+func TestValidateWorkspaceRejectsInvalidRenderedMermaidFile(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	writeFile(t, filepath.Join(dir, MermaidFilename), `flowchart LR
+  Client -->|5 Request redirect /{code}| LB
+  LB --> Redirect Service
+`)
+
+	report, err := ValidateWorkspace(dir)
+	if err != nil {
+		t.Fatalf("validating workspace: %v", err)
+	}
+
+	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
+}
+
+func TestValidateWorkspaceSourcesIgnoresStaleRenderedMermaidFile(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	writeFile(t, filepath.Join(dir, MermaidFilename), `flowchart LR
+  Client -->|5 Request redirect /{code}| LB
+  LB --> Redirect Service
+`)
+
+	report, err := ValidateWorkspaceSources(dir)
+	if err != nil {
+		t.Fatalf("validating workspace sources: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("expected source workspace to be valid, got %#v", report.Results)
+	}
+}
+
 func copyWorkspace(t *testing.T, source string) string {
 	t.Helper()
 

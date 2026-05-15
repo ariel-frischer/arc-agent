@@ -3,6 +3,7 @@ package arcagent
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -61,6 +62,16 @@ func ValidateFile(path string) (ValidationReport, error) {
 
 // ValidateWorkspace validates all MVP YAML artifacts and cross-artifact references.
 func ValidateWorkspace(path string) (ValidationReport, error) {
+	return validateWorkspace(path, true)
+}
+
+// ValidateWorkspaceSources validates MVP YAML artifacts and cross-artifact references.
+// It intentionally ignores rendered outputs so stale generated files cannot block regeneration.
+func ValidateWorkspaceSources(path string) (ValidationReport, error) {
+	return validateWorkspace(path, false)
+}
+
+func validateWorkspace(path string, includeRendered bool) (ValidationReport, error) {
 	report := ValidationReport{}
 	workspace, err := loadWorkspace(path, &report)
 	if err != nil {
@@ -69,6 +80,9 @@ func ValidateWorkspace(path string) (ValidationReport, error) {
 	if report.Valid() {
 		validateWorkspaceManifest(workspace.Manifest, &report)
 		validateWorkspaceReferences(workspace, &report)
+		if includeRendered {
+			validateRenderedMermaid(path, &report)
+		}
 	}
 	if report.Valid() {
 		report.addPass(filepath.Base(path))
@@ -94,6 +108,19 @@ func loadWorkspace(path string, report *ValidationReport) (workspaceArtifacts, e
 		}
 	}
 	return workspace, nil
+}
+
+func validateRenderedMermaid(workspacePath string, report *ValidationReport) {
+	path := filepath.Join(workspacePath, MermaidFilename)
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		report.addFail(MermaidFilename, "read_file", fmt.Sprintf("reading rendered Mermaid: %v", err))
+		return
+	}
+	validateMermaidSyntax(MermaidFilename, string(data), report)
 }
 
 func loadWorkspaceArtifact(root string, artifact string, workspace *workspaceArtifacts, report *ValidationReport) error {
@@ -153,6 +180,8 @@ func validateArtifact(path string, artifact string, data []byte, report *Validat
 	case DiagramFilename:
 		var item DiagramArtifact
 		decodeYAML(artifact, data, &item, report, func() { validateDiagram(artifact, item, report) })
+	case MermaidFilename:
+		validateMermaidSyntax(artifact, string(data), report)
 	default:
 		report.addFail(artifact, "artifact_type", fmt.Sprintf("unsupported artifact filename %q from %s", artifact, path))
 	}
@@ -310,6 +339,42 @@ func validateDiagram(artifact string, item DiagramArtifact, report *ValidationRe
 	requireSchemaVersion(report, artifact, item.SchemaVersion)
 	requireString(report, artifact, "mermaid", item.Mermaid)
 	requireMinCount(report, artifact, "referenced_components", len(item.ReferencedComponents), 1)
+	validateMermaidSyntax(artifact, item.Mermaid, report)
+}
+
+func validateMermaidSyntax(artifact string, mermaid string, report *ValidationReport) {
+	if strings.TrimSpace(mermaid) == "" {
+		return
+	}
+	if _, err := exec.LookPath("mmdc"); err != nil {
+		report.addFail(artifact, "mermaid_validator", "mmdc not found in PATH; install @mermaid-js/mermaid-cli")
+		return
+	}
+
+	dir, err := os.MkdirTemp("", "arc-agent-mermaid-*")
+	if err != nil {
+		report.addFail(artifact, "mermaid_validator", fmt.Sprintf("creating temp dir: %v", err))
+		return
+	}
+	defer func() {
+		_ = os.RemoveAll(dir)
+	}()
+
+	input := filepath.Join(dir, "diagram.mmd")
+	output := filepath.Join(dir, "diagram.svg")
+	if err := os.WriteFile(input, []byte(strings.TrimSpace(mermaid)+"\n"), 0o600); err != nil {
+		report.addFail(artifact, "mermaid_validator", fmt.Sprintf("writing temp mermaid file: %v", err))
+		return
+	}
+
+	out, err := exec.Command("mmdc", "-q", "-i", input, "-o", output).CombinedOutput()
+	if err != nil {
+		message := strings.TrimSpace(string(out))
+		if message == "" {
+			message = err.Error()
+		}
+		report.addFail(artifact, "mermaid_syntax", message)
+	}
 }
 
 func validateWorkspaceManifest(workspace Manifest, report *ValidationReport) {

@@ -29,6 +29,12 @@ cd arc-agent
 make build    # Binary at bin/arc-agent
 ```
 
+Mermaid syntax validation requires `mmdc` from Mermaid CLI:
+
+```bash
+npm install -g @mermaid-js/mermaid-cli
+```
+
 ## Usage
 
 ```bash
@@ -53,9 +59,11 @@ Each run injects a prompt-level step budget. The current default is 8 steps.
 
 `arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design
 stage as a separate non-interactive OpenCode session. Each generated YAML
-artifact is validated by the CLI before the next stage starts. Invalid stage
-output gets one repair attempt by default, using the validation errors as repair
-context.
+artifact is validated by the CLI before the next stage starts, and each stage
+prompt instructs the agent to run `arc-agent validate <artifact>` before
+claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid
+stage output gets one repair attempt by default, using the validation errors as
+repair context.
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly"
@@ -88,11 +96,13 @@ arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --from-sta
 ## Validate and Render
 
 Validate either a single YAML artifact or a complete design workspace without
-starting an agent:
+starting an agent. `diagram.mmd` and `06-diagram.yaml` Mermaid blocks are parsed
+with `mmdc` so syntax errors are caught before completion:
 
 ```bash
 arc-agent validate designs/bitly
 arc-agent validate designs/bitly/03-api.yaml
+arc-agent validate designs/bitly/diagram.mmd
 ```
 
 Validation failures name the affected artifact, violated rule, and actionable

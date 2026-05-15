@@ -24,6 +24,9 @@ Agentic system design CLI that generates validated architecture docs and Mermaid
 
 ```bash
 arc-agent --help              # Show available commands
+arc-agent new "prompt"        # Generate a validated design workspace
+arc-agent validate <path>     # Validate YAML/schema/references and Mermaid syntax
+arc-agent render <workspace>  # Render DESIGN.md and diagram.mmd
 arc-agent agent doctor        # Check OpenCode runtime
 arc-agent agent run "prompt"  # Run one non-interactive OpenCode session
 arc-agent version             # Show version info
@@ -31,6 +34,7 @@ arc-agent completion bash     # Shell completion: bash|zsh|fish|powershell
 ```
 
 Default runtime: `opencode run -m opencode/minimax-m2.5-free`.
+Mermaid validation uses `mmdc` from `@mermaid-js/mermaid-cli`.
 
 ## Library Usage
 

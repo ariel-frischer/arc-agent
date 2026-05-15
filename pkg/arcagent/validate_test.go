@@ -145,6 +145,38 @@ problem: "broken
 	assertInvalidResult(t, report, RequirementsFilename, "yaml_syntax", "cannot parse")
 }
 
+func TestValidateFileRejectsInvalidMermaidSyntax(t *testing.T) {
+	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
+mermaid: |
+  flowchart LR
+    Client -->|5 Request redirect /{code}| LB
+    LB --> Redirect Service
+referenced_components:
+  - Redirect Service
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, DiagramFilename, "mermaid_syntax", "Parse error")
+}
+
+func TestValidateFileRejectsInvalidMermaidFile(t *testing.T) {
+	path := writeTestArtifact(t, MermaidFilename, `flowchart LR
+  Client -->|5 Request redirect /{code}| LB
+  LB --> Redirect Service
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, MermaidFilename, "mermaid_syntax", "Parse error")
+}
+
 func writeTestArtifact(t *testing.T, name string, content string) string {
 	t.Helper()
 

@@ -94,9 +94,27 @@ durability: Replicate durable storage.
 
 	assertContains(t, prompt, "Design a test system")
 	assertContains(t, prompt, "Write ONLY `02-entities.yaml`")
+	assertContains(t, prompt, "arc-agent validate 02-entities.yaml")
 	assertContains(t, prompt, "Use at most 6 agent steps")
 	assertContains(t, prompt, "--- 01-requirements.yaml ---")
 	assertContains(t, prompt, "schema_version: \"1.0\"")
+}
+
+func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
+	prompt, err := RenderStagePrompt(mustStage(t, StageDiagram), PromptOptions{
+		Workspace:  filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
+		UserPrompt: "Design a URL shortener like Bitly",
+		MaxSteps:   8,
+	})
+	if err != nil {
+		t.Fatalf("rendering diagram prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "mmdc -q -i")
+	assertContains(t, prompt, "arc-agent validate 06-diagram.yaml")
+	assertContains(t, prompt, "Fix all Mermaid parse errors")
+	assertContains(t, prompt, "Node IDs must use only letters, numbers, and underscores")
+	assertContains(t, prompt, "Do not put raw paths like `/{code}` in edge")
 }
 
 func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
@@ -118,6 +136,17 @@ func TestDryRunStringIncludesExecutionSettings(t *testing.T) {
 	assertContains(t, out, "max_retries: 1")
 	assertContains(t, out, "requirements -> 01-requirements.yaml")
 	assertContains(t, out, "depends_on: manifest")
+}
+
+func mustStage(t *testing.T, name StageName) StageDefinition {
+	t.Helper()
+	for _, stage := range DefaultStages() {
+		if stage.Name == name {
+			return stage
+		}
+	}
+	t.Fatalf("stage %q not found", name)
+	return StageDefinition{}
 }
 
 func stageNames(stages []StageDefinition) []StageName {

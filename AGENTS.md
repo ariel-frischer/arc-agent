@@ -17,6 +17,7 @@ make lint           # Run linters (golangci-lint)
 make format         # Format code (gofumpt)
 arc-agent agent doctor # Check OpenCode runtime
 arc-agent agent run "prompt" # Run one non-interactive OpenCode session
+arc-agent validate designs/bitly # Validate YAML/schema/references and Mermaid syntax
 ```
 
 ## Architecture
@@ -40,6 +41,7 @@ assets/               # Demo content (GIFs, screenshots)
 - cobra — CLI framework
 - goreleaser — release automation
 - chlog — changelog management
+- mmdc — Mermaid syntax validation through `@mermaid-js/mermaid-cli`
 
 ## Coding Standards
 

@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
+- Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion
 
 ## [0.0.1] - 2026-01-01
 

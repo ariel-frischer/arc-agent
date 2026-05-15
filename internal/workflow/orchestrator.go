@@ -221,7 +221,7 @@ func validateAcceptedStage(workspace string, stage StageDefinition) error {
 	if stage.Name != StageDiagram {
 		return nil
 	}
-	report, err := arcagent.ValidateWorkspace(workspace)
+	report, err := arcagent.ValidateWorkspaceSources(workspace)
 	if err != nil {
 		return fmt.Errorf("validating workspace: %w", err)
 	}

@@ -65,7 +65,11 @@ Current CLI checks:
 ```bash
 arc-agent agent doctor
 arc-agent agent run --dry-run --max-steps 3 "Design a URL shortener like Bitly"
+arc-agent validate designs/bitly
+arc-agent validate designs/bitly/diagram.mmd
 ```
+
+Mermaid validation requires `mmdc` from `@mermaid-js/mermaid-cli`.
 
 Default settings:
 
@@ -103,9 +107,12 @@ Validate one file or a whole design directory.
 ```bash
 arc-agent validate designs/bitly
 arc-agent validate designs/bitly/01-requirements.yaml
+arc-agent validate designs/bitly/diagram.mmd
 ```
 
-Validation should be deterministic and not call an agent.
+Validation should be deterministic and not call an agent. YAML artifacts are
+checked for syntax, schema rules, and cross-stage references. Mermaid blocks in
+`06-diagram.yaml` and rendered `diagram.mmd` files are parsed with `mmdc`.
 
 ### `arc-agent render`
 
@@ -137,7 +144,8 @@ Keep these as low-level primitives for debugging workflow sessions.
 ## Workflow Stages
 
 Each stage runs as a separate non-interactive OpenCode session. The stage must
-write one YAML artifact, then `arc-agent` validates it before proceeding.
+write one YAML artifact, run `arc-agent validate <artifact>` itself, and then
+`arc-agent` validates the artifact again before proceeding.
 
 | Order | Stage | Output | Depends On |
 |---:|---|---|---|
@@ -158,10 +166,11 @@ For each stage:
 2. Run one OpenCode session with the configured model and step budget.
 3. Require the expected YAML file to exist.
 4. Validate YAML syntax and schema.
-5. Validate cross-stage references where applicable.
-6. If valid, mark the stage complete and continue.
-7. If invalid, run one repair prompt with validation errors.
-8. If still invalid, stop with actionable errors.
+5. Validate Mermaid syntax with `mmdc` for diagram artifacts and `.mmd` files.
+6. Validate cross-stage references where applicable.
+7. If valid, mark the stage complete and continue.
+8. If invalid, run one repair prompt with validation errors.
+9. If still invalid, stop with actionable errors.
 
 The agent should never decide whether output is valid. The CLI owns validation.
 
@@ -323,7 +332,7 @@ Validation rules:
 | api | endpoint methods/paths valid, grouped by FR IDs, return shapes present. |
 | high-level design | all FRs covered, each has Bad/Good/Great, components referenced. |
 | deep dives | 2-3 items, each maps to NFR or identified bottleneck. |
-| diagram | Mermaid present, references known components, valid fenced output renderable. |
+| diagram | Mermaid present, `mmdc` parse succeeds, references known components, valid fenced output renderable. |
 
 ## Resume and State
 

@@ -34,7 +34,7 @@ func RenderMermaid(workspacePath string) error {
 }
 
 func loadRenderableWorkspace(workspacePath string) (workspaceArtifacts, error) {
-	report, err := ValidateWorkspace(workspacePath)
+	report, err := ValidateWorkspaceSources(workspacePath)
 	if err != nil {
 		return workspaceArtifacts{}, fmt.Errorf("validating workspace: %w", err)
 	}

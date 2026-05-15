@@ -9,7 +9,8 @@ versions:
             - Prompt and repair-contract hardening from a real Bitly-style OpenCode MVP run.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
+            - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion
     0.0.1:
-        date: "2026-01-01"
+        date: 2026-01-01
         added:
             - Initial project scaffolding

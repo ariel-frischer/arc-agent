@@ -98,6 +98,9 @@ func diagramContract() string {
 	return `Generate 06-diagram.yaml with schema_version, mermaid, referenced_components, and optional notes.
 mermaid is required and must be a YAML block scalar containing Mermaid syntax, usually flowchart LR.
 Do not use diagram, ASCII art, connections, or prose diagrams.
+Node IDs must use only letters, numbers, and underscores. Put display text in brackets, like RedirectService[Redirect Service].
+Edge labels must be plain text. Do not put raw paths like /{code}, braces, pipes, slashes, or angle brackets in edge labels.
+Before finishing, write the Mermaid block to a temporary .mmd file and run mmdc -q -i <temp>.mmd -o <temp>.svg. Fix all Mermaid parse errors before finishing.
 referenced_components must only list component names from 04-high-level-design.yaml, not data stores or Mermaid-only node labels.
 notes, if present, must be a list of strings.`
 }
