@@ -6,7 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/fatih/color"
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
@@ -81,14 +83,24 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 		return err
 	}
 
+	out := outputWriter(opts.Output)
 	for _, stage := range runnableStages(plan, decision) {
 		if plan.AgentOutput {
-			if _, err := fmt.Fprintf(outputWriter(opts.Output), "stage: %s -> %s\n", stage.Name, stage.ArtifactPath); err != nil {
+			if err := printStageStart(out, stage); err != nil {
 				return err
 			}
 		}
 		if err := runStage(ctx, plan, runner, stage, &manifest); err != nil {
+			err = fmt.Errorf("stage %s failed (%s): %w", stage.Name, stage.ArtifactPath, err)
+			if plan.AgentOutput {
+				_ = printStageFailed(out, stage, err)
+			}
 			return err
+		}
+		if plan.AgentOutput {
+			if err := printStageComplete(out, stage); err != nil {
+				return err
+			}
 		}
 	}
 	return renderCompletedWorkspace(plan.Workspace)
@@ -270,6 +282,28 @@ func printResumeDecision(w io.Writer, decision resumeDecision) error {
 	}
 	_, err := fmt.Fprintf(w, "resume: %s (%s)\n", decision.startStage, decision.reason)
 	return err
+}
+
+func printStageStart(w io.Writer, stage StageDefinition) error {
+	if _, err := fmt.Fprintln(w, color.New(color.Faint).Sprint(strings.Repeat("─", 40))); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(w, "%s %s -> %s\n", workflowStatus(color.FgCyan, "RUN"), stage.Name, stage.ArtifactPath)
+	return err
+}
+
+func printStageComplete(w io.Writer, stage StageDefinition) error {
+	_, err := fmt.Fprintf(w, "%s %s\n", workflowStatus(color.FgGreen, "OK"), stage.Name)
+	return err
+}
+
+func printStageFailed(w io.Writer, stage StageDefinition, stageErr error) error {
+	_, err := fmt.Fprintf(w, "%s %s: %v\n", workflowStatus(color.FgRed, "FAIL"), stage.Name, stageErr)
+	return err
+}
+
+func workflowStatus(attribute color.Attribute, label string) string {
+	return color.New(attribute, color.Bold).Sprint(label)
 }
 
 func runStage(

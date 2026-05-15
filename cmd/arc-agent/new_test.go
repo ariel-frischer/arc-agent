@@ -89,6 +89,12 @@ func TestNewCommandRegistersExpectedFlags(t *testing.T) {
 	}
 }
 
+func TestNewCommandSuppressesUsageForRuntimeErrors(t *testing.T) {
+	if !newCmd.SilenceUsage {
+		t.Fatal("new command should suppress usage for workflow/runtime errors")
+	}
+}
+
 func TestNewCommandPreservesAgentCommands(t *testing.T) {
 	for _, args := range [][]string{{"agent", "doctor"}, {"agent", "run"}, {"new"}} {
 		cmd, _, err := rootCmd.Find(args)

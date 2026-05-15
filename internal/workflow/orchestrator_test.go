@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fatih/color"
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
@@ -97,6 +98,56 @@ func TestOrchestratorCanDisableAgentOutput(t *testing.T) {
 	}
 }
 
+func TestOrchestratorPrintsStageDividersAndColoredStatus(t *testing.T) {
+	previousNoColor := color.NoColor
+	previousNoColorEnv, hadNoColorEnv := os.LookupEnv("NO_COLOR")
+	color.NoColor = false
+	if err := os.Unsetenv("NO_COLOR"); err != nil {
+		t.Fatalf("unsetting NO_COLOR: %v", err)
+	}
+	t.Cleanup(func() {
+		color.NoColor = previousNoColor
+		if hadNoColorEnv {
+			_ = os.Setenv("NO_COLOR", previousNoColorEnv)
+			return
+		}
+		_ = os.Unsetenv("NO_COLOR")
+	})
+
+	dir := t.TempDir()
+	source := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	fake := &fakeAgent{
+		workspace: dir,
+		fixtures: map[string]string{
+			arcagent.RequirementsFilename:    filepath.Join(source, arcagent.RequirementsFilename),
+			arcagent.EntitiesFilename:        filepath.Join(source, arcagent.EntitiesFilename),
+			arcagent.APIFilename:             filepath.Join(source, arcagent.APIFilename),
+			arcagent.HighLevelDesignFilename: filepath.Join(source, arcagent.HighLevelDesignFilename),
+			arcagent.DiagramFilename:         filepath.Join(source, arcagent.DiagramFilename),
+		},
+	}
+	plan, err := Plan(PlanOptions{
+		Prompt: "Design a URL shortener like Bitly",
+		Out:    dir,
+	})
+	if err != nil {
+		t.Fatalf("planning workflow: %v", err)
+	}
+
+	var out bytes.Buffer
+	if err := Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test", Output: &out}); err != nil {
+		t.Fatalf("running workflow: %v", err)
+	}
+
+	output := out.String()
+	assertContains(t, output, "────────────────────────────────────────")
+	assertContains(t, output, "requirements")
+	assertContains(t, output, "01-requirements.yaml")
+	assertContains(t, output, "\x1b[")
+	assertContains(t, output, "RUN")
+	assertContains(t, output, "OK")
+}
+
 func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
 	dir := t.TempDir()
 	fake := &fakeAgent{
@@ -113,6 +164,9 @@ func TestOrchestratorStopsAfterInvalidStage(t *testing.T) {
 	err = Run(context.Background(), plan, RunOptions{Runner: fake, ToolVersion: "test"})
 	if err == nil {
 		t.Fatal("expected invalid stage error")
+	}
+	if !strings.Contains(err.Error(), "stage requirements failed (01-requirements.yaml)") {
+		t.Fatalf("error %q does not identify failed stage and artifact", err)
 	}
 	if len(fake.calls) != 1 {
 		t.Fatalf("agent calls = %d, want 1", len(fake.calls))

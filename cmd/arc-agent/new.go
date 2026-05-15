@@ -13,10 +13,11 @@ import (
 )
 
 var newCmd = &cobra.Command{
-	Use:   "new <prompt>",
-	Short: "Create a design workflow workspace",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runNew,
+	Use:          "new <prompt>",
+	Short:        "Create a design workflow workspace",
+	Args:         cobra.ExactArgs(1),
+	SilenceUsage: true,
+	RunE:         runNew,
 }
 
 var newOptions = struct {
