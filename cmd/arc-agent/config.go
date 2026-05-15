@@ -63,13 +63,16 @@ func runConfigInit(cmd *cobra.Command, args []string) error {
 	content := `# arc-agent configuration
 # All fields are optional. CLI flags always override these values.
 
-# Default agent runtime. Currently supported: opencode.
+# Default agent runtime. Supported: opencode, codex, claude.
+agent: opencode
+
+# Deprecated alias accepted when agent is omitted.
 agent_preset: opencode
 
-# OpenCode-compatible executable to run.
+# Provider executable or compatible wrapper to run.
 agent_command: opencode
 
-# Default free OpenCode model for non-interactive agent sessions.
+# Default model for non-interactive agent sessions.
 model: opencode/minimax-m2.5-free
 
 # Optional model for validation repair attempts. Defaults to model when omitted.
@@ -96,7 +99,7 @@ output_dir: designs
 # Render diagram.excalidraw and diagram.excalidraw.png after arc-agent new completes.
 new_render_excalidraw: false
 
-# Stream OpenCode stdout/stderr while workflow stages run. Set false for quiet runs.
+# Stream provider stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true
 
 # Default render outputs when arc-agent render is called without --format.

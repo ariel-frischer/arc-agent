@@ -8,7 +8,10 @@ import (
 )
 
 func TestOpenCodeBuildCommandDefaults(t *testing.T) {
-	cmd := NewOpenCode().BuildCommand(context.Background(), "design a cache", RunOptions{})
+	cmd, err := NewOpenCode().BuildCommand(context.Background(), "design a cache", RunOptions{})
+	if err != nil {
+		t.Fatalf("BuildCommand() error = %v", err)
+	}
 
 	wantArgs := []string{"opencode", "run", "-m", DefaultModel}
 	if !reflect.DeepEqual(cmd.Args[:4], wantArgs) {
@@ -35,13 +38,16 @@ func TestOpenCodeBuildCommandOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolving access policy: %v", err)
 	}
-	cmd := NewOpenCode().BuildCommand(context.Background(), "hello", RunOptions{
+	cmd, err := NewOpenCode().BuildCommand(context.Background(), "hello", RunOptions{
 		Model:        "opencode/big-pickle",
 		WorkDir:      "/tmp/example",
 		Quiet:        true,
 		MaxSteps:     3,
 		AccessPolicy: policy,
 	})
+	if err != nil {
+		t.Fatalf("BuildCommand() error = %v", err)
+	}
 
 	wantArgs := []string{"opencode", "run", "--dir", "/tmp/example", "-m", "opencode/big-pickle"}
 	if !reflect.DeepEqual(cmd.Args[:6], wantArgs) {

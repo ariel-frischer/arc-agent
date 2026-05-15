@@ -5,25 +5,31 @@ validating, and rendering system design workspaces.
 
 ## Prerequisites
 
-`arc-agent new` shells out to OpenCode in non-interactive run mode:
+`arc-agent new` shells out to a provider CLI in non-interactive mode. The
+default provider is OpenCode:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-Install OpenCode and verify the configured model before running a full workflow:
+Supported providers are `opencode`, `codex`, and `claude`. Codex uses
+`codex exec`; Claude Code uses `claude -p`.
+
+Install the selected provider CLI and verify the configured model before
+running a full workflow:
 
 ```bash
 arc-agent agent doctor
 ```
 
-If you need to run OpenCode through a wrapper, set `agent_command` in config or
+Use `--agent opencode|codex|claude` or config `agent:` to select a provider. If
+you need to run the provider through a wrapper, set `agent_command` in config or
 set `ARC_AGENT_COMMAND`. The same command is used by `agent doctor`,
 `agent run`, and `arc-agent new`.
 
-Workflow generation passes per-run OpenCode permissions through
-`OPENCODE_CONFIG_CONTENT`; it does not write `opencode.json` into generated
-workspaces.
+Workflow generation maps permission profiles onto provider flags. OpenCode also
+receives per-run permissions through `OPENCODE_CONFIG_CONTENT`; it does not
+write `opencode.json` into generated workspaces.
 
 Mermaid syntax validation uses `mmdc` from Mermaid CLI. Install it when you want
 `arc-agent validate` and workflow stages to catch Mermaid parse errors:
@@ -52,12 +58,13 @@ Useful generation flags:
 | Flag | Default | Purpose |
 |---|---:|---|
 | `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
-| `--model` | config or `opencode/minimax-m2.5-free` | OpenCode model. |
-| `--repair-model` | config `repair_model` or effective `--model` | OpenCode model for validation repair attempts. |
+| `--agent` | config or `opencode` | Provider: `opencode`, `codex`, or `claude`. |
+| `--model` | config or `opencode/minimax-m2.5-free` | Provider model. |
+| `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
 | `--max-retries` | config or `2` | Repair attempts after validation failure. |
 | `--deep-dives` | config or `false` | Include `05-deep-dives.yaml` before the diagram stage. |
-| `--agent-output` | config or `true` | Stream OpenCode stdout and stderr. |
+| `--agent-output` | config or `true` | Stream provider stdout and stderr. |
 | `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
 | `--timeout` | config or `30m` | Maximum total workflow runtime. |
 | `--agent-permissions` | config or `restricted` | Permission profile: `restricted`, `workspace`, or `full`. |
@@ -238,11 +245,12 @@ block regeneration.
 
 ## Troubleshooting
 
-Use the low-level agent command to isolate OpenCode issues:
+Use the low-level agent command to isolate provider issues:
 
 ```bash
 arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
+arc-agent agent run "Design a URL shortener like Bitly" --dry-run --agent codex
 arc-agent agent run "Design a URL shortener like Bitly" --max-steps 3
 ```
 
@@ -261,6 +269,8 @@ If a workflow stops after repair is exhausted:
 For configuration defaults, edit `~/.config/arc-agent/config.yaml`:
 
 ```yaml
+agent: opencode
+# Deprecated alias still accepted when agent is omitted.
 agent_preset: opencode
 agent_command: opencode
 model: opencode/minimax-m2.5-free
@@ -283,7 +293,8 @@ agent_web: deny
 To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or
 pass `--config /path/to/config.yaml` before the subcommand. The CLI flag wins
 over `ARC_AGENT_CONFIG`, which wins over the default path. To override only the
-executable, set `ARC_AGENT_COMMAND=/path/to/opencode-wrapper`.
+provider, set `ARC_AGENT_AGENT=codex` or `agent: codex`. To override only the
+executable, set `ARC_AGENT_COMMAND=/path/to/provider-wrapper`.
 To override only `agent run` defaults, set `ARC_AGENT_WORKDIR` or
 `ARC_AGENT_TIMEOUT`. Permission defaults can also come from
 `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`,

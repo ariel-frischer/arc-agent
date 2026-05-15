@@ -4,46 +4,38 @@ package agent
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"strings"
-)
-
-const (
-	DefaultCommand  = "opencode"
-	DefaultPreset   = "opencode"
-	DefaultModel    = "opencode/minimax-m2.5-free"
-	DefaultMaxSteps = 50
 )
 
 type OpenCode struct {
 	Command string
 }
 
-type RunOptions struct {
-	Model        string
-	WorkDir      string
-	Quiet        bool
-	MaxSteps     int
-	LogPath      string
-	AccessPolicy AccessPolicy
-	Stdout       io.Writer
-	Stderr       io.Writer
-}
-
 func NewOpenCode() OpenCode {
 	return OpenCode{Command: DefaultCommand}
 }
 
-func (o OpenCode) commandName() string {
-	if o.Command == "" {
-		return DefaultCommand
-	}
-	return o.Command
+func (o OpenCode) Name() Name {
+	return NameOpenCode
 }
 
-func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) *exec.Cmd {
+func (o OpenCode) DefaultCommand() string {
+	return DefaultCommand
+}
+
+func (o OpenCode) commandName(opts RunOptions) string {
+	if opts.Command != "" {
+		return strings.TrimSpace(opts.Command)
+	}
+	if o.Command != "" {
+		return strings.TrimSpace(o.Command)
+	}
+	return o.DefaultCommand()
+}
+
+func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptions) (*exec.Cmd, error) {
 	args := []string{"run"}
 	if opts.WorkDir != "" {
 		args = append(args, "--dir", opts.WorkDir)
@@ -51,33 +43,41 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
 	}
+	if effectivePolicy(opts.AccessPolicy).Profile == PermissionProfileFull {
+		args = append(args, "--dangerously-skip-permissions")
+	}
 	args = append(args, withStepBudget(prompt, opts.MaxSteps))
 
-	cmd := exec.CommandContext(ctx, o.commandName(), args...)
+	cmd := exec.CommandContext(ctx, o.commandName(opts), args...)
 	if opts.WorkDir != "" {
 		cmd.Dir = opts.WorkDir
 	}
-	if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {
-		cmd.Env = append(os.Environ(), "OPENCODE_CONFIG_CONTENT="+content)
+	if opts.AccessPolicy.Profile != "" && opts.AccessPolicy.Profile != PermissionProfileFull {
+		if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {
+			cmd.Env = append(os.Environ(), "OPENCODE_CONFIG_CONTENT="+content)
+		} else if err != nil {
+			return nil, err
+		}
 	}
 	if opts.Stdout != nil || opts.Stderr != nil {
 		cmd.Stdout = opts.Stdout
 		cmd.Stderr = opts.Stderr
-		return cmd
+		return cmd, nil
 	}
 	if !opts.Quiet {
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 	}
-	return cmd
+	return cmd, nil
 }
 
-func (o OpenCode) Validate(ctx context.Context) error {
-	if _, err := exec.LookPath(o.commandName()); err != nil {
-		return fmt.Errorf("%s not found in PATH", o.commandName())
+func (o OpenCode) Validate(ctx context.Context, cfg RuntimeConfig) error {
+	command := EffectiveProviderCommand(o, firstNonEmpty(cfg.Command, o.Command))
+	if err := commandPath(command); err != nil {
+		return err
 	}
 
-	cmd := exec.CommandContext(ctx, o.commandName(), "models")
+	cmd := exec.CommandContext(ctx, command, "models")
 	out, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("listing opencode models: %w", err)
@@ -88,42 +88,21 @@ func (o OpenCode) Validate(ctx context.Context) error {
 	return nil
 }
 
-func (o OpenCode) Version(ctx context.Context) (string, error) {
-	cmd := exec.CommandContext(ctx, o.commandName(), "--version")
+func (o OpenCode) Version(ctx context.Context, cfg RuntimeConfig) (string, error) {
+	command := EffectiveProviderCommand(o, firstNonEmpty(cfg.Command, o.Command))
+	cmd := exec.CommandContext(ctx, command, "--version")
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("running %s --version: %w", o.commandName(), err)
+		return "", fmt.Errorf("running %s --version: %w", command, err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
 
-func EffectiveModel(model string) string {
-	if strings.TrimSpace(model) == "" {
-		return DefaultModel
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
 	}
-	return strings.TrimSpace(model)
-}
-
-func EffectiveCommand(command string) string {
-	if strings.TrimSpace(command) == "" {
-		return DefaultCommand
-	}
-	return strings.TrimSpace(command)
-}
-
-func EffectiveMaxSteps(maxSteps int) int {
-	if maxSteps <= 0 {
-		return DefaultMaxSteps
-	}
-	return maxSteps
-}
-
-func withStepBudget(prompt string, maxSteps int) string {
-	steps := EffectiveMaxSteps(maxSteps)
-	return fmt.Sprintf(`%s
-
-Execution budget:
-- Work non-interactively.
-- Use at most %d agent steps.
-- Return the final answer directly.`, prompt, steps)
+	return ""
 }

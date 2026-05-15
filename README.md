@@ -2,10 +2,36 @@
 
 **arc-agent**
 
-Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams
+Validated system design workspaces from agentic workflows.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 </div>
+
+`arc-agent` is a Go CLI and library for generating architecture artifacts from
+system design prompts. It runs each design stage in its own non-interactive
+agent session, validates the structured output, repairs failures, and renders
+reviewable Markdown and Mermaid diagrams.
+
+## Why arc-agent?
+
+- **Focused stages beat one giant chat**: requirements, entities, API, high-level
+  design, deep dives, and diagrams run as separate sessions with targeted
+  prompts and smaller context.
+- **YAML output is structured and programmatic**: stage artifacts can be
+  validated, diffed, rendered, benchmarked, and consumed by other tools.
+- **Validation owns quality**: the CLI checks schemas, cross-artifact
+  references, and Mermaid syntax instead of trusting the agent to self-report
+  success.
+- **Repair and resume are built in**: invalid stages get concrete validation
+  errors and retry attempts; interrupted workspaces resume from the first
+  pending or invalid stage.
+- **Output is reproducible**: `DESIGN.md`, `diagram.mmd`, optional image
+  outputs, and benchmark scorecards are generated from validated files.
+- **It complements skills**: a Skill.md can guide a single session, but it
+  cannot reliably own state, clear context between stages, validate files, or
+  orchestrate repair loops. Use skills for quick brainstorming; use `arc-agent`
+  when the design needs to be reviewable and repeatable.
 
 ## Install
 
@@ -36,19 +62,17 @@ Mermaid syntax validation requires `mmdc` from Mermaid CLI:
 npm install -g @mermaid-js/mermaid-cli
 ```
 
-## Usage
+## Quick Start
 
 ```bash
-arc-agent --help
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
-arc-agent new "Design a URL shortener like Bitly" --dry-run
 arc-agent inspect designs/bitly
 arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
-arc-agent benchmark evaluate --no-mermaid
-arc-agent agent doctor
-arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 ```
+
+Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`,
+and `DESIGN.md`.
 
 By default, `arc-agent` uses OpenCode in non-interactive run mode:
 
@@ -56,16 +80,15 @@ By default, `arc-agent` uses OpenCode in non-interactive run mode:
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-Each workflow run sets both the process working directory and OpenCode `--dir`
-to the generated workspace, injects a prompt-level step budget, and passes
-per-run OpenCode permissions through `OPENCODE_CONFIG_CONTENT`. The current
-default is 50 steps. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run
-an OpenCode-compatible wrapper instead of the default `opencode` executable.
+The provider can be changed with `--agent opencode|codex|claude` or config
+`agent: opencode|codex|claude`. Codex uses `codex exec`; Claude Code uses
+`claude -p`. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a
+compatible wrapper instead of the provider default.
 
 ## Design Workflow
 
 `arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design
-stage as a separate non-interactive OpenCode session. Each generated YAML
+stage as a separate non-interactive provider CLI session. Each generated YAML
 artifact is validated by the CLI before the next stage starts, and each stage
 prompt instructs the agent to run `arc-agent validate <artifact>` before
 claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid
@@ -75,79 +98,23 @@ repair context.
 ```bash
 arc-agent new "Design a URL shortener like Bitly"
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
-arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-free --max-steps 50
 arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
-arc-agent new "Design a URL shortener like Bitly" --max-retries 0
+arc-agent new "Design a URL shortener like Bitly" --agent codex --dry-run
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
 arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
-arc-agent new "Design a URL shortener like Bitly" --quiet
-arc-agent new "Design a URL shortener like Bitly" --agent-permissions workspace
-arc-agent new "Design a URL shortener like Bitly" --agent-permissions full --agent-web deny
+arc-agent new "Design a URL shortener like Bitly" --from-stage api
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
-the prompt, or at `<output_dir>/<slug>` when `output_dir` is configured. If
-workflow flags are omitted, `arc-agent` uses the selected config file when
-present, then falls back to built-in defaults: `opencode/minimax-m2.5-free`, 50
-steps, two repair attempts, a 30 minute timeout, and no deep dives. The config
-path defaults to `~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or
-pass `--config <path>` to use another file. The CLI flag takes precedence over
-the environment variable. Repair attempts use `repair_model` or `--repair-model`
-when set, and otherwise reuse the generation model. Use `--quiet` as a clearer
-alias for `--agent-output=false`; explicit `--agent-output` wins if both are
-supplied. Set `agent_command` in that config, or
-`ARC_AGENT_COMMAND`, to override the OpenCode executable used by `agent doctor`,
-`agent run`, and workflow generation. `agent run` also honors `workdir` and
-`timeout` config defaults, or `ARC_AGENT_WORKDIR` and `ARC_AGENT_TIMEOUT`;
-command flags take precedence.
+the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps,
+two repair attempts, a 30 minute timeout, restricted agent permissions, and no
+deep dives. Plain reruns with an existing `arc.yaml` resume from the first
+pending, running, failed, or invalid generated stage. Use `--restart` to start
+over.
 
-By default, `arc-agent new` writes only `DESIGN.md` and `diagram.mmd` after the
-agent-generated stages complete. Set `new_render_excalidraw: true` in config, or
-pass `--render-excalidraw`, to also write `diagram.excalidraw` and
-`diagram.excalidraw.png`. The PNG export uses the existing `excalirender`
-settings: `excalidraw_exporter`, `excalidraw_export_command`, and
-`excalidraw_export_scale`.
-
-`arc-agent new` defaults to `--agent-permissions restricted`: OpenCode can read
-the generated workspace, edit only the current stage artifact, and cannot use
-bash or web tools. `--agent-permissions workspace` allows reads and writes in
-the generated workspace, asks before bash, and keeps web access denied.
-`--agent-permissions full` allows broad read/write access, bash, external
-directories, and web fetch/search for trusted runs. Fine-grained overrides can
-be layered on top with `--agent-read-scope workspace|repo|all`,
-`--agent-write-scope artifact|workspace|repo|all`,
-`--agent-bash deny|ask|allow`, and `--agent-web deny|ask|allow`.
-
-Successful generation runs print a final `summary:` block with the workspace
-path, files written, stages run, retries, and validation errors that required
-repair.
-
-Use `--dry-run` to inspect the planned workspace, stages, dependencies, expected
-artifact paths, generation model, repair model, step budget, retry policy, and
-timeout without generating stage artifacts:
-
-```bash
-arc-agent new "Design a URL shortener like Bitly" --dry-run
-arc-agent new "Design a URL shortener like Bitly" --dry-run --json
-```
-
-Use `--from-stage <name>` to resume from a generated stage after fixing a failed
-workspace. Valid resume stages are `requirements`, `entities`, `api`,
-`high-level-design`, `deep-dives`, and `diagram`.
-
-```bash
-arc-agent new "Design a URL shortener like Bitly" --out designs/bitly --from-stage api
-```
-
-Plain reruns with an existing `arc.yaml` automatically resume from the first
-pending, running, failed, or invalid generated stage and print that decision
-before execution. Use `--restart` when you intentionally want to overwrite the
-workflow state and run from requirements again.
+See [docs/usage.md](docs/usage.md) for the full flag and config reference.
 
 ## Inspect, Validate, and Render
-
-Inspect a design workspace when you need the current resume point before
-rerunning generation:
 
 ```bash
 arc-agent inspect designs/bitly
@@ -155,14 +122,10 @@ arc-agent status designs/bitly --json
 arc-agent inspect --no-mermaid designs/bitly
 ```
 
-The report summarizes manifest stage state, validation failures, rendered output
-presence, the inferred `--from-stage` resume point, and the next command to run.
-`status` is an alias for `inspect`. Use `--json` for machine-readable status
-without converting invalid workspaces into command failures.
+`inspect` reports manifest state, validation failures, rendered outputs, the
+inferred resume point, and the next command to run. `status` is an alias.
 
-Validate either a single YAML artifact or a complete design workspace without
-starting an agent. `diagram.mmd` and `06-diagram.yaml` Mermaid blocks are parsed
-with `mmdc` so syntax errors are caught before completion:
+Validate one YAML artifact or a complete workspace without starting an agent:
 
 ```bash
 arc-agent validate designs/bitly
@@ -173,12 +136,10 @@ arc-agent validate --json designs/bitly
 ```
 
 Validation failures name the affected artifact, violated rule, and actionable
-message. Mermaid validation is strict by default, including a missing `mmdc`
-failure; `--no-mermaid` skips only the external Mermaid CLI parse while keeping
-YAML schema and cross-artifact reference checks enabled. Rendering remains
-strict and refuses invalid workspaces before writing deterministic outputs from
-validated YAML. Use `--json` on `validate` for structured pass/fail results,
-including invalid reports that still exit non-zero:
+message. Mermaid validation is strict by default; `--no-mermaid` skips only the
+external Mermaid CLI parse.
+
+Render deterministic outputs from validated YAML:
 
 ```bash
 arc-agent render designs/bitly
@@ -189,29 +150,10 @@ arc-agent render designs/bitly --format excalidraw --excalidraw-theme dark
 arc-agent render designs/bitly --json
 ```
 
-`--format` defaults to `all`, which writes both `DESIGN.md` and `diagram.mmd`.
-Optional formats write `diagram.svg`, `diagram.png`, and `diagram.excalidraw`.
-SVG and PNG use `mmdc`. Excalidraw rendering also uses `mmdc` when available to
-reuse Mermaid's SVG layout geometry for cleaner editable scenes, then falls back
-to arc-agent's pure-Go `flowchart LR` converter if Mermaid SVG rendering is not
-available. Set `render_formats` in config to change the default render outputs,
-and set `excalidraw_theme` or `--excalidraw-theme` to choose `light` or `dark`.
-
-For Excalidraw PNG/SVG exports, install
-[`excalirender`](https://github.com/JonRC/excalirender) and request
-`excalidraw-png` or `excalidraw-svg`. The exporter is optional; arc-agent only
-requires it when those formats are enabled:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
-arc-agent render designs/bitly --format excalidraw,excalidraw-png,excalidraw-svg
-```
-
-Use `--excalidraw-exporter none` or omit `excalidraw-png`/`excalidraw-svg` from
-`render_formats` to disable image export. Use `--excalidraw-export-command` if
-the `excalirender` binary is not on `PATH`, and `--excalidraw-export-scale` to
-override the default `2x` export scale. Use `--json` on `render` for the
-rendered output list.
+`--format all` writes `DESIGN.md` and `diagram.mmd`. Optional formats include
+`svg`, `png`, `excalidraw`, `excalidraw-png`, and `excalidraw-svg`; image export
+uses `mmdc` and, for Excalidraw exports, optional
+[`excalirender`](https://github.com/JonRC/excalirender).
 
 ## Benchmarking
 
@@ -233,12 +175,13 @@ replacement for human design review.
 
 ## Troubleshooting
 
-Use the low-level agent commands to verify OpenCode independently of the design
+Use the low-level agent commands to verify the selected provider independently of the design
 workflow:
 
 ```bash
 arc-agent agent doctor
 arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
+arc-agent agent run "Design a URL shortener like Bitly" --dry-run --agent claude
 ```
 
 `agent doctor` also reports render dependency coverage. Built-in render formats

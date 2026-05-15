@@ -1,15 +1,15 @@
 # Developer Guide
 
 This guide documents the internal structure of `arc-agent` for contributors.
-Runtime behavior should stay deterministic outside the agent boundary: OpenCode
-may generate text, but validation, rendering, resume decisions, and file
+Runtime behavior should stay deterministic outside the agent boundary: provider
+CLIs may generate text, but validation, rendering, resume decisions, and file
 contracts are owned by Go code.
 
 ## Package Boundaries
 
 ```text
 cmd/arc-agent/       Cobra command layer.
-internal/agent/      OpenCode process integration.
+internal/agent/      Provider CLI command construction and execution.
 internal/config/     User config loading and defaults.
 internal/version/    Build metadata.
 internal/workflow/   Planning, stage orchestration, prompts, repair, manifest state.
@@ -20,7 +20,7 @@ Boundary rules:
 
 - Keep Cobra files thin: parse flags, load config, call `internal/workflow` or
   `pkg/arcagent`, and format command-level output.
-- Keep OpenCode-specific process behavior in `internal/agent`.
+- Keep provider-specific process behavior in `internal/agent`.
 - Keep stage order, prompt assembly, retry, resume, and manifest mutation in
   `internal/workflow`.
 - Keep schemas, artifact filenames, validation, and rendering in
@@ -40,8 +40,8 @@ Boundary rules:
    start.
 5. Each runnable generated stage renders a prompt from
    `internal/workflow/prompts/*.md`.
-6. `internal/agent.OpenCode` runs `<agent_command> run -m <model> <prompt>`,
-   defaulting to `opencode`.
+6. `internal/agent` selects the configured provider and runs the provider CLI,
+   defaulting to `opencode run`.
 7. The stage artifact is validated by `pkg/arcagent`.
 8. On validation failure, `internal/workflow/repair.go` renders the repair
    prompt with validation errors and retries up to `--max-retries`.

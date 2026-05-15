@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - agent doctor now reports Mermaid and Excalidraw render dependency availability, versions when available, supported formats, and install hints.
 - Repeatable benchmark scorecard command and Make target for fixed system-design outputs
 - Workspace inspect/status command that summarizes manifest stages, validation failures, rendered outputs, resume point, and next action.
+- Provider-based CLI agent runtime for OpenCode, Codex, and Claude Code with selectable --agent support.
 
 ### Fixed
 
@@ -66,6 +67,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Added prompt contract regression tests for workflow stage and repair prompts.
 - Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
 - Add fake-agent golden integration coverage for arc-agent new workflow runs.
+- Workflow manifests and dry-run output now record provider command metadata.
 
 ## [0.0.1] - 2026-01-01
 

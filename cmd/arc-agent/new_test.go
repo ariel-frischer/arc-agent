@@ -139,6 +139,40 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--json",
+		"--agent", "codex",
+		"--model", "gpt-5.1-codex",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run json: %v\n%s", err, output)
+	}
+
+	var plan struct {
+		Agent struct {
+			Name    string `json:"name"`
+			Command string `json:"command"`
+			Model   string `json:"model"`
+		} `json:"agent"`
+	}
+	if err := json.Unmarshal([]byte(output), &plan); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+	if plan.Agent.Name != "codex" {
+		t.Fatalf("agent.name = %q, want codex", plan.Agent.Name)
+	}
+	if !strings.HasPrefix(plan.Agent.Command, "codex exec ") {
+		t.Fatalf("agent.command = %q, want codex exec command", plan.Agent.Command)
+	}
+	if plan.Agent.Model != "gpt-5.1-codex" {
+		t.Fatalf("agent.model = %q, want gpt-5.1-codex", plan.Agent.Model)
+	}
+}
+
 func TestNewCommandDryRunReportsAgentOutputFlag(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
@@ -347,7 +381,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "render-excalidraw", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-bash", "agent-web"} {
+	for _, name := range []string{"out", "agent", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "render-excalidraw", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-bash", "agent-web"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}
@@ -470,7 +504,8 @@ func TestNewCommandRunsFullWorkflowWithFakeAgentBinaryAndRepair(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"agent: " + fakeAgent,
+		"agent: opencode",
+		"command: " + fakeAgent,
 		"model: test-model",
 		"repair_model: test-model",
 		"agent_output: false",

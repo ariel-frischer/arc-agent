@@ -1,0 +1,102 @@
+package agent
+
+import (
+	"context"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestSupportedNamesListsProviders(t *testing.T) {
+	got := SupportedNames()
+	for _, want := range []Name{NameOpenCode, NameCodex, NameClaude} {
+		if !slices.Contains(got, want) {
+			t.Fatalf("SupportedNames() = %v, missing %s", got, want)
+		}
+	}
+}
+
+func TestProviderBuildCommandShapes(t *testing.T) {
+	tests := map[string]struct {
+		name     Name
+		opts     RunOptions
+		wantArgs []string
+		wantDir  string
+	}{
+		"opencode default": {
+			name:     NameOpenCode,
+			wantArgs: []string{"opencode", "run", "-m", DefaultModel},
+		},
+		"opencode model workdir full": {
+			name: NameOpenCode,
+			opts: RunOptions{
+				Model:        "opencode/custom",
+				WorkDir:      "/tmp/work",
+				Quiet:        true,
+				AccessPolicy: AccessPolicy{Profile: PermissionProfileFull},
+			},
+			wantArgs: []string{"opencode", "run", "--dir", "/tmp/work", "-m", "opencode/custom", "--dangerously-skip-permissions"},
+			wantDir:  "/tmp/work",
+		},
+		"codex default": {
+			name:     NameCodex,
+			wantArgs: []string{"codex", "exec", "-m", DefaultModel, "--sandbox", "workspace-write"},
+		},
+		"codex model workdir full": {
+			name: NameCodex,
+			opts: RunOptions{
+				Model:        "gpt-5.1-codex",
+				WorkDir:      "/tmp/work",
+				Quiet:        true,
+				AccessPolicy: AccessPolicy{Profile: PermissionProfileFull},
+			},
+			wantArgs: []string{"codex", "exec", "-C", "/tmp/work", "-m", "gpt-5.1-codex", "--dangerously-bypass-approvals-and-sandbox"},
+			wantDir:  "/tmp/work",
+		},
+		"claude default": {
+			name:     NameClaude,
+			wantArgs: []string{"claude", "-p"},
+		},
+		"claude model workdir full": {
+			name: NameClaude,
+			opts: RunOptions{
+				Model:        "claude-sonnet-4-5",
+				WorkDir:      "/tmp/work",
+				Quiet:        true,
+				AccessPolicy: AccessPolicy{Profile: PermissionProfileFull},
+			},
+			wantArgs: []string{"claude", "-p"},
+			wantDir:  "/tmp/work",
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			provider, err := Get(tt.name)
+			if err != nil {
+				t.Fatalf("Get(%s): %v", tt.name, err)
+			}
+			cmd, err := provider.BuildCommand(context.Background(), "design chat", tt.opts)
+			if err != nil {
+				t.Fatalf("BuildCommand() error = %v", err)
+			}
+			if !reflect.DeepEqual(cmd.Args[:len(tt.wantArgs)], tt.wantArgs) {
+				t.Fatalf("args prefix = %#v, want %#v", cmd.Args[:len(tt.wantArgs)], tt.wantArgs)
+			}
+			if tt.wantDir != "" && cmd.Dir != tt.wantDir {
+				t.Fatalf("Dir = %q, want %q", cmd.Dir, tt.wantDir)
+			}
+			if tt.opts.Quiet && (cmd.Stdout != nil || cmd.Stderr != nil) {
+				t.Fatalf("quiet command should not wire stdout/stderr")
+			}
+			joined := strings.Join(cmd.Args, " ")
+			if !strings.Contains(joined, "design chat") {
+				t.Fatalf("args %q missing prompt", joined)
+			}
+			if tt.opts.AccessPolicy.Profile == PermissionProfileFull && !strings.Contains(joined, "dangerously") {
+				t.Fatalf("args %q missing full-permission flag", joined)
+			}
+		})
+	}
+}

@@ -17,8 +17,9 @@ type AgentRunner interface {
 	Run(ctx context.Context, prompt string, opts agent.RunOptions) error
 }
 
-type OpenCodeRunner struct {
-	OpenCode agent.OpenCode
+type CLIRunner struct {
+	Provider agent.Provider
+	Command  string
 }
 
 type RunOptions struct {
@@ -45,12 +46,22 @@ type stageRunResult struct {
 	errors  int
 }
 
-func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
-	runner := r.OpenCode
-	if runner.Command == "" {
-		runner = agent.NewOpenCode()
+func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
+	provider := r.Provider
+	if provider == nil {
+		var err error
+		provider, err = agent.Get(agent.DefaultName)
+		if err != nil {
+			return err
+		}
 	}
-	cmd := runner.BuildCommand(ctx, prompt, opts)
+	if r.Command != "" && opts.Command == "" {
+		opts.Command = r.Command
+	}
+	cmd, err := provider.BuildCommand(ctx, prompt, opts)
+	if err != nil {
+		return err
+	}
 	if opts.LogPath != "" {
 		logFile, err := os.OpenFile(opts.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
@@ -74,7 +85,11 @@ func (r OpenCodeRunner) Run(ctx context.Context, prompt string, opts agent.RunOp
 func Run(ctx context.Context, plan PlanResult, opts RunOptions) error {
 	runner := opts.Runner
 	if runner == nil {
-		runner = OpenCodeRunner{OpenCode: agent.OpenCode{Command: plan.AgentCommand}}
+		provider, err := agent.Get(plan.AgentName)
+		if err != nil {
+			return err
+		}
+		runner = CLIRunner{Provider: provider, Command: plan.AgentCommand}
 	}
 	if err := os.MkdirAll(plan.Workspace, 0o755); err != nil {
 		return fmt.Errorf("creating workspace %s: %w", plan.Workspace, err)
@@ -205,6 +220,8 @@ func newPlanManifest(plan PlanResult, toolVersion string) arcagent.Manifest {
 		Prompt:      plan.Prompt,
 		Slug:        plan.Slug,
 		ToolVersion: toolVersion,
+		AgentName:   plan.AgentName,
+		Command:     plan.AgentCommand,
 		Model:       plan.Model,
 		MaxSteps:    plan.MaxSteps,
 		Stages:      plan.Stages,

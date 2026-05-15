@@ -23,6 +23,8 @@ type ManifestOptions struct {
 	Slug        string
 	Created     time.Time
 	ToolVersion string
+	AgentName   agent.Name
+	Command     string
 	Model       string
 	MaxSteps    int
 	Stages      []StageDefinition
@@ -41,6 +43,8 @@ func NewManifest(opts ManifestOptions) arcagent.Manifest {
 		ToolVersion: opts.ToolVersion,
 		Agent: arcagent.AgentSettings{
 			Preset:   agent.DefaultPreset,
+			Name:     string(agent.EffectiveName(string(opts.AgentName))),
+			Command:  opts.Command,
 			Model:    agent.EffectiveModel(opts.Model),
 			MaxSteps: agent.EffectiveMaxSteps(opts.MaxSteps),
 		},

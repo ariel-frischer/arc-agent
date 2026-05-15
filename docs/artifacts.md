@@ -67,6 +67,8 @@ created: 2026-05-15T00:00:00Z
 tool_version: 0.0.0
 agent:
   preset: opencode
+  name: opencode
+  command: opencode
   model: opencode/minimax-m2.5-free
   max_steps: 50
 stages:

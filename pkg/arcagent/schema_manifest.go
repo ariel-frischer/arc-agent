@@ -13,6 +13,8 @@ type Manifest struct {
 
 type AgentSettings struct {
 	Preset   string `yaml:"preset"`
+	Name     string `yaml:"name,omitempty"`
+	Command  string `yaml:"command,omitempty"`
 	Model    string `yaml:"model"`
 	MaxSteps int    `yaml:"max_steps"`
 }

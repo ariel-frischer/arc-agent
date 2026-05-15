@@ -25,7 +25,7 @@ func TestAgentRunDryRunUsesConfiguredAgentCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent run dry-run: %v", err)
 	}
-	if !strings.HasPrefix(output, "opencode-wrapper run -m opencode/minimax-m2.5-free ") {
+	if !strings.Contains(output, "command: opencode-wrapper run -m opencode/minimax-m2.5-free ") {
 		t.Fatalf("output %q missing configured agent command", output)
 	}
 }
@@ -49,6 +49,34 @@ func TestAgentRunDryRunUsesSelectedConfigPath(t *testing.T) {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
+	}
+}
+
+func TestAgentRunDryRunUsesCodexProvider(t *testing.T) {
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"--agent", "codex",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+	if !strings.HasPrefix(output, "provider: codex\ncommand: codex exec ") {
+		t.Fatalf("output %q missing codex exec command", output)
+	}
+}
+
+func TestAgentRunDryRunUsesClaudeProvider(t *testing.T) {
+	output, err := executeAgentRunForTest([]string{
+		"--dry-run",
+		"--agent", "claude",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("agent run dry-run: %v", err)
+	}
+	if !strings.HasPrefix(output, "provider: claude\ncommand: claude -p ") {
+		t.Fatalf("output %q missing claude -p command", output)
 	}
 }
 
@@ -271,6 +299,47 @@ esac
 	}
 }
 
+func TestAgentDoctorUsesSelectedProviderWithFakeBinary(t *testing.T) {
+	tests := map[string]string{
+		"codex":  "codex 1.2.3",
+		"claude": "claude 4.5.6",
+	}
+
+	for provider, version := range tests {
+		t.Run(provider, func(t *testing.T) {
+			binDir := t.TempDir()
+			writeCLIFile(t, filepath.Join(binDir, provider), "#!/bin/sh\necho \""+version+"\"\n")
+			if err := os.Chmod(filepath.Join(binDir, provider), 0o755); err != nil {
+				t.Fatalf("chmod fake provider: %v", err)
+			}
+			t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+			var output bytes.Buffer
+			cmd := &cobra.Command{}
+			cmd.SetContext(context.Background())
+			cmd.Flags().AddFlagSet(agentDoctorCmd.Flags())
+			cmd.SetOut(&output)
+			cmd.SetErr(&output)
+
+			resetAgentRunOptions()
+			resetFlagChanged(agentDoctorCmd.Flags())
+			flags := agentDoctorCmd.Flags()
+			if err := flags.Parse([]string{"--agent", provider}); err != nil {
+				t.Fatalf("parsing flags: %v", err)
+			}
+			if err := runAgentDoctor(cmd, nil); err != nil {
+				t.Fatalf("agent doctor: %v", err)
+			}
+			for _, want := range []string{"agent: " + provider, "command: " + provider, "version: " + version} {
+				if !strings.Contains(output.String(), want) {
+					t.Fatalf("output %q missing %q", output.String(), want)
+				}
+			}
+		})
+	}
+}
+
 func executeAgentRunForTest(args []string) (string, error) {
 	var output bytes.Buffer
 	cmd := &cobra.Command{}
@@ -288,6 +357,7 @@ func executeAgentRunForTest(args []string) (string, error) {
 }
 
 func resetAgentRunOptions() {
+	agentRunOptions.agent = ""
 	agentRunOptions.model = ""
 	agentRunOptions.workDir = ""
 	agentRunOptions.quiet = true

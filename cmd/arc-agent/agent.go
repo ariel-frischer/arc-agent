@@ -32,6 +32,7 @@ var agentRunCmd = &cobra.Command{
 }
 
 var agentRunOptions struct {
+	agent    string
 	model    string
 	workDir  string
 	quiet    bool
@@ -41,10 +42,12 @@ var agentRunOptions struct {
 }
 
 func init() {
+	agentDoctorCmd.Flags().StringVar(&agentRunOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
+	agentRunCmd.Flags().StringVar(&agentRunOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	agentRunCmd.Flags().StringVarP(&agentRunOptions.model, "model", "m", "", "model to use")
 	agentRunCmd.Flags().StringVar(&agentRunOptions.workDir, "workdir", "", "working directory for the agent")
 	agentRunCmd.Flags().BoolVarP(&agentRunOptions.quiet, "quiet", "q", true, "deprecated; OpenCode run output is controlled by OpenCode")
-	agentRunCmd.Flags().BoolVar(&agentRunOptions.dryRun, "dry-run", false, "print the opencode command without executing it")
+	agentRunCmd.Flags().BoolVar(&agentRunOptions.dryRun, "dry-run", false, "print the agent command without executing it")
 	agentRunCmd.Flags().IntVar(&agentRunOptions.maxSteps, "max-steps", 0, "agent step budget injected into the prompt")
 	agentRunCmd.Flags().DurationVar(&agentRunOptions.timeout, "timeout", 30*time.Minute, "maximum runtime")
 
@@ -60,23 +63,24 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 	ctx, cancel := context.WithTimeout(cmd.Context(), 15*time.Second)
 	defer cancel()
 
-	runner := agent.NewOpenCode()
-	if cfg.AgentCommand != "" {
-		runner.Command = cfg.AgentCommand
-	}
-	version, err := runner.Version(ctx)
+	name, provider, err := selectedProvider(commandFlagChanged(cmd, "agent"), agentRunOptions.agent, cfg)
 	if err != nil {
 		return err
 	}
-	if err := runner.Validate(ctx); err != nil {
+	commandName := agent.EffectiveProviderCommand(provider, cfg.AgentCommand)
+	version, err := provider.Version(ctx, agent.RuntimeConfig{Command: commandName})
+	if err != nil {
+		return err
+	}
+	if err := provider.Validate(ctx, agent.RuntimeConfig{Command: commandName, Model: firstNonEmpty(cfg.Model, agent.DefaultModel)}); err != nil {
 		return err
 	}
 
 	out := cmd.OutOrStdout()
-	if _, err := fmt.Fprintf(out, "agent: %s\n", agent.DefaultPreset); err != nil {
+	if _, err := fmt.Fprintf(out, "agent: %s\n", name); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "command: %s\n", runner.Command); err != nil {
+	if _, err := fmt.Fprintf(out, "command: %s\n", commandName); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "version: %s\n", version); err != nil {
@@ -85,7 +89,7 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 	if _, err := fmt.Fprintf(out, "model: %s\n", firstNonEmpty(cfg.Model, agent.DefaultModel)); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintln(out, "mode: non-interactive opencode run"); err != nil {
+	if _, err := fmt.Fprintf(out, "mode: non-interactive %s CLI\n", name); err != nil {
 		return err
 	}
 	return writeRenderDoctor(ctx, out, *cfg)
@@ -172,8 +176,9 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if cfg.AgentPreset != "" && cfg.AgentPreset != agent.DefaultPreset {
-		return fmt.Errorf("unsupported agent_preset %q (supported: %s)", cfg.AgentPreset, agent.DefaultPreset)
+	name, provider, err := selectedProvider(commandFlagChanged(cmd, "agent"), agentRunOptions.agent, cfg)
+	if err != nil {
+		return err
 	}
 
 	model := firstNonEmpty(agentRunOptions.model, cfg.Model, agent.DefaultModel)
@@ -193,20 +198,23 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
 
-	runner := agent.NewOpenCode()
-	if cfg.AgentCommand != "" {
-		runner.Command = cfg.AgentCommand
-	}
-	execCmd := runner.BuildCommand(ctx, args[0], agent.RunOptions{
+	execCmd, err := provider.BuildCommand(ctx, args[0], agent.RunOptions{
+		Command:  agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
 		Model:    model,
 		WorkDir:  workDir,
 		Quiet:    agentRunOptions.quiet,
 		MaxSteps: maxSteps,
 	})
+	if err != nil {
+		return err
+	}
 
 	if agentRunOptions.dryRun {
 		out := cmd.OutOrStdout()
-		if _, err := fmt.Fprintln(out, shellArgs(execCmd.Args)); err != nil {
+		if _, err := fmt.Fprintf(out, "provider: %s\n", name); err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(out, "command: %s\n", shellArgs(execCmd.Args)); err != nil {
 			return err
 		}
 		if workDir != "" {
@@ -222,6 +230,21 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	execCmd.Stderr = cmd.ErrOrStderr()
 	execCmd.Stdin = os.Stdin
 	return execCmd.Run()
+}
+
+func selectedProvider(flagChanged bool, flagValue string, cfg *config.Config) (agent.Name, agent.Provider, error) {
+	name := agent.EffectiveName(cfg.Agent)
+	if cfg.Agent == "" && cfg.AgentPreset != "" {
+		name = agent.EffectiveName(cfg.AgentPreset)
+	}
+	if flagChanged {
+		name = agent.EffectiveName(flagValue)
+	}
+	provider, err := agent.Get(name)
+	if err != nil {
+		return "", nil, err
+	}
+	return name, provider, nil
 }
 
 func firstNonEmpty(values ...string) string {

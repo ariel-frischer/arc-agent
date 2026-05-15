@@ -21,6 +21,7 @@ func TestLoadMissing(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{
+		Agent:                   "codex",
 		AgentPreset:             "opencode",
 		AgentCommand:            "opencode-wrapper",
 		Model:                   "opencode/minimax-m2.5-free",
@@ -55,6 +56,9 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.AgentPreset != orig.AgentPreset {
 		t.Errorf("AgentPreset = %q, want %q", got.AgentPreset, orig.AgentPreset)
+	}
+	if got.Agent != orig.Agent {
+		t.Errorf("Agent = %q, want %q", got.Agent, orig.Agent)
 	}
 	if got.AgentCommand != orig.AgentCommand {
 		t.Errorf("AgentCommand = %q, want %q", got.AgentCommand, orig.AgentCommand)
@@ -118,6 +122,24 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.ExcalidrawExportScale != orig.ExcalidrawExportScale {
 		t.Errorf("ExcalidrawExportScale = %d, want %d", got.ExcalidrawExportScale, orig.ExcalidrawExportScale)
+	}
+}
+
+func TestLoadAgentFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("agent: claude\nagent_preset: opencode\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.Agent != "claude" {
+		t.Fatalf("Agent = %q, want claude", got.Agent)
+	}
+	if got.AgentPreset != "opencode" {
+		t.Fatalf("AgentPreset = %q, want opencode", got.AgentPreset)
 	}
 }
 

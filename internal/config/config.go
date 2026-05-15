@@ -13,6 +13,7 @@ import (
 
 const (
 	EnvConfigPath       = "ARC_AGENT_CONFIG"
+	EnvAgent            = "ARC_AGENT_AGENT"
 	EnvAgentCommand     = "ARC_AGENT_COMMAND"
 	EnvWorkDir          = "ARC_AGENT_WORKDIR"
 	EnvTimeout          = "ARC_AGENT_TIMEOUT"
@@ -51,6 +52,7 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
+	Agent                   string        `yaml:"agent,omitempty"`
 	AgentPreset             string        `yaml:"agent_preset,omitempty"`
 	AgentCommand            string        `yaml:"agent_command,omitempty"`
 	Model                   string        `yaml:"model,omitempty"`
@@ -76,6 +78,7 @@ type Config struct {
 }
 
 type configYAML struct {
+	Agent                   string   `yaml:"agent,omitempty"`
 	AgentPreset             string   `yaml:"agent_preset,omitempty"`
 	AgentCommand            string   `yaml:"agent_command,omitempty"`
 	Model                   string   `yaml:"model,omitempty"`
@@ -102,6 +105,7 @@ type configYAML struct {
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
+		Agent:                   c.Agent,
 		AgentPreset:             c.AgentPreset,
 		AgentCommand:            c.AgentCommand,
 		Model:                   c.Model,
@@ -136,6 +140,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 		return err
 	}
 
+	c.Agent = raw.Agent
 	c.AgentPreset = raw.AgentPreset
 	c.AgentCommand = raw.AgentCommand
 	c.Model = raw.Model
@@ -221,6 +226,9 @@ func BoolVal(p *bool, fallback bool) bool {
 }
 
 func applyEnv(cfg *Config) error {
+	if agent := strings.TrimSpace(os.Getenv(EnvAgent)); agent != "" {
+		cfg.Agent = agent
+	}
 	if command := strings.TrimSpace(os.Getenv(EnvAgentCommand)); command != "" {
 		cfg.AgentCommand = command
 	}

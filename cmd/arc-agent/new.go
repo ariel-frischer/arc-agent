@@ -26,6 +26,7 @@ var newCmd = &cobra.Command{
 
 var newOptions = struct {
 	out              string
+	agent            string
 	model            string
 	repairModel      string
 	maxSteps         int
@@ -48,6 +49,7 @@ var newOptions = struct {
 
 func init() {
 	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory (default designs/<slug>)")
+	newCmd.Flags().StringVar(&newOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
 	newCmd.Flags().StringVar(&newOptions.repairModel, "repair-model", "", "model to use for validation repair attempts (default matches generation model)")
 	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 50)")
@@ -75,8 +77,9 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if cfg.AgentPreset != "" && cfg.AgentPreset != agent.DefaultPreset {
-		return fmt.Errorf("unsupported agent_preset %q (supported: %s)", cfg.AgentPreset, agent.DefaultPreset)
+	agentName, provider, err := selectedProvider(commandFlagChanged(cmd, "agent"), newOptions.agent, cfg)
+	if err != nil {
+		return err
 	}
 
 	maxSteps := newOptions.maxSteps
@@ -128,7 +131,8 @@ func runNew(cmd *cobra.Command, args []string) error {
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              output,
-		AgentCommand:     firstNonEmpty(cfg.AgentCommand, agent.DefaultCommand),
+		AgentName:        agentName,
+		AgentCommand:     agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
 		Model:            firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
 		RepairModel:      firstNonEmpty(newOptions.repairModel, cfg.RepairModel),
 		MaxSteps:         maxSteps,
@@ -163,7 +167,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\ncommand: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.AgentName, plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
 		return err
 	}
 	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()})
@@ -180,6 +184,7 @@ func resetNewOptions() {
 	configPathOverride = ""
 	resetFlagChanged(newCmd.Flags())
 	newOptions.out = ""
+	newOptions.agent = ""
 	newOptions.model = ""
 	newOptions.repairModel = ""
 	newOptions.maxSteps = 0
@@ -217,6 +222,7 @@ type newDryRunJSON struct {
 	Prompt           string               `json:"prompt"`
 	Workspace        string               `json:"workspace"`
 	Slug             string               `json:"slug"`
+	Agent            newDryRunAgentJSON   `json:"agent"`
 	AgentCommand     string               `json:"agent_command"`
 	Model            string               `json:"model"`
 	RepairModel      string               `json:"repair_model"`
@@ -230,6 +236,14 @@ type newDryRunJSON struct {
 	AccessPolicy     newDryRunAccessJSON  `json:"access_policy"`
 	Timeout          string               `json:"timeout"`
 	Stages           []newDryRunStageJSON `json:"stages"`
+}
+
+type newDryRunAgentJSON struct {
+	Name        string `json:"name"`
+	Command     string `json:"command"`
+	Model       string `json:"model"`
+	RepairModel string `json:"repair_model"`
+	MaxSteps    int    `json:"max_steps"`
 }
 
 type newDryRunAccessJSON struct {
@@ -258,9 +272,16 @@ func newDryRunJSONPlan(plan workflow.PlanResult, timeout time.Duration) newDryRu
 		})
 	}
 	return newDryRunJSON{
-		Prompt:           plan.Prompt,
-		Workspace:        plan.Workspace,
-		Slug:             plan.Slug,
+		Prompt:    plan.Prompt,
+		Workspace: plan.Workspace,
+		Slug:      plan.Slug,
+		Agent: newDryRunAgentJSON{
+			Name:        string(plan.AgentName),
+			Command:     plan.CommandLine(plan.Prompt, plan.Model),
+			Model:       plan.Model,
+			RepairModel: plan.RepairModel,
+			MaxSteps:    plan.MaxSteps,
+		},
 		AgentCommand:     plan.AgentCommand,
 		Model:            plan.Model,
 		RepairModel:      plan.RepairModel,

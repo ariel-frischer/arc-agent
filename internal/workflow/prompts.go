@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"os"
@@ -18,6 +19,7 @@ var promptTemplates embed.FS
 type PlanOptions struct {
 	Prompt                 string
 	Out                    string
+	AgentName              agent.Name
 	AgentCommand           string
 	Model                  string
 	RepairModel            string
@@ -36,6 +38,7 @@ type PlanResult struct {
 	Prompt                 string
 	Workspace              string
 	Slug                   string
+	AgentName              agent.Name
 	AgentCommand           string
 	Model                  string
 	RepairModel            string
@@ -85,12 +88,18 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	if accessPolicy.Workspace == "" {
 		accessPolicy.Workspace = workspace
 	}
+	agentName := agent.EffectiveName(string(opts.AgentName))
+	provider, err := agent.Get(agentName)
+	if err != nil {
+		return PlanResult{}, err
+	}
 
 	return PlanResult{
 		Prompt:                 prompt,
 		Workspace:              workspace,
 		Slug:                   slug,
-		AgentCommand:           agent.EffectiveCommand(opts.AgentCommand),
+		AgentName:              agentName,
+		AgentCommand:           agent.EffectiveProviderCommand(provider, opts.AgentCommand),
 		Model:                  model,
 		RepairModel:            repairModel,
 		MaxSteps:               agent.EffectiveMaxSteps(opts.MaxSteps),
@@ -109,6 +118,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 func (p PlanResult) DryRunString() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "workspace: %s\n", p.Workspace)
+	fmt.Fprintf(&b, "agent: %s\n", p.AgentName)
 	fmt.Fprintf(&b, "model: %s\n", p.Model)
 	if p.RepairModel == p.Model {
 		fmt.Fprintf(&b, "repair_model: %s (defaults to model)\n", p.RepairModel)
@@ -137,13 +147,27 @@ func (p PlanResult) DryRunString() string {
 			fmt.Fprintf(&b, "    depends_on: %s\n", joinStageNames(stage.Dependencies))
 		}
 		if stage.AgentGenerated {
-			fmt.Fprintf(&b, "    agent: %s run -m %s\n", p.AgentCommand, p.Model)
+			fmt.Fprintf(&b, "    agent: %s\n", p.CommandLine("<stage prompt>", p.Model))
 			if p.MaxRetries > 0 {
-				fmt.Fprintf(&b, "    repair_agent: %s run -m %s\n", p.AgentCommand, p.RepairModel)
+				fmt.Fprintf(&b, "    repair_agent: %s\n", p.CommandLine("<repair prompt>", p.RepairModel))
 			}
 		}
 	}
 	return b.String()
+}
+
+func (p PlanResult) CommandLine(prompt string, model string) string {
+	line, err := agent.CommandLine(context.Background(), p.AgentName, prompt, agent.RunOptions{
+		Command:      p.AgentCommand,
+		Model:        model,
+		Quiet:        !p.AgentOutput,
+		MaxSteps:     p.MaxSteps,
+		AccessPolicy: p.AccessPolicy,
+	})
+	if err != nil {
+		return err.Error()
+	}
+	return line
 }
 
 func RenderStagePrompt(stage StageDefinition, opts PromptOptions) (string, error) {

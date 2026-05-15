@@ -16,6 +16,8 @@ func TestNewManifestRecordsInitialWorkflowState(t *testing.T) {
 		Slug:        "design-chat",
 		Created:     created,
 		ToolVersion: "test-version",
+		AgentName:   agent.NameCodex,
+		Command:     "codex",
 		Model:       "test-model",
 		MaxSteps:    9,
 	})
@@ -26,7 +28,7 @@ func TestNewManifestRecordsInitialWorkflowState(t *testing.T) {
 	if !manifest.Created.Equal(created) || manifest.ToolVersion != "test-version" {
 		t.Fatalf("unexpected manifest metadata: %+v", manifest)
 	}
-	if manifest.Agent.Preset != agent.DefaultPreset || manifest.Agent.Model != "test-model" || manifest.Agent.MaxSteps != 9 {
+	if manifest.Agent.Name != string(agent.NameCodex) || manifest.Agent.Command != "codex" || manifest.Agent.Model != "test-model" || manifest.Agent.MaxSteps != 9 {
 		t.Fatalf("unexpected agent settings: %+v", manifest.Agent)
 	}
 	if len(manifest.Stages) != 6 {
