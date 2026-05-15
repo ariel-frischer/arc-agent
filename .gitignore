@@ -30,6 +30,10 @@ go.work
 
 # Temporary files
 *.tmp
+*.svg
+
+# Generated design workspaces
+designs/*
 
 # OS
 .DS_Store
@@ -46,3 +50,7 @@ Thumbs.db
 # Agent Skills (npx skills add)
 .agents/
 skills-lock.json
+
+# Dolt database files (added by bd init)
+.dolt/
+*.db

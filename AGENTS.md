@@ -1,60 +1,262 @@
 # AGENTS.md
 
-## Project: arc-agent
+## Project
 
-Agentic system design CLI that generates validated architecture docs and Mermaid diagrams
+`arc-agent` is a Go CLI and library for generating validated system design
+artifacts and Mermaid diagrams from an agentic workflow.
 
-- **Language:** Go
-- **Module:** `gitlab.com/ariel-frischer/arc-agent`
-- **Type:** CLI + Library
+- Module: `gitlab.com/ariel-frischer/arc-agent`
+- Binary: `arc-agent`
+- Primary CLI framework: Cobra
+- Agent runtime: OpenCode in non-interactive `run` mode
 
-## Commands
+## Common Commands
 
 ```bash
-make build          # Build binary → ./bin/arc-agent
-make bin            # Alias for build
-make install-global # Install globally to GOPATH/bin
-make test           # Run tests
-make lint           # Run linters (golangci-lint)
-make format         # Format code (gofumpt)
-arc-agent agent doctor # Check OpenCode runtime
-arc-agent agent run "prompt" # Run one non-interactive OpenCode session
-arc-agent validate designs/bitly # Validate YAML/schema/references and Mermaid syntax
+make build             # Build ./bin/arc-agent with ldflags version metadata
+make bin               # Alias for build
+make install-global    # Install to GOPATH/bin
+make test              # go test ./...
+make test-v            # go test -v ./...
+make test-coverage     # go test -race -coverprofile=coverage.out ./...
+make lint              # golangci-lint run, or go vet ./... fallback
+make format            # go fmt ./...
+make run               # go run ./cmd/arc-agent/
 ```
 
-## Architecture
+Useful local CLI checks:
 
-```
-cmd/arc-agent/      # CLI entry point (cobra)
-  main.go             # Binary entry point
-  root.go             # Root command + flag setup
-  version.go          # Version subcommand
-  help.go             # Custom help formatting
-internal/
-  agent/              # OpenCode non-interactive agent runner
-  version/            # Version info injected via ldflags
-pkg/arcagent/      # Public library package
-  testdata/           # Test fixtures
-assets/               # Demo content (GIFs, screenshots)
-.gitlab-ci.yml        # GitLab CI + release
+```bash
+./bin/arc-agent --help
+./bin/arc-agent new "Design a URL shortener like Bitly" --dry-run
+./bin/arc-agent validate designs/bitly
+./bin/arc-agent render designs/bitly --format all
+./bin/arc-agent agent doctor
+./bin/arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
 ```
 
-## Dependencies
-- cobra — CLI framework
-- goreleaser — release automation
-- chlog — changelog management
-- mmdc — Mermaid syntax validation through `@mermaid-js/mermaid-cli`
+Mermaid validation depends on `mmdc` from `@mermaid-js/mermaid-cli`. If it is
+missing, keep failures explicit and actionable; do not silently skip diagram
+syntax validation unless the code path is intentionally designed to degrade.
+
+## Repository Map
+
+```text
+cmd/arc-agent/              Cobra command layer and binary entry point
+  main.go                   Thin executable entry point
+  root.go                   Root command and shared flags
+  new.go                    Workflow generation command
+  validate.go               Validation command
+  render.go                 Render command
+  agent.go                  Low-level OpenCode runtime commands
+  config.go                 Config command and helpers
+  help.go                   Custom help formatting
+  version.go                Version subcommand
+
+internal/agent/             OpenCode non-interactive runner
+internal/config/            ARC_AGENT config loading and defaults
+internal/version/           ldflags-injected version metadata
+internal/workflow/          Stage orchestration, prompts, repair, manifest logic
+internal/workflow/prompts/  Stage prompt templates
+
+pkg/arcagent/               Public library: artifacts, validation, rendering
+pkg/arcagent/testdata/      Fixture workspaces and invalid cases
+
+docs/                       Design notes and workflow buildout docs
+designs/                    Generated or sample design workspaces
+scripts/                    Release and maintenance scripts
+assets/                     Demo media
+```
+
+## Workflow Model
+
+`arc-agent new` creates a design workspace, writes `arc.yaml`, then runs stage
+prompts independently through OpenCode. Each stage writes one expected artifact,
+validates it, and the CLI validates it again before continuing.
+
+Expected stage outputs:
+
+```text
+arc.yaml
+01-requirements.yaml
+02-entities.yaml
+03-api.yaml
+04-high-level-design.yaml
+05-deep-dives.yaml
+06-diagram.yaml
+diagram.mmd
+DESIGN.md
+```
+
+Keep validation deterministic and agent-free. Agent output is untrusted until
+the CLI validates YAML syntax, schema rules, cross-stage references, and Mermaid
+syntax where applicable.
+
+## Design Boundaries
+
+- Keep Cobra command files thin: parse flags, call library or internal workflow
+  code, and format command-level errors.
+- Put reusable validation, rendering, and artifact behavior in `pkg/arcagent`.
+- Keep OpenCode-specific process execution inside `internal/agent`.
+- Keep multi-stage orchestration, prompt assembly, retry, and repair behavior in
+  `internal/workflow`.
+- Keep config loading and defaults in `internal/config`; environment variables
+  use the `ARC_AGENT` prefix.
+- Prefer dependency injection for process runners and filesystem boundaries in
+  tests; avoid global mutable state.
 
 ## Coding Standards
 
-- Functions under 40 lines
-- Errors wrapped with context: `fmt.Errorf("doing X: %w", err)`
-- Map-based table tests: `map[string]struct{}`
-- Accept interfaces, return concrete types
+- Prefer small, focused functions. Use guard clauses to keep control flow flat.
+- Wrap errors with context, for example `fmt.Errorf("validating workspace: %w", err)`.
+- Accept interfaces at boundaries, return concrete types from constructors and
+  helpers unless an interface is required by callers.
+- Use map-based table tests: `map[string]struct{ ... }`.
+- Keep generated output deterministic so tests can compare exact files.
+- Do not broaden public API surface in `pkg/arcagent` without a clear library use
+  case.
+
+## Testing Guidance
+
+- Add or update tests next to changed behavior.
+- For CLI behavior, prefer command-level tests under `cmd/arc-agent`.
+- For validation and rendering behavior, use fixtures under
+  `pkg/arcagent/testdata`.
+- For workflow orchestration, keep tests focused on stage order, retry behavior,
+  artifact paths, and validation handoff.
+- When fixing a regression, add the smallest fixture that would have caught it.
 
 ## File Conventions
 
-- Templates use `[% %]` delimiters (avoids conflicts with goreleaser `{{ }}`)
-- Shell scripts in `scripts/` are `chmod +x`
-- Test fixtures in `pkg/arcagent/testdata/`
-- Environment variable prefix: `ARC_AGENT`
+- Prompt templates live in `internal/workflow/prompts/`.
+- Go templates use `[% %]` delimiters to avoid conflicts with GoReleaser-style
+  `{{ }}` placeholders.
+- Shell scripts in `scripts/` should stay executable.
+- Generated design workspaces belong under `designs/<slug>/`.
+- Release metadata is managed through `CHANGELOG.yaml`, `CHANGELOG.md`, and
+  release scripts.
+
+## Agent Workflow
+
+- Check existing docs before changing behavior: `README.md`,
+  `docs/workflow-buildout.md`, and relevant tests.
+- Do not use `git stash`, `git reset --hard`, broad checkout, or broad staging.
+- Stage files explicitly if asked to commit.
+- For substantial implementation work, create or update a tracked task before
+  starting.
+- After implementation work, run the project-local polish flow before handing
+  the repo back. At minimum, run focused tests plus `make format`, `make test`,
+  and `make lint` when the required tools are available.
+
+<!-- BEGIN BEADS INTEGRATION -->
+## Issue Tracking with bd (beads)
+
+**IMPORTANT**: This project uses **bd (beads)** for ALL issue tracking. Do NOT use markdown TODOs, task lists, or other tracking methods.
+
+### Why bd?
+
+- Dependency-aware: Track blockers and relationships between issues
+- Git-friendly: Dolt-powered version control with native sync
+- Agent-optimized: JSON output, ready work detection, discovered-from links
+- Prevents duplicate tracking systems and confusion
+
+### Quick Start
+
+**Check for ready work:**
+
+```bash
+bd ready --json
+```
+
+**Create new issues:**
+
+```bash
+bd create "Issue title" --description="Detailed context" -t bug|feature|task -p 0-4 --json
+bd create "Issue title" --description="What this issue is about" -p 1 --deps discovered-from:bd-123 --json
+```
+
+**Claim and update:**
+
+```bash
+bd update <id> --claim --json
+bd update bd-42 --priority 1 --json
+```
+
+**Complete work:**
+
+```bash
+bd close bd-42 --reason "Completed" --json
+```
+
+### Issue Types
+
+- `bug` - Something broken
+- `feature` - New functionality
+- `task` - Work item (tests, docs, refactoring)
+- `epic` - Large feature with subtasks
+- `chore` - Maintenance (dependencies, tooling)
+
+### Priorities
+
+- `0` - Critical (security, data loss, broken builds)
+- `1` - High (major features, important bugs)
+- `2` - Medium (default, nice-to-have)
+- `3` - Low (polish, optimization)
+- `4` - Backlog (future ideas)
+
+### Workflow for AI Agents
+
+1. **Check ready work**: `bd ready` shows unblocked issues
+2. **Claim your task atomically**: `bd update <id> --claim`
+3. **Work on it**: Implement, test, document
+4. **Discover new work?** Create linked issue:
+   - `bd create "Found bug" --description="Details about what was found" -p 1 --deps discovered-from:<parent-id>`
+5. **Complete**: `bd close <id> --reason "Done"`
+
+### Auto-Sync
+
+bd automatically syncs via Dolt:
+
+- Each write auto-commits to Dolt history
+- Use `bd dolt push`/`bd dolt pull` for remote sync
+- No manual export/import needed!
+
+### Important Rules
+
+- ✅ Use bd for ALL task tracking
+- ✅ Always use `--json` flag for programmatic use
+- ✅ Link discovered work with `discovered-from` dependencies
+- ✅ Check `bd ready` before asking "what should I work on?"
+- ❌ Do NOT create markdown TODO lists
+- ❌ Do NOT use external issue trackers
+- ❌ Do NOT duplicate tracking systems
+
+For more details, see README.md and docs/QUICKSTART.md.
+
+## Landing the Plane (Session Completion)
+
+**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+
+**MANDATORY WORKFLOW:**
+
+1. **File issues for remaining work** - Create issues for anything that needs follow-up
+2. **Run quality gates** (if code changed) - Tests, linters, builds
+3. **Update issue status** - Close finished work, update in-progress items
+4. **PUSH TO REMOTE** - This is MANDATORY:
+   ```bash
+   git pull --rebase
+   bd sync
+   git push
+   git status  # MUST show "up to date with origin"
+   ```
+5. **Clean up** - Clear stashes, prune remote branches
+6. **Verify** - All changes committed AND pushed
+7. **Hand off** - Provide context for next session
+
+**CRITICAL RULES:**
+- Work is NOT complete until `git push` succeeds
+- NEVER stop before pushing - that leaves work stranded locally
+- NEVER say "ready to push when you are" - YOU must push
+- If push fails, resolve and retry until it succeeds
+
+<!-- END BEADS INTEGRATION -->
