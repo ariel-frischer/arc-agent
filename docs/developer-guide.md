@@ -27,6 +27,30 @@ Boundary rules:
   `pkg/arcagent`.
 - Do not let generated agent output bypass `pkg/arcagent` validation.
 
+## Agent Runtime Integration Decision
+
+`arc-agent` intentionally drives coding agents through their CLI or local agent
+server protocols instead of replacing them with model API SDK calls. The
+workflow depends on provider-owned agent behavior: workspace file edits,
+permissions, sandboxing, non-interactive execution, streamed progress, and the
+provider's own session/tool loop. Plain model SDKs are useful for direct API
+calls, but using them here would require `arc-agent` to reimplement each
+provider's coding-agent harness.
+
+Current library landscape as of 2026-05-15:
+
+| Provider | Available Go library | Fit for `arc-agent` |
+|---|---|---|
+| OpenCode | `github.com/sst/opencode-sdk-go` provides a generated Go client for the OpenCode REST API. Official OpenCode docs emphasize the JS/TS SDK (`@opencode-ai/sdk`) for programmatic control. | Worth evaluating only if `arc-agent` moves from one-shot `opencode run` calls to managing a long-running OpenCode server/session. |
+| Codex | `github.com/openai/openai-go` is the official OpenAI API SDK, not a Codex agent runtime. The official Codex SDK is TypeScript (`@openai/codex-sdk`) and wraps the `codex` CLI over JSONL stdio. Unofficial Go wrappers such as `github.com/k1LoW/codex-agent-sdk-go` exist. | Keep using `codex exec --json` unless a stable official Go Codex agent SDK appears or a specific feature requires the app-server protocol. |
+| Claude | `github.com/anthropics/anthropic-sdk-go` is the official Anthropic API SDK. The Claude Agent SDK is officially Python and TypeScript, not Go. | Keep using `claude -p` for Claude Code behavior. Replacing it with the Go API SDK would require implementing tool execution, file edits, permissions, and the agent loop. |
+
+When adding a provider, prefer a subprocess/server adapter in `internal/agent`
+unless the available SDK exposes the full coding-agent runtime, not just model
+completion or chat APIs. Keep the adapter boundary narrow: command construction,
+validation, version detection, stream formatting, and permission mapping belong
+there; artifact contracts and validation stay in `pkg/arcagent`.
+
 ## Workflow Execution
 
 `arc-agent new` follows this path:
