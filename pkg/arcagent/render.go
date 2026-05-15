@@ -1,13 +1,18 @@
 package arcagent
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
+
+const mermaidRenderTimeout = 30 * time.Second
 
 // RenderMarkdown validates a workspace and writes a deterministic DESIGN.md.
 func RenderMarkdown(workspacePath string) error {
@@ -31,6 +36,55 @@ func RenderMermaid(workspacePath string) error {
 	content := renderMermaid(workspace.Diagram)
 	if err := os.WriteFile(filepath.Join(workspacePath, MermaidFilename), []byte(content), 0o600); err != nil {
 		return fmt.Errorf("writing %s: %w", MermaidFilename, err)
+	}
+	return nil
+}
+
+// RenderSVG validates a workspace and renders diagram.svg with Mermaid CLI.
+func RenderSVG(workspacePath string) error {
+	return renderMermaidImage(workspacePath, SVGFilename)
+}
+
+// RenderPNG validates a workspace and renders diagram.png with Mermaid CLI.
+func RenderPNG(workspacePath string) error {
+	return renderMermaidImage(workspacePath, PNGFilename)
+}
+
+func renderMermaidImage(workspacePath string, filename string) error {
+	workspace, err := loadRenderableWorkspace(workspacePath)
+	if err != nil {
+		return err
+	}
+	if _, err := exec.LookPath("mmdc"); err != nil {
+		return fmt.Errorf("mmdc not found in PATH; install @mermaid-js/mermaid-cli")
+	}
+
+	dir, err := os.MkdirTemp("", "arc-agent-render-*")
+	if err != nil {
+		return fmt.Errorf("creating temp dir: %w", err)
+	}
+	defer func() {
+		_ = os.RemoveAll(dir)
+	}()
+
+	input := filepath.Join(dir, MermaidFilename)
+	if err := os.WriteFile(input, []byte(renderMermaid(workspace.Diagram)), 0o600); err != nil {
+		return fmt.Errorf("writing temp mermaid file: %w", err)
+	}
+
+	output := filepath.Join(workspacePath, filename)
+	ctx, cancel := context.WithTimeout(context.Background(), mermaidRenderTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "mmdc", "-q", "-i", input, "-o", output).CombinedOutput()
+	if ctx.Err() == context.DeadlineExceeded {
+		return fmt.Errorf("rendering %s: mmdc timed out after %s", filename, mermaidRenderTimeout)
+	}
+	if err != nil {
+		message := strings.TrimSpace(string(out))
+		if message == "" {
+			message = err.Error()
+		}
+		return fmt.Errorf("rendering %s: %s", filename, message)
 	}
 	return nil
 }

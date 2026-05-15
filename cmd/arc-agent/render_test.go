@@ -28,6 +28,11 @@ func TestRenderCommandSupportsExplicitFormats(t *testing.T) {
 			filename: arcagent.MermaidFilename,
 			want:     "flowchart LR",
 		},
+		"excalidraw": {
+			format:   "excalidraw",
+			filename: arcagent.ExcalidrawFilename,
+			want:     `"type": "excalidraw"`,
+		},
 	}
 
 	for name, tt := range tests {
@@ -40,6 +45,38 @@ func TestRenderCommandSupportsExplicitFormats(t *testing.T) {
 			assertFileContains(t, filepath.Join(dir, tt.filename), tt.want)
 		})
 	}
+}
+
+func TestRenderCommandSupportsCommaSeparatedFormats(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+
+	output, err := executeRenderForTest(dir, "markdown,mermaid,excalidraw")
+	if err != nil {
+		t.Fatalf("rendering comma-separated formats: %v\n%s", err, output)
+	}
+
+	assertFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Key Decisions")
+	assertFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"source": "arc-agent"`)
+}
+
+func TestRenderCommandUsesConfiguredDefaultFormats(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte("render_formats:\n  - mermaid\n  - excalidraw\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	configPathOverride = configPath
+	t.Cleanup(func() { configPathOverride = "" })
+
+	output, err := executeRenderForTest(dir, "")
+	if err != nil {
+		t.Fatalf("rendering configured default formats: %v\n%s", err, output)
+	}
+
+	assertFileMissing(t, filepath.Join(dir, arcagent.MarkdownFilename))
+	assertFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"source": "arc-agent"`)
 }
 
 func TestRenderCommandDefaultFormatWritesMarkdownAndMermaid(t *testing.T) {
@@ -89,7 +126,7 @@ func TestRenderCommandRejectsInvalidFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected invalid format error")
 	}
-	if !strings.Contains(output, "format must be markdown, mermaid, or all") {
+	if !strings.Contains(output, "format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list") {
 		t.Fatalf("output %q missing format guidance", output)
 	}
 }

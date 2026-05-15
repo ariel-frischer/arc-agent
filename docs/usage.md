@@ -139,6 +139,7 @@ Rendering validates source artifacts first, then writes deterministic output:
 arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
+arc-agent render designs/bitly --format svg,png,excalidraw
 arc-agent render designs/bitly --json
 ```
 
@@ -148,9 +149,15 @@ Formats:
 |---|---|
 | `markdown` | `DESIGN.md` |
 | `mermaid` | `diagram.mmd` |
+| `svg` | `diagram.svg` rendered with `mmdc` |
+| `png` | `diagram.png` rendered with `mmdc` |
+| `excalidraw` | `diagram.excalidraw` rendered directly from the canonical Mermaid subset |
 | `all` | Both outputs. |
 
-Use `--json` to emit the workspace, effective format, and rendered file list.
+Use comma-separated formats to render multiple optional outputs in one command.
+Set `render_formats` in config to change what `arc-agent render <workspace>`
+writes by default. Use `--json` to emit the workspace, effective format, and
+rendered file list.
 
 Rendered files are derived from validated YAML, so stale rendered output cannot
 block regeneration.

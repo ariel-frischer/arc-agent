@@ -46,45 +46,48 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	AgentPreset  string        `yaml:"agent_preset,omitempty"`
-	AgentCommand string        `yaml:"agent_command,omitempty"`
-	Model        string        `yaml:"model,omitempty"`
-	RepairModel  string        `yaml:"repair_model,omitempty"`
-	MaxSteps     int           `yaml:"max_steps,omitempty"`
-	MaxRetries   int           `yaml:"max_retries,omitempty"`
-	WorkDir      string        `yaml:"workdir,omitempty"`
-	Timeout      time.Duration `yaml:"-"`
-	DeepDives    bool          `yaml:"deep_dives,omitempty"`
-	OutputDir    string        `yaml:"output_dir,omitempty"`
-	AgentOutput  *bool         `yaml:"agent_output,omitempty"`
+	AgentPreset   string        `yaml:"agent_preset,omitempty"`
+	AgentCommand  string        `yaml:"agent_command,omitempty"`
+	Model         string        `yaml:"model,omitempty"`
+	RepairModel   string        `yaml:"repair_model,omitempty"`
+	MaxSteps      int           `yaml:"max_steps,omitempty"`
+	MaxRetries    int           `yaml:"max_retries,omitempty"`
+	WorkDir       string        `yaml:"workdir,omitempty"`
+	Timeout       time.Duration `yaml:"-"`
+	DeepDives     bool          `yaml:"deep_dives,omitempty"`
+	OutputDir     string        `yaml:"output_dir,omitempty"`
+	AgentOutput   *bool         `yaml:"agent_output,omitempty"`
+	RenderFormats []string      `yaml:"render_formats,omitempty"`
 }
 
 type configYAML struct {
-	AgentPreset  string `yaml:"agent_preset,omitempty"`
-	AgentCommand string `yaml:"agent_command,omitempty"`
-	Model        string `yaml:"model,omitempty"`
-	RepairModel  string `yaml:"repair_model,omitempty"`
-	MaxSteps     int    `yaml:"max_steps,omitempty"`
-	MaxRetries   int    `yaml:"max_retries,omitempty"`
-	WorkDir      string `yaml:"workdir,omitempty"`
-	Timeout      string `yaml:"timeout,omitempty"`
-	DeepDives    bool   `yaml:"deep_dives,omitempty"`
-	OutputDir    string `yaml:"output_dir,omitempty"`
-	AgentOutput  *bool  `yaml:"agent_output,omitempty"`
+	AgentPreset   string   `yaml:"agent_preset,omitempty"`
+	AgentCommand  string   `yaml:"agent_command,omitempty"`
+	Model         string   `yaml:"model,omitempty"`
+	RepairModel   string   `yaml:"repair_model,omitempty"`
+	MaxSteps      int      `yaml:"max_steps,omitempty"`
+	MaxRetries    int      `yaml:"max_retries,omitempty"`
+	WorkDir       string   `yaml:"workdir,omitempty"`
+	Timeout       string   `yaml:"timeout,omitempty"`
+	DeepDives     bool     `yaml:"deep_dives,omitempty"`
+	OutputDir     string   `yaml:"output_dir,omitempty"`
+	AgentOutput   *bool    `yaml:"agent_output,omitempty"`
+	RenderFormats []string `yaml:"render_formats,omitempty"`
 }
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
-		AgentPreset:  c.AgentPreset,
-		AgentCommand: c.AgentCommand,
-		Model:        c.Model,
-		RepairModel:  c.RepairModel,
-		MaxSteps:     c.MaxSteps,
-		MaxRetries:   c.MaxRetries,
-		WorkDir:      c.WorkDir,
-		DeepDives:    c.DeepDives,
-		OutputDir:    c.OutputDir,
-		AgentOutput:  c.AgentOutput,
+		AgentPreset:   c.AgentPreset,
+		AgentCommand:  c.AgentCommand,
+		Model:         c.Model,
+		RepairModel:   c.RepairModel,
+		MaxSteps:      c.MaxSteps,
+		MaxRetries:    c.MaxRetries,
+		WorkDir:       c.WorkDir,
+		DeepDives:     c.DeepDives,
+		OutputDir:     c.OutputDir,
+		AgentOutput:   c.AgentOutput,
+		RenderFormats: c.RenderFormats,
 	}
 	if c.Timeout > 0 {
 		out.Timeout = c.Timeout.String()
@@ -108,6 +111,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.DeepDives = raw.DeepDives
 	c.OutputDir = raw.OutputDir
 	c.AgentOutput = raw.AgentOutput
+	c.RenderFormats = raw.RenderFormats
 	if timeout := strings.TrimSpace(raw.Timeout); timeout != "" {
 		parsed, err := time.ParseDuration(timeout)
 		if err != nil {

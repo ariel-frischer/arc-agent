@@ -15,6 +15,9 @@ const (
 	ArtifactDiagram         ArtifactType = "diagram"
 	ArtifactMarkdown        ArtifactType = "markdown"
 	ArtifactMermaid         ArtifactType = "mermaid"
+	ArtifactPNG             ArtifactType = "png"
+	ArtifactSVG             ArtifactType = "svg"
+	ArtifactExcalidraw      ArtifactType = "excalidraw"
 )
 
 const (
@@ -27,6 +30,9 @@ const (
 	DiagramFilename         = "06-diagram.yaml"
 	MarkdownFilename        = "DESIGN.md"
 	MermaidFilename         = "diagram.mmd"
+	PNGFilename             = "diagram.png"
+	SVGFilename             = "diagram.svg"
+	ExcalidrawFilename      = "diagram.excalidraw"
 )
 
 // ArtifactSpec records the expected workspace filename for an artifact type.
@@ -47,6 +53,9 @@ var MVPArtifacts = []ArtifactSpec{
 	{Type: ArtifactDiagram, Filename: DiagramFilename, Source: true},
 	{Type: ArtifactMermaid, Filename: MermaidFilename},
 	{Type: ArtifactMarkdown, Filename: MarkdownFilename},
+	{Type: ArtifactSVG, Filename: SVGFilename},
+	{Type: ArtifactPNG, Filename: PNGFilename},
+	{Type: ArtifactExcalidraw, Filename: ExcalidrawFilename},
 }
 
 // SourceArtifacts lists YAML artifacts that are validated before rendering.
@@ -99,4 +108,16 @@ func (p WorkspacePaths) Mermaid() string {
 
 func (p WorkspacePaths) Markdown() string {
 	return filepath.Join(p.Root, MarkdownFilename)
+}
+
+func (p WorkspacePaths) PNG() string {
+	return filepath.Join(p.Root, PNGFilename)
+}
+
+func (p WorkspacePaths) SVG() string {
+	return filepath.Join(p.Root, SVGFilename)
+}
+
+func (p WorkspacePaths) Excalidraw() string {
+	return filepath.Join(p.Root, ExcalidrawFilename)
 }

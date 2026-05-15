@@ -146,11 +146,16 @@ including invalid reports that still exit non-zero:
 arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
+arc-agent render designs/bitly --format svg,png,excalidraw
 arc-agent render designs/bitly --json
 ```
 
 `--format` defaults to `all`, which writes both `DESIGN.md` and `diagram.mmd`.
-Use `--json` on `render` for the rendered output list.
+Optional formats write `diagram.svg`, `diagram.png`, and `diagram.excalidraw`.
+SVG and PNG use `mmdc`; Excalidraw is rendered directly in Go from arc-agent's
+canonical `flowchart LR` Mermaid subset. Set `render_formats` in config to
+change the default render outputs. Use `--json` on `render` for the rendered
+output list.
 
 ## Troubleshooting
 

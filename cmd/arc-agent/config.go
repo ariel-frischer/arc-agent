@@ -95,6 +95,12 @@ output_dir: designs
 
 # Stream OpenCode stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true
+
+# Default render outputs when arc-agent render is called without --format.
+# Available formats: markdown, mermaid, svg, png, excalidraw.
+render_formats:
+  - markdown
+  - mermaid
 `
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)

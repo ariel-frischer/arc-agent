@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
@@ -24,23 +26,36 @@ var renderCmd = &cobra.Command{
 }
 
 func init() {
-	renderCmd.Flags().StringVar(&renderOptions.format, "format", "all", "output format: markdown, mermaid, or all (default all)")
+	renderCmd.Flags().StringVar(&renderOptions.format, "format", "", "output format: markdown, mermaid, svg, png, excalidraw, all, or comma list")
 	renderCmd.Flags().BoolVar(&renderOptions.json, "json", false, "print machine-readable render outcome")
 }
 
 func runRender(cmd *cobra.Command, args []string, format string) error {
 	workspace := args[0]
-	if format == "" {
-		format = "all"
-	}
-	rendered, err := renderWorkspace(workspace, format)
 	jsonOutput, _ := cmd.Flags().GetBool("json")
+	formats, effectiveFormat, err := selectedRenderFormats(format)
 	if err != nil {
 		if jsonOutput {
 			silenceCobraErrorOutput(cmd)
 			if writeErr := writeRenderJSON(cmd, renderJSONOutcome{
 				Workspace: workspace,
-				Format:    format,
+				Format:    strings.TrimSpace(format),
+				Error:     err.Error(),
+			}); writeErr != nil {
+				return writeErr
+			}
+		} else {
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
+		}
+		return err
+	}
+	rendered, err := renderWorkspace(workspace, formats)
+	if err != nil {
+		if jsonOutput {
+			silenceCobraErrorOutput(cmd)
+			if writeErr := writeRenderJSON(cmd, renderJSONOutcome{
+				Workspace: workspace,
+				Format:    effectiveFormat,
 				Rendered:  rendered,
 				Error:     err.Error(),
 			}); writeErr != nil {
@@ -54,36 +69,100 @@ func runRender(cmd *cobra.Command, args []string, format string) error {
 	if jsonOutput {
 		return writeRenderJSON(cmd, renderJSONOutcome{
 			Workspace: workspace,
-			Format:    format,
+			Format:    effectiveFormat,
 			Rendered:  rendered,
 		})
 	}
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "rendered %s: %s\n", format, workspace)
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "rendered %s: %s\n", effectiveFormat, workspace)
 	return err
 }
 
-func renderWorkspace(workspace string, format string) ([]string, error) {
+func selectedRenderFormats(format string) ([]string, string, error) {
+	format = strings.TrimSpace(format)
+	if format != "" {
+		formats, err := expandRenderFormats(format)
+		return formats, format, err
+	}
+
+	cfg, err := config.Load(selectedConfigPath())
+	if err != nil {
+		return nil, "", err
+	}
+	if len(cfg.RenderFormats) > 0 {
+		joined := strings.Join(cfg.RenderFormats, ",")
+		formats, err := expandRenderFormats(joined)
+		return formats, strings.Join(formats, ","), err
+	}
+	formats, err := expandRenderFormats("all")
+	return formats, "all", err
+}
+
+func expandRenderFormats(format string) ([]string, error) {
+	var formats []string
+	seen := map[string]bool{}
+	for _, part := range strings.Split(format, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if part == "all" {
+			for _, expanded := range []string{"markdown", "mermaid"} {
+				if !seen[expanded] {
+					formats = append(formats, expanded)
+					seen[expanded] = true
+				}
+			}
+			continue
+		}
+		if !isRenderFormat(part) {
+			return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
+		}
+		if !seen[part] {
+			formats = append(formats, part)
+			seen[part] = true
+		}
+	}
+	if len(formats) == 0 {
+		return nil, fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
+	}
+	return formats, nil
+}
+
+func isRenderFormat(format string) bool {
+	switch format {
+	case "markdown", "mermaid", "svg", "png", "excalidraw":
+		return true
+	default:
+		return false
+	}
+}
+
+func renderWorkspace(workspace string, formats []string) ([]string, error) {
+	var rendered []string
+	for _, format := range formats {
+		filename, err := renderWorkspaceFormat(workspace, format)
+		if err != nil {
+			return rendered, err
+		}
+		rendered = append(rendered, filename)
+	}
+	return rendered, nil
+}
+
+func renderWorkspaceFormat(workspace string, format string) (string, error) {
 	switch format {
 	case "markdown":
-		if err := arcagent.RenderMarkdown(workspace); err != nil {
-			return nil, err
-		}
-		return []string{arcagent.MarkdownFilename}, nil
+		return arcagent.MarkdownFilename, arcagent.RenderMarkdown(workspace)
 	case "mermaid":
-		if err := arcagent.RenderMermaid(workspace); err != nil {
-			return nil, err
-		}
-		return []string{arcagent.MermaidFilename}, nil
-	case "all":
-		if err := arcagent.RenderMarkdown(workspace); err != nil {
-			return nil, err
-		}
-		if err := arcagent.RenderMermaid(workspace); err != nil {
-			return []string{arcagent.MarkdownFilename}, err
-		}
-		return []string{arcagent.MarkdownFilename, arcagent.MermaidFilename}, nil
+		return arcagent.MermaidFilename, arcagent.RenderMermaid(workspace)
+	case "svg":
+		return arcagent.SVGFilename, arcagent.RenderSVG(workspace)
+	case "png":
+		return arcagent.PNGFilename, arcagent.RenderPNG(workspace)
+	case "excalidraw":
+		return arcagent.ExcalidrawFilename, arcagent.RenderExcalidraw(workspace)
 	default:
-		return nil, fmt.Errorf("format must be markdown, mermaid, or all")
+		return "", fmt.Errorf("format must be markdown, mermaid, svg, png, excalidraw, all, or a comma list")
 	}
 }
 

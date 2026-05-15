@@ -93,6 +93,21 @@ func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	}
 }
 
+func TestRenderExcalidrawWritesEditableScene(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+
+	if err := RenderExcalidraw(dir); err != nil {
+		t.Fatalf("rendering excalidraw: %v", err)
+	}
+
+	got := readFile(t, filepath.Join(dir, ExcalidrawFilename))
+	assertContains(t, got, `"type": "excalidraw"`)
+	assertContains(t, got, `"source": "arc-agent"`)
+	assertContains(t, got, `"text": "Link API"`)
+	assertContains(t, got, `"text": "1 Create link"`)
+	assertContains(t, got, `"endArrowhead": "arrow"`)
+}
+
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 

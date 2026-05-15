@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Machine-readable --json output for validate reports, render outcomes, and new --dry-run plans.
 - Diagram artifacts now require a title and bounded description, render Mermaid title frontmatter, and show centered diagram metadata in DESIGN.md.
 - Design artifacts now capture structured tradeoffs, component rationale, operational concerns, review risks/gaps/assumptions, and diagram intent constraints.
+- Optional render outputs for diagram.svg, diagram.png, and diagram.excalidraw, with configurable default render formats.
 
 ### Fixed
 

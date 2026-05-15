@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -20,17 +21,18 @@ func TestLoadMissing(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{
-		AgentPreset:  "opencode",
-		AgentCommand: "opencode-wrapper",
-		Model:        "opencode/minimax-m2.5-free",
-		RepairModel:  "opencode/repair-model",
-		MaxSteps:     50,
-		MaxRetries:   3,
-		WorkDir:      "/tmp/arc-agent-work",
-		Timeout:      45 * time.Minute,
-		DeepDives:    true,
-		OutputDir:    "custom-designs",
-		AgentOutput:  BoolPtr(false),
+		AgentPreset:   "opencode",
+		AgentCommand:  "opencode-wrapper",
+		Model:         "opencode/minimax-m2.5-free",
+		RepairModel:   "opencode/repair-model",
+		MaxSteps:      50,
+		MaxRetries:    3,
+		WorkDir:       "/tmp/arc-agent-work",
+		Timeout:       45 * time.Minute,
+		DeepDives:     true,
+		OutputDir:     "custom-designs",
+		AgentOutput:   BoolPtr(false),
+		RenderFormats: []string{"markdown", "mermaid", "excalidraw"},
 	}
 
 	if err := Save(orig, path); err != nil {
@@ -74,6 +76,9 @@ func TestSaveAndLoad(t *testing.T) {
 	if BoolVal(got.AgentOutput, true) {
 		t.Error("AgentOutput = true, want false")
 	}
+	if strings.Join(got.RenderFormats, ",") != strings.Join(orig.RenderFormats, ",") {
+		t.Errorf("RenderFormats = %v, want %v", got.RenderFormats, orig.RenderFormats)
+	}
 }
 
 func TestLoadWorkDirAndTimeoutFromYAML(t *testing.T) {
@@ -91,6 +96,21 @@ func TestLoadWorkDirAndTimeoutFromYAML(t *testing.T) {
 	}
 	if got.Timeout != 45*time.Minute {
 		t.Errorf("Timeout = %s, want 45m", got.Timeout)
+	}
+}
+
+func TestLoadRenderFormatsFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("render_formats:\n  - markdown\n  - mermaid\n  - excalidraw\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if strings.Join(got.RenderFormats, ",") != "markdown,mermaid,excalidraw" {
+		t.Errorf("RenderFormats = %v", got.RenderFormats)
 	}
 }
 

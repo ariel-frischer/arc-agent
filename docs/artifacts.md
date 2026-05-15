@@ -249,6 +249,9 @@ report, err := arcagent.ValidateWorkspace("designs/bitly")
 report, err := arcagent.ValidateFile("designs/bitly/03-api.yaml")
 err := arcagent.RenderMarkdown("designs/bitly")
 err := arcagent.RenderMermaid("designs/bitly")
+err := arcagent.RenderSVG("designs/bitly")
+err := arcagent.RenderPNG("designs/bitly")
+err := arcagent.RenderExcalidraw("designs/bitly")
 ```
 
 Use `ValidateWorkspaceSources` before rendering or regeneration when rendered
