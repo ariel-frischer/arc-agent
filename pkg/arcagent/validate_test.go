@@ -66,6 +66,93 @@ endpoint_groups:
 	assertInvalidResult(t, report, APIFilename, "http_status", "99")
 }
 
+func TestValidateFileRejectsHighLevelDesignWithoutReasoningFields(t *testing.T) {
+	path := writeTestArtifact(t, HighLevelDesignFilename, `schema_version: "1.0"
+components:
+  - name: Link API
+    description: Handles link creation.
+    responsibilities:
+      - Validate requests.
+data_stores:
+  - name: Link Store
+    type: key-value store
+    description: Stores mappings.
+request_flows:
+  - name: Create link
+    steps:
+      - Client calls Link API.
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: Single database.
+    good:
+      summary: Replicated storage.
+    great:
+      summary: Regional writes.
+summary: One paragraph design summary.
+key_decisions:
+  - rationale: Cache lowers redirect latency.
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, HighLevelDesignFilename, "required", "components[0].rationale")
+	assertInvalidResult(t, report, HighLevelDesignFilename, "count", "components[0].operational_concerns")
+	assertInvalidResult(t, report, HighLevelDesignFilename, "count", "bad.tradeoffs")
+	assertInvalidResult(t, report, HighLevelDesignFilename, "required", "key_decisions[0].decision")
+}
+
+func TestValidateFileRejectsDeepDivesWithoutReview(t *testing.T) {
+	path := writeTestArtifact(t, DeepDivesFilename, `schema_version: "1.0"
+deep_dives:
+  - id: DD-001
+    title: Redirect latency
+    addresses: [NFR-001]
+    summary: Keep caches warm.
+    risks:
+      - Cold cache reads are slow.
+    mitigations:
+      - Warm hot mappings.
+`)
+
+	report, err := ValidateFile(path)
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, DeepDivesFilename, "count", "review.risks")
+	assertInvalidResult(t, report, DeepDivesFilename, "count", "review.gaps")
+	assertInvalidResult(t, report, DeepDivesFilename, "count", "review.assumptions")
+}
+
+func TestValidateFileRejectsDiagramWithoutIntentAndLeftToRightCoreFlow(t *testing.T) {
+	path := writeTestArtifact(t, DiagramFilename, `schema_version: "1.0"
+title: URL Shortener Architecture
+description: |
+  Shows the write path and redirect path.
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart TD
+    User[User] --> API[API]
+referenced_components:
+  - API Gateway
+`)
+
+	report, err := ValidateFileWithOptions(path, ValidationOptions{
+		MermaidValidation: MermaidValidationOptional,
+	})
+	if err != nil {
+		t.Fatalf("validating file: %v", err)
+	}
+
+	assertInvalidResult(t, report, DiagramFilename, "required", "intent.purpose")
+	assertInvalidResult(t, report, DiagramFilename, "count", "intent.constraints")
+	assertInvalidResult(t, report, DiagramFilename, "diagram_direction", "flowchart LR")
+}
+
 func TestValidateFileRejectsDuplicateIdentifiers(t *testing.T) {
 	path := writeTestArtifact(t, RequirementsFilename, `schema_version: "1.0"
 problem: Design a URL shortener.

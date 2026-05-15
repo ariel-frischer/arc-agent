@@ -111,6 +111,10 @@ func TestValidateWorkspaceRejectsUnknownComponentReferences(t *testing.T) {
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
 title: Unknown Component Diagram
+intent:
+  purpose: Show the single core left-to-right architecture.
+  constraints:
+    - Keep one simple flowchart LR view.
 description: |
   Shows a diagram that references a missing high-level design component.
 mermaid: |
@@ -148,6 +152,10 @@ func TestValidateWorkspaceWithOptionalMermaidValidatorStillChecksReferences(t *t
 	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
 	writeFile(t, filepath.Join(dir, DiagramFilename), `schema_version: "1.0"
 title: Unknown Component Diagram
+intent:
+  purpose: Show the single core left-to-right architecture.
+  constraints:
+    - Keep one simple flowchart LR view.
 description: |
   Shows a diagram that references a missing high-level design component.
 mermaid: |

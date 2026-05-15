@@ -60,6 +60,7 @@ func renderMarkdown(workspace workspaceArtifacts) string {
 	writeDesign(&b, workspace.HighLevelDesign)
 	writeDiagram(&b, workspace.Diagram)
 	writeDeepDives(&b, workspace.DeepDives)
+	writeReview(&b, workspace.DeepDives.Review)
 	writeKeyDecisions(&b, workspace.HighLevelDesign.KeyDecisions)
 	return b.String()
 }
@@ -104,6 +105,19 @@ func writeDesign(b *strings.Builder, item HighLevelDesignArtifact) {
 	writeParagraph(b, item.Summary)
 	for _, component := range item.Components {
 		writeBullet(b, component.Name+": "+component.Description)
+		if strings.TrimSpace(component.Rationale) != "" {
+			b.WriteString("  Rationale: ")
+			b.WriteString(component.Rationale)
+			b.WriteString("\n")
+		}
+		if len(component.OperationalConcerns) > 0 {
+			b.WriteString("  Operational concerns:\n")
+			for _, concern := range component.OperationalConcerns {
+				b.WriteString("  - ")
+				b.WriteString(concern)
+				b.WriteString("\n")
+			}
+		}
 	}
 	writeBlankLineIfPresent(b, len(item.Components))
 }
@@ -177,9 +191,39 @@ func writeDeepDives(b *strings.Builder, item DeepDivesArtifact) {
 	writeBlankLineIfPresent(b, len(item.DeepDives))
 }
 
-func writeKeyDecisions(b *strings.Builder, decisions []string) {
+func writeReview(b *strings.Builder, review Review) {
+	if len(review.Risks) == 0 && len(review.Gaps) == 0 && len(review.Assumptions) == 0 {
+		return
+	}
+	writeHeading(b, "Design Review")
+	writeLabeledBullets(b, "Risks", review.Risks)
+	writeLabeledBullets(b, "Gaps", review.Gaps)
+	writeLabeledBullets(b, "Assumptions", review.Assumptions)
+}
+
+func writeLabeledBullets(b *strings.Builder, label string, items []string) {
+	if len(items) == 0 {
+		return
+	}
+	writeParagraph(b, label)
+	writeBullets(b, items)
+}
+
+func writeKeyDecisions(b *strings.Builder, decisions []KeyDecision) {
 	writeHeading(b, "Key Decisions")
-	writeBullets(b, decisions)
+	for _, decision := range decisions {
+		writeBullet(b, strings.TrimRight(decision.Decision, ".")+": "+decision.Rationale)
+		if len(decision.Tradeoffs) == 0 {
+			continue
+		}
+		b.WriteString("  Tradeoffs:\n")
+		for _, tradeoff := range decision.Tradeoffs {
+			b.WriteString("  - ")
+			b.WriteString(tradeoff)
+			b.WriteString("\n")
+		}
+	}
+	writeBlankLineIfPresent(b, len(decisions))
 }
 
 func writeHeading(b *strings.Builder, heading string) {

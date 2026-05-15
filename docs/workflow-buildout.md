@@ -252,10 +252,12 @@ Purpose: create the main architecture.
 Must produce:
 
 - components
+- component rationale and lightweight operational concerns
 - data stores
 - request flows
 - Bad/Good/Great solution progression for each functional requirement
 - tradeoffs for each solution tier
+- structured key decisions with rationale and tradeoffs
 - tying-it-together summary
 
 ### Deep Dives Prompt
@@ -270,6 +272,7 @@ Must produce 2-3 deep dives chosen from:
 - consistency concern
 - cost control
 - security/compliance concern
+- concise review risks, gaps, and assumptions
 
 ### Diagram Prompt
 
@@ -279,6 +282,7 @@ Must produce:
 
 - Mermaid source as a YAML block scalar
 - left-to-right primary flow
+- explicit diagram intent constraints for one simple core architecture view
 - numbered labels matching functional requirements
 - async paths clearly marked
 - storage/cache/queue/CDN/worker nodes where relevant
@@ -300,7 +304,8 @@ Required markdown order:
 7. High-Level Design
 8. Mermaid Diagram
 9. Potential Deep Dives
-10. Key Decisions
+10. Design Review
+11. Key Decisions
 
 ## YAML Schemas
 

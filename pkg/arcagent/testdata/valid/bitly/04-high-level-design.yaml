@@ -5,16 +5,25 @@ components:
     responsibilities:
       - Validate long URLs and custom aliases.
       - Persist link mappings.
+    rationale: Separating link creation keeps write validation and authorization away from public redirect traffic.
+    operational_concerns:
+      - Rate-limit creation requests to reduce abuse and storage pressure.
   - name: Redirect Service
     description: Public low-latency resolver for short codes.
     responsibilities:
       - Read mappings from cache and storage.
       - Return redirects quickly.
+    rationale: Redirect handling is isolated so read-heavy traffic can scale independently from writes and analytics.
+    operational_concerns:
+      - Track cache hit rate and p95 redirect latency per region.
   - name: Analytics Worker
     description: Asynchronous processor for click events.
     responsibilities:
       - Consume click events.
       - Aggregate analytics views.
+    rationale: Analytics processing is asynchronous so dashboard freshness does not block redirects.
+    operational_concerns:
+      - Autoscale workers based on queue depth and retry failures.
 data_stores:
   - name: Link Store
     type: replicated key-value store
@@ -78,5 +87,11 @@ solution_progression:
         - Supports richer analytics but adds data pipeline complexity.
 summary: Use separate write, redirect, and analytics paths so redirect latency remains isolated from slower analytics processing.
 key_decisions:
-  - Redirects use cache-first reads because read volume dominates.
-  - Analytics are asynchronous to protect redirect latency.
+  - decision: Redirects use cache-first reads.
+    rationale: Read volume dominates write volume, and hot mappings can be served without storage round trips.
+    tradeoffs:
+      - Cache invalidation must tolerate brief staleness after destination updates.
+  - decision: Analytics are asynchronous.
+    rationale: Click event durability matters, but redirect latency is the stricter user-facing target.
+    tradeoffs:
+      - Dashboards become eventually consistent during traffic spikes.

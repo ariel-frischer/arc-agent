@@ -435,8 +435,28 @@ func validateHighLevelDesign(artifact string, item HighLevelDesignArtifact, repo
 	requireString(report, artifact, "summary", item.Summary)
 	for i, component := range item.Components {
 		requireString(report, artifact, fmt.Sprintf("components[%d].name", i), component.Name)
+		requireString(report, artifact, fmt.Sprintf("components[%d].description", i), component.Description)
 		requireMinCount(report, artifact, fmt.Sprintf("components[%d].responsibilities", i), len(component.Responsibilities), 1)
+		requireString(report, artifact, fmt.Sprintf("components[%d].rationale", i), component.Rationale)
+		requireMinCount(report, artifact, fmt.Sprintf("components[%d].operational_concerns", i), len(component.OperationalConcerns), 1)
 	}
+	for i, solution := range item.SolutionProgression {
+		path := fmt.Sprintf("solution_progression[%d]", i)
+		validateSolutionTier(artifact, path+".bad", solution.Bad, report)
+		validateSolutionTier(artifact, path+".good", solution.Good, report)
+		validateSolutionTier(artifact, path+".great", solution.Great, report)
+	}
+	for i, decision := range item.KeyDecisions {
+		path := fmt.Sprintf("key_decisions[%d]", i)
+		requireString(report, artifact, path+".decision", decision.Decision)
+		requireString(report, artifact, path+".rationale", decision.Rationale)
+		requireMinCount(report, artifact, path+".tradeoffs", len(decision.Tradeoffs), 1)
+	}
+}
+
+func validateSolutionTier(artifact string, path string, tier SolutionTier, report *ValidationReport) {
+	requireString(report, artifact, path+".summary", tier.Summary)
+	requireMinCount(report, artifact, path+".tradeoffs", len(tier.Tradeoffs), 1)
 }
 
 func validateDeepDives(artifact string, item DeepDivesArtifact, report *ValidationReport) {
@@ -449,16 +469,36 @@ func validateDeepDives(artifact string, item DeepDivesArtifact, report *Validati
 		requireMinCount(report, artifact, path+".addresses", len(dive.Addresses), 1)
 		requireString(report, artifact, path+".summary", dive.Summary)
 	}
+	requireMinCount(report, artifact, "review.risks", len(item.Review.Risks), 1)
+	requireMinCount(report, artifact, "review.gaps", len(item.Review.Gaps), 1)
+	requireMinCount(report, artifact, "review.assumptions", len(item.Review.Assumptions), 1)
 }
 
 func validateDiagram(artifact string, item DiagramArtifact, options ValidationOptions, report *ValidationReport) {
 	requireSchemaVersion(report, artifact, item.SchemaVersion)
 	requireString(report, artifact, "title", item.Title)
+	requireString(report, artifact, "intent.purpose", item.Intent.Purpose)
+	requireMinCount(report, artifact, "intent.constraints", len(item.Intent.Constraints), 1)
 	requireString(report, artifact, "description", item.Description)
 	requireMaxCount(report, artifact, "description paragraphs", len(descriptionParagraphs(item.Description)), 5)
 	requireString(report, artifact, "mermaid", item.Mermaid)
 	requireMinCount(report, artifact, "referenced_components", len(item.ReferencedComponents), 1)
+	requireLeftToRightFlowchart(artifact, item.Mermaid, report)
 	validateMermaidSyntax(artifact, item.Mermaid, options, report)
+}
+
+func requireLeftToRightFlowchart(artifact string, mermaid string, report *ValidationReport) {
+	for _, line := range strings.Split(mermaid, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "%%") {
+			continue
+		}
+		if trimmed == "flowchart LR" {
+			return
+		}
+		report.addFail(artifact, "diagram_direction", "mermaid must use flowchart LR for the single core architecture diagram")
+		return
+	}
 }
 
 func validateMermaidSyntax(artifact string, mermaid string, options ValidationOptions, report *ValidationReport) {

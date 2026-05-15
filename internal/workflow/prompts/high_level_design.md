@@ -20,9 +20,12 @@ Produce YAML matching the high-level design contract:
 - Use exactly these top-level keys: `schema_version`, `components`,
   `data_stores`, `request_flows`, `solution_progression`, `summary`,
   `key_decisions`.
-- `components` items must use `name`, `description`, and `responsibilities`.
-  `responsibilities` is a list of strings. Do not use `type`,
-  `responsibility`, `protocols`, `scaling`, or instance metadata.
+- `components` items must use `name`, `description`, `responsibilities`,
+  `rationale`, and `operational_concerns`. `responsibilities` and
+  `operational_concerns` are lists of strings. Keep operational concerns
+  lightweight: observability, scaling trigger, failure handling, or abuse/cost
+  guardrails. Do not use `type`, `responsibility`, `protocols`, `scaling`, or
+  instance metadata.
 - `data_stores` items must use only `name`, `type`, and `description`.
 - `request_flows` items must use `name` and `steps`; `steps` is a list of
   strings.
@@ -30,8 +33,8 @@ Produce YAML matching the high-level design contract:
   must use `requirement_id`, `bad`, `good`, and `great`.
 - `bad`, `good`, and `great` must each be an object with `summary` and
   `tradeoffs`. `tradeoffs` is a list of strings.
-- `key_decisions` must be a list of strings, not objects with decision/rationale
-  fields.
+- `key_decisions` must be a list of objects with `decision`, `rationale`, and
+  `tradeoffs`. `tradeoffs` is a list of strings.
 
 Minimal shape example:
 
@@ -42,6 +45,9 @@ components:
     description: Handles link creation.
     responsibilities:
       - Validate requests.
+    rationale: Keep write validation separate from public redirect traffic.
+    operational_concerns:
+      - Rate-limit creation requests.
 data_stores:
   - name: Link Store
     type: relational database
@@ -66,5 +72,8 @@ solution_progression:
         - Lower latency with more coordination.
 summary: One paragraph design summary.
 key_decisions:
-  - Redirects use cache-first reads.
+  - decision: Redirects use cache-first reads.
+    rationale: Read volume dominates write volume.
+    tradeoffs:
+      - Cache invalidation must tolerate brief staleness.
 ```

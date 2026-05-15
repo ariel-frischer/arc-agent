@@ -90,25 +90,27 @@ Do not use api_endpoints, request_body, path_params, or top-level status_codes.`
 
 func highLevelDesignContract() string {
 	return `Generate 04-high-level-design.yaml with schema_version, components, data_stores, request_flows, solution_progression, summary, and key_decisions.
-components items use name, description, and responsibilities; responsibilities is a list of strings.
+components items use name, description, responsibilities, rationale, and operational_concerns; responsibilities and operational_concerns are lists of strings.
 data_stores items use name, type, and description only.
 request_flows items use name and steps; steps is a list of strings.
 solution_progression items use requirement_id, bad, good, and great.
 bad, good, and great each use summary and tradeoffs; tradeoffs is a list of strings.
-key_decisions must be a list of strings, not objects.`
+key_decisions must be a list of objects with decision, rationale, and tradeoffs.`
 }
 
 func deepDivesContract() string {
-	return `Generate 05-deep-dives.yaml with schema_version and deep_dives.
+	return `Generate 05-deep-dives.yaml with schema_version, deep_dives, and review.
 deep_dives items must use id, title, addresses, summary, risks, and mitigations.
 addresses must be a list of known FR-* or NFR-* ID strings, not objects.
 addresses must not include CAP_choice, categories, bottleneck names, or free-form labels.
-risks and mitigations must be lists of strings.`
+risks and mitigations must be lists of strings.
+review must use risks, gaps, and assumptions lists for concise design-review notes.`
 }
 
 func diagramContract() string {
-	return `Generate 06-diagram.yaml with schema_version, mermaid, referenced_components, and optional notes.
-mermaid is required and must be a YAML block scalar containing Mermaid syntax, usually flowchart LR.
+	return `Generate 06-diagram.yaml with schema_version, title, intent, description, mermaid, referenced_components, and optional notes.
+intent must use purpose and constraints. Constraints must preserve one simple left-to-right core architecture diagram; do not add detailed/C4/alternate diagram modes.
+mermaid is required and must be a YAML block scalar containing Mermaid syntax using flowchart LR.
 The Mermaid block must start with %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%% so SVG output uses native text.
 Do not use diagram, ASCII art, connections, or prose diagrams.
 Node IDs must use only letters, numbers, and underscores. Put display text in brackets, like RedirectService[Redirect Service].

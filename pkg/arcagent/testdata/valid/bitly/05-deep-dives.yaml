@@ -24,3 +24,11 @@ deep_dives:
     mitigations:
       - Use idempotent aggregation keyed by click_id.
       - Autoscale workers on queue depth.
+review:
+  risks:
+    - Redirect cache misses can violate the latency target during regional cold starts.
+    - Analytics backlogs can delay customer-facing reports.
+  gaps:
+    - Abuse prevention and malicious redirect detection need product-specific policy.
+  assumptions:
+    - Short-code mappings are read far more often than they are updated.

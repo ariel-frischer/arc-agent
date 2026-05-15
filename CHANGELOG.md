@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Quiet workflow runs can now use arc-agent new --quiet as an alias for --agent-output=false.
 - Machine-readable --json output for validate reports, render outcomes, and new --dry-run plans.
 - Diagram artifacts now require a title and bounded description, render Mermaid title frontmatter, and show centered diagram metadata in DESIGN.md.
+- Design artifacts now capture structured tradeoffs, component rationale, operational concerns, review risks/gaps/assumptions, and diagram intent constraints.
 
 ### Fixed
 

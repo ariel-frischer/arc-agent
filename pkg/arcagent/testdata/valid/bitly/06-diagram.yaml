@@ -1,8 +1,14 @@
 schema_version: "1.0"
 title: URL Shortener Architecture
+intent:
+  purpose: Show the single core left-to-right architecture for link creation, redirects, and asynchronous analytics.
+  constraints:
+    - Keep one simple flowchart LR view centered on core runtime components.
+    - Exclude secondary admin, abuse review, and reporting detail from the diagram.
 description: |
   Shows link creation, redirect resolution, cache fallback, and asynchronous analytics.
 mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
   flowchart LR
     User[User] -->|1 Create link| LinkAPI[Link API]
     LinkAPI --> LinkStore[(Link Store)]

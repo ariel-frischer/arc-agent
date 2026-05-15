@@ -17,19 +17,22 @@ Prior validated YAML context:
 [% .PriorContext %]
 
 Produce YAML matching the diagram contract:
-- Use exactly these top-level keys: `schema_version`, `title`, `description`,
-  `mermaid`, `referenced_components`, and optional `notes`.
+- Use exactly these top-level keys: `schema_version`, `title`, `intent`,
+  `description`, `mermaid`, `referenced_components`, and optional `notes`.
 - `title` is required. Make it a short, specific diagram title centered on the
   system being designed, for example `URL Shortener Architecture`.
 - `description` is required. Write 1-2 concise paragraphs by default, and use up
   to 5 short paragraphs only when the prompt or design complexity needs more
   context. Describe what the diagram shows, not how Mermaid works.
+- `intent` is required and must use `purpose` and `constraints`. Constraints
+  must preserve one simple left-to-right core architecture diagram. Do not add a
+  second detailed diagram, C4 view, or alternate diagram mode.
 - `mermaid` is required and must be a YAML block scalar containing Mermaid
   syntax. Do not use `diagram`, ASCII art, `connections`, or prose diagrams.
 - The Mermaid block must start with this init directive so rendered SVG uses
   native text instead of XHTML foreignObject labels:
   `%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%`
-- Prefer `flowchart LR` for a left-to-right primary flow.
+- Use `flowchart LR` for the single left-to-right primary flow.
 - Use numbered labels matching functional requirements where useful.
 - Node IDs must use only letters, numbers, and underscores. Put display text in
   brackets, for example `RedirectService[Redirect Service]`.
@@ -55,6 +58,10 @@ Minimal shape example:
 ```yaml
 schema_version: "1.0"
 title: URL Shortener Architecture
+intent:
+  purpose: Show the single core architecture for link creation, redirects, and asynchronous analytics.
+  constraints:
+    - Keep one simple flowchart LR view centered on core runtime components.
 description: |
   Shows the write path, redirect path, cache fallback, and asynchronous analytics flow.
 mermaid: |

@@ -160,6 +160,9 @@ components:
     description: string
     responsibilities:
       - string
+    rationale: string
+    operational_concerns:
+      - string
 data_stores:
   - name: Links DB
     type: relational
@@ -183,7 +186,10 @@ summary: string
 key_decisions: []
 ```
 
-Every solution progression item must reference a known requirement ID.
+Every solution progression item must reference a known requirement ID. Bad,
+Good, and Great tiers must include at least one trade-off. Key decisions are
+objects with `decision`, `rationale`, and `tradeoffs` so the final design keeps
+alternatives and consequences reviewable without adding a separate ADR artifact.
 
 ## Deep Dives
 
@@ -196,19 +202,28 @@ deep_dives:
     summary: string
     risks: []
     mitigations: []
+review:
+  risks: []
+  gaps: []
+  assumptions: []
 ```
 
-Each `addresses` entry must reference a known requirement ID.
+Each `addresses` entry must reference a known requirement ID. The `review`
+section is a concise wrap-up for cross-cutting risks, known gaps, and assumptions.
 
 ## Diagram
 
 ```yaml
 schema_version: "1.0"
 title: URL Shortener Architecture
+intent:
+  purpose: Show the single core left-to-right architecture.
+  constraints:
+    - Keep one simple flowchart LR view.
 description: |
   Shows the primary request flow and storage dependencies.
 mermaid: |
-  flowchart TD
+  flowchart LR
     Client --> API[API Gateway]
 referenced_components:
   - API Gateway
@@ -217,6 +232,9 @@ notes: []
 
 `title` and `description` are required. Descriptions should normally be 1-2
 short paragraphs and may use up to 5 paragraphs for more complex prompts.
+`intent` records the purpose and constraints for a single simple left-to-right
+core architecture diagram; `arc-agent` does not generate separate detailed or C4
+diagram modes in this contract.
 `referenced_components` must match component names from
 `04-high-level-design.yaml`. The Mermaid block is parsed with `mmdc`. Rendered
 Markdown centers the title and shows the description in smaller text above the

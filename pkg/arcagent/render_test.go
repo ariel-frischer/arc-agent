@@ -25,6 +25,7 @@ func TestRenderMarkdownUsesHelloInterviewSectionOrder(t *testing.T) {
 		"## High-Level Design",
 		"## Mermaid Diagram",
 		"## Potential Deep Dives",
+		"## Design Review",
 		"## Key Decisions",
 	})
 }
@@ -77,6 +78,7 @@ func TestRenderMermaidWritesCanonicalDiagramBlock(t *testing.T) {
 	want := "---\n" +
 		"title: \"URL Shortener Architecture\"\n" +
 		"---\n" +
+		"%%{init: {\"htmlLabels\": false, \"flowchart\": {\"htmlLabels\": false}}}%%\n" +
 		"flowchart LR\n" +
 		"  User[User] -->|1 Create link| LinkAPI[Link API]\n" +
 		"  LinkAPI --> LinkStore[(Link Store)]\n" +

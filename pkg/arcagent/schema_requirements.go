@@ -121,13 +121,15 @@ type HighLevelDesignArtifact struct {
 	RequestFlows        []RequestFlow         `yaml:"request_flows"`
 	SolutionProgression []RequirementSolution `yaml:"solution_progression"`
 	Summary             string                `yaml:"summary"`
-	KeyDecisions        []string              `yaml:"key_decisions"`
+	KeyDecisions        []KeyDecision         `yaml:"key_decisions"`
 }
 
 type Component struct {
-	Name             string   `yaml:"name"`
-	Description      string   `yaml:"description"`
-	Responsibilities []string `yaml:"responsibilities"`
+	Name                string   `yaml:"name"`
+	Description         string   `yaml:"description"`
+	Responsibilities    []string `yaml:"responsibilities"`
+	Rationale           string   `yaml:"rationale"`
+	OperationalConcerns []string `yaml:"operational_concerns"`
 }
 
 type DataStore struct {
@@ -153,9 +155,16 @@ type SolutionTier struct {
 	Tradeoffs []string `yaml:"tradeoffs"`
 }
 
+type KeyDecision struct {
+	Decision  string   `yaml:"decision"`
+	Rationale string   `yaml:"rationale"`
+	Tradeoffs []string `yaml:"tradeoffs"`
+}
+
 type DeepDivesArtifact struct {
 	SchemaVersion string     `yaml:"schema_version"`
 	DeepDives     []DeepDive `yaml:"deep_dives"`
+	Review        Review     `yaml:"review"`
 }
 
 type DeepDive struct {
@@ -167,11 +176,23 @@ type DeepDive struct {
 	Mitigations []string `yaml:"mitigations"`
 }
 
+type Review struct {
+	Risks       []string `yaml:"risks"`
+	Gaps        []string `yaml:"gaps"`
+	Assumptions []string `yaml:"assumptions"`
+}
+
 type DiagramArtifact struct {
 	SchemaVersion        string   `yaml:"schema_version"`
 	Title                string   `yaml:"title"`
+	Intent               Intent   `yaml:"intent"`
 	Description          string   `yaml:"description"`
 	Mermaid              string   `yaml:"mermaid"`
 	ReferencedComponents []string `yaml:"referenced_components"`
 	Notes                []string `yaml:"notes,omitempty"`
+}
+
+type Intent struct {
+	Purpose     string   `yaml:"purpose"`
+	Constraints []string `yaml:"constraints"`
 }
