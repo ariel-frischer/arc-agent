@@ -1,0 +1,57 @@
+stages:
+  - quality
+  - build
+  - release
+
+variables:
+  GO_VERSION: "1.25"
+  GOCACHE: "$CI_PROJECT_DIR/.cache/go-build"
+  GOMODCACHE: "$CI_PROJECT_DIR/.cache/go-mod"
+
+default:
+  image: golang:${GO_VERSION}
+  cache:
+    key:
+      files:
+        - go.sum
+    paths:
+      - .cache/go-build/
+      - .cache/go-mod/
+  before_script:
+    - go version
+    - go mod download
+
+test:
+  stage: quality
+  script:
+    - make test
+
+lint:
+  stage: quality
+  script:
+    - make lint
+
+build:
+  stage: build
+  script:
+    - make build
+  artifacts:
+    paths:
+      - bin/arc-agent
+    expire_in: 1 week
+
+# Core CI intentionally does not install mmdc or excalirender. Tests cover the
+# missing-mmdc validation path and skip render-layout checks unless mmdc exists.
+# Full local rendering still requires the external tools documented in README.md.
+release_dry_run:
+  stage: release
+  image:
+    name: goreleaser/goreleaser:v2.13.1
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - go version
+  script:
+    - goreleaser check
+    - goreleaser release --snapshot --clean --skip=publish

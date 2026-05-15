@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Configurable OpenCode permission profiles and scoped access controls for arc-agent new.
 - Optional excalirender-backed image exports for diagram.excalidraw.svg and diagram.excalidraw.png.
 - Opt-in new_render_excalidraw config and arc-agent new --render-excalidraw flag for automatic diagram.excalidraw and diagram.excalidraw.png output.
+- Add GitLab CI quality gates for tests, lint, build, and GoReleaser snapshot dry-run.
 
 ### Fixed
 
@@ -45,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Rendered DESIGN.md now inserts blank lines between adjacent sections and list groups for readable generated Markdown.
 - Keep Excalidraw diagram titles centered over compact graph bounds so cyclic diagrams do not export with huge empty canvases.
 - Preserve Mermaid queue/asymmetric nodes in SVG-backed Excalidraw rendering.
+- Skip optional Mermaid layout tests when generated design fixtures are absent.
 
 ### Changed
 
@@ -56,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Improved Mermaid-to-Excalidraw connector routing with offset multi-edge paths and route-based labels for denser diagrams.
 - Use Mermaid CLI SVG geometry when available to produce cleaner Excalidraw layouts, with the pure-Go converter retained as fallback.
 - Keep default test runs fast by using fake Mermaid CLI binaries and making real mmdc SVG-layout checks opt-in with ARC_AGENT_EXTERNAL_TESTS=1.
+- Update GoReleaser archive settings for v2 check compatibility.
 
 ## [0.0.1] - 2026-01-01
 

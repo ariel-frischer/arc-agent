@@ -276,6 +276,12 @@ make lint           # Run linters
 make format         # Format code
 ```
 
+CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot
+dry-run on GitLab. Keep those Make targets as the source of truth for quality
+gates. The pipeline does not install optional render tools such as `mmdc` or
+`excalirender`; install them locally when validating Mermaid syntax or exporting
+rendered diagram images end to end.
+
 Developer-facing architecture notes live in
 [docs/developer-guide.md](docs/developer-guide.md).
 

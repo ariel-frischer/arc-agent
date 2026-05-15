@@ -166,6 +166,13 @@ make lint
 make build
 ```
 
+GitLab CI runs `make test`, `make lint`, `make build`, then validates release
+packaging with `goreleaser check` and a snapshot dry-run. The CI jobs leave
+optional rendering tools (`mmdc`, `excalirender`) out of the base environment:
+tests assert the missing-validator behavior and skip Mermaid-layout render
+checks unless `mmdc` is present. Install those tools locally for full rendering
+verification.
+
 For validation regressions, add the smallest fixture under
 `pkg/arcagent/testdata/invalid/<case>` or extend the valid `bitly` workspace
 only when the shared sample contract changes.

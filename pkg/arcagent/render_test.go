@@ -235,7 +235,7 @@ func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
 	if _, err := exec.LookPath("mmdc"); err != nil {
 		t.Skip("mmdc not installed")
 	}
-	mermaid := readFile(t, filepath.Join("..", "..", "designs", "bitly", MermaidFilename))
+	mermaid := readOptionalMermaidFixture(t, filepath.Join("..", "..", "designs", "bitly", MermaidFilename))
 
 	got, err := renderExcalidraw(DiagramArtifact{
 		Title:   "Bitly",
@@ -262,7 +262,7 @@ func TestRenderExcalidrawPreservesMermaidQueueShapesFromSVGLayout(t *testing.T) 
 	if _, err := exec.LookPath("mmdc"); err != nil {
 		t.Skip("mmdc not installed")
 	}
-	mermaid := readFile(t, filepath.Join("..", "..", "designs", "notifications", MermaidFilename))
+	mermaid := readOptionalMermaidFixture(t, filepath.Join("..", "..", "designs", "notifications", MermaidFilename))
 
 	got, err := renderExcalidraw(DiagramArtifact{
 		Title:   "Notification Delivery Architecture",
@@ -311,6 +311,19 @@ func TestParseMermaidSVGLayoutSupportsGroupedPathNodeContainers(t *testing.T) {
 	if node.text != "Fanout Queue" {
 		t.Fatalf("FanoutQ text = %q, want Fanout Queue", node.text)
 	}
+}
+
+func readOptionalMermaidFixture(t *testing.T, path string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		t.Skipf("optional Mermaid fixture not found: %s", path)
+	}
+	if err != nil {
+		t.Fatalf("reading Mermaid fixture: %v", err)
+	}
+	return string(data)
 }
 
 func TestRenderMarkdownAddsDiagramTitleAndDescription(t *testing.T) {
