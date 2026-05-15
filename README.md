@@ -75,6 +75,7 @@ arc-agent new "Design a URL shortener like Bitly" --model opencode/minimax-m2.5-
 arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
 arc-agent new "Design a URL shortener like Bitly" --max-retries 0
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
+arc-agent new "Design a URL shortener like Bitly" --quiet
 ```
 
 If `--out` is omitted, the workspace is created at `designs/<slug>` derived from
@@ -85,7 +86,9 @@ steps, two repair attempts, a 30 minute timeout, and no deep dives. The config
 path defaults to `~/.config/arc-agent/config.yaml`; set `ARC_AGENT_CONFIG` or
 pass `--config <path>` to use another file. The CLI flag takes precedence over
 the environment variable. Repair attempts use `repair_model` or `--repair-model`
-when set, and otherwise reuse the generation model. Set `agent_command` in that config, or
+when set, and otherwise reuse the generation model. Use `--quiet` as a clearer
+alias for `--agent-output=false`; explicit `--agent-output` wins if both are
+supplied. Set `agent_command` in that config, or
 `ARC_AGENT_COMMAND`, to override the OpenCode executable used by `agent doctor`,
 `agent run`, and workflow generation. `agent run` also honors `workdir` and
 `timeout` config defaults, or `ARC_AGENT_WORKDIR` and `ARC_AGENT_TIMEOUT`;
@@ -101,6 +104,7 @@ timeout without generating stage artifacts:
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly" --dry-run
+arc-agent new "Design a URL shortener like Bitly" --dry-run --json
 ```
 
 Use `--from-stage <name>` to resume from a generated stage after fixing a failed
@@ -127,6 +131,7 @@ arc-agent validate designs/bitly
 arc-agent validate designs/bitly/03-api.yaml
 arc-agent validate designs/bitly/diagram.mmd
 arc-agent validate --no-mermaid designs/bitly
+arc-agent validate --json designs/bitly
 ```
 
 Validation failures name the affected artifact, violated rule, and actionable
@@ -134,15 +139,18 @@ message. Mermaid validation is strict by default, including a missing `mmdc`
 failure; `--no-mermaid` skips only the external Mermaid CLI parse while keeping
 YAML schema and cross-artifact reference checks enabled. Rendering remains
 strict and refuses invalid workspaces before writing deterministic outputs from
-validated YAML:
+validated YAML. Use `--json` on `validate` for structured pass/fail results,
+including invalid reports that still exit non-zero:
 
 ```bash
 arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
+arc-agent render designs/bitly --json
 ```
 
 `--format` defaults to `all`, which writes both `DESIGN.md` and `diagram.mmd`.
+Use `--json` on `render` for the rendered output list.
 
 ## Troubleshooting
 

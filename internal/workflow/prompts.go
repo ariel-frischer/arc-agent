@@ -102,6 +102,7 @@ func (p PlanResult) DryRunString() string {
 	}
 	fmt.Fprintf(&b, "max_steps: %d\n", p.MaxSteps)
 	fmt.Fprintf(&b, "max_retries: %d\n", p.MaxRetries)
+	fmt.Fprintf(&b, "agent_output: %t\n", p.AgentOutput)
 	if p.FromStage != "" {
 		fmt.Fprintf(&b, "from_stage: %s\n", p.FromStage)
 	}

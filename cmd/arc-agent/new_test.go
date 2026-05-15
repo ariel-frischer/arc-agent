@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,6 +64,94 @@ func TestNewCommandDryRunUsesRepairModelFlag(t *testing.T) {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
+	}
+}
+
+func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--json",
+		"--out", "designs/chat",
+		"--model", "test-model",
+		"--repair-model", "repair-model",
+		"--max-steps", "5",
+		"--max-retries", "2",
+		"--timeout", "12m",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run json: %v\n%s", err, output)
+	}
+
+	var plan struct {
+		Prompt      string `json:"prompt"`
+		Workspace   string `json:"workspace"`
+		Slug        string `json:"slug"`
+		Model       string `json:"model"`
+		RepairModel string `json:"repair_model"`
+		MaxSteps    int    `json:"max_steps"`
+		MaxRetries  int    `json:"max_retries"`
+		Timeout     string `json:"timeout"`
+		Stages      []struct {
+			Name           string   `json:"name"`
+			Artifact       string   `json:"artifact"`
+			Dependencies   []string `json:"dependencies,omitempty"`
+			AgentGenerated bool     `json:"agent_generated"`
+		} `json:"stages"`
+	}
+	if err := json.Unmarshal([]byte(output), &plan); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+	if plan.Prompt != "Design chat" || plan.Workspace != "designs/chat" || plan.Slug != "design-chat" {
+		t.Fatalf("unexpected plan identity: %+v", plan)
+	}
+	if plan.Model != "test-model" || plan.RepairModel != "repair-model" {
+		t.Fatalf("unexpected models: %+v", plan)
+	}
+	if plan.MaxSteps != 5 || plan.MaxRetries != 2 || plan.Timeout != "12m0s" {
+		t.Fatalf("unexpected execution settings: %+v", plan)
+	}
+	if len(plan.Stages) == 0 || plan.Stages[0].Name != "manifest" || plan.Stages[0].Artifact != "arc.yaml" {
+		t.Fatalf("unexpected first stage: %+v", plan.Stages)
+	}
+}
+
+func TestNewCommandDryRunReportsAgentOutputFlag(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	tests := map[string]struct {
+		args []string
+		want string
+	}{
+		"default streams agent output": {
+			args: []string{"--dry-run", "Design chat"},
+			want: "agent_output: true",
+		},
+		"agent output flag can disable streaming": {
+			args: []string{"--dry-run", "--agent-output=false", "Design chat"},
+			want: "agent_output: false",
+		},
+		"quiet disables streaming": {
+			args: []string{"--dry-run", "--quiet", "Design chat"},
+			want: "agent_output: false",
+		},
+		"explicit agent output wins over quiet": {
+			args: []string{"--dry-run", "--quiet", "--agent-output=true", "Design chat"},
+			want: "agent_output: true",
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			output, err := executeNewForTest(tt.args)
+			if err != nil {
+				t.Fatalf("new dry-run: %v", err)
+			}
+			if !strings.Contains(output, tt.want) {
+				t.Fatalf("output %q missing %q", output, tt.want)
+			}
+		})
 	}
 }
 
@@ -198,7 +287,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "dry-run"} {
+	for _, name := range []string{"out", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "agent-output", "quiet", "dry-run", "json"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}
@@ -284,7 +373,9 @@ func executeNewForTest(args []string) (string, error) {
 
 	resetNewOptions()
 	flags := newCmd.Flags()
-	_ = flags.Parse(args)
+	if err := flags.Parse(args); err != nil {
+		return output.String(), err
+	}
 	remaining := flags.Args()
 	err := runNew(cmd, remaining)
 	return output.String(), err

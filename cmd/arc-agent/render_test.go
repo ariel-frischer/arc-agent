@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,6 +52,34 @@ func TestRenderCommandDefaultFormatWritesMarkdownAndMermaid(t *testing.T) {
 
 	assertFileContains(t, filepath.Join(dir, arcagent.MarkdownFilename), "## Key Decisions")
 	assertFileContains(t, filepath.Join(dir, arcagent.MermaidFilename), "flowchart LR")
+}
+
+func TestRenderCommandJSONReportsRenderedOutputs(t *testing.T) {
+	dir := copyCLIWorkspace(t)
+
+	output, err := executeRenderCommandForTest([]string{"--json", "--format", "all", dir})
+	if err != nil {
+		t.Fatalf("rendering with json: %v\n%s", err, output)
+	}
+
+	var outcome struct {
+		Workspace string   `json:"workspace"`
+		Format    string   `json:"format"`
+		Rendered  []string `json:"rendered"`
+	}
+	if err := json.Unmarshal([]byte(output), &outcome); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+	if outcome.Workspace != dir {
+		t.Fatalf("workspace = %q, want %q", outcome.Workspace, dir)
+	}
+	if outcome.Format != "all" {
+		t.Fatalf("format = %q, want all", outcome.Format)
+	}
+	want := []string{arcagent.MarkdownFilename, arcagent.MermaidFilename}
+	if strings.Join(outcome.Rendered, ",") != strings.Join(want, ",") {
+		t.Fatalf("rendered = %v, want %v", outcome.Rendered, want)
+	}
 }
 
 func TestRenderCommandRejectsInvalidFormat(t *testing.T) {
@@ -106,6 +135,24 @@ func executeRenderForTest(path string, format string) (string, error) {
 	cmd.SetOut(&output)
 	cmd.SetErr(&output)
 	err := runRender(cmd, []string{path}, format)
+	return output.String(), err
+}
+
+func executeRenderCommandForTest(args []string) (string, error) {
+	var output bytes.Buffer
+	cmd := &cobra.Command{
+		Use:  renderCmd.Use,
+		Args: renderCmd.Args,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, _ := cmd.Flags().GetString("format")
+			return runRender(cmd, args, format)
+		},
+	}
+	cmd.SetOut(&output)
+	cmd.SetErr(&output)
+	cmd.Flags().AddFlagSet(renderCmd.Flags())
+	cmd.SetArgs(args)
+	err := cmd.Execute()
 	return output.String(), err
 }
 

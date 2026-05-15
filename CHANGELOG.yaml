@@ -18,6 +18,8 @@ versions:
             - agent run now honors workdir and timeout defaults from config or environment.
             - Config-backed defaults for workflow timeout, repair attempts, deep dives, and generated workspace output directory.
             - Configurable repair_model and --repair-model for validation repair attempts, defaulting to the generation model when unset.
+            - Quiet workflow runs can now use arc-agent new --quiet as an alias for --agent-output=false.
+            - Machine-readable --json output for validate reports, render outcomes, and new --dry-run plans.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion

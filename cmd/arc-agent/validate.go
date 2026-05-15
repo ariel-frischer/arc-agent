@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -12,6 +13,7 @@ var validateOptions validateCommandOptions
 
 type validateCommandOptions struct {
 	noMermaid bool
+	json      bool
 }
 
 var validateCmd = &cobra.Command{
@@ -23,14 +25,34 @@ var validateCmd = &cobra.Command{
 
 func init() {
 	validateCmd.Flags().BoolVar(&validateOptions.noMermaid, "no-mermaid", false, "skip Mermaid CLI syntax validation")
+	validateCmd.Flags().BoolVar(&validateOptions.json, "json", false, "print machine-readable validation report")
 }
 
 func runValidate(cmd *cobra.Command, args []string) error {
 	path := args[0]
 	report, err := validatePath(path, validationOptionsFromCommand(cmd))
+	jsonOutput, _ := cmd.Flags().GetBool("json")
 	if err != nil {
+		if jsonOutput {
+			silenceCobraErrorOutput(cmd)
+			if writeErr := writeValidateJSON(cmd, validateJSONReport{Path: path, Valid: false, Error: err.Error()}); writeErr != nil {
+				return writeErr
+			}
+			return err
+		}
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
 		return err
+	}
+
+	if jsonOutput {
+		if writeErr := writeValidateJSON(cmd, newValidateJSONReport(path, report)); writeErr != nil {
+			return writeErr
+		}
+		if !report.Valid() {
+			silenceCobraErrorOutput(cmd)
+			return fmt.Errorf("validation failed for %s", path)
+		}
+		return nil
 	}
 
 	if report.Valid() {
@@ -53,6 +75,48 @@ func runValidate(cmd *cobra.Command, args []string) error {
 		}
 	}
 	return fmt.Errorf("validation failed for %s", path)
+}
+
+type validateJSONReport struct {
+	Path    string                 `json:"path"`
+	Valid   bool                   `json:"valid"`
+	Results []validationJSONResult `json:"results,omitempty"`
+	Error   string                 `json:"error,omitempty"`
+}
+
+type validationJSONResult struct {
+	Status   string `json:"status"`
+	Artifact string `json:"artifact,omitempty"`
+	Rule     string `json:"rule,omitempty"`
+	Message  string `json:"message,omitempty"`
+}
+
+func newValidateJSONReport(path string, report arcagent.ValidationReport) validateJSONReport {
+	results := make([]validationJSONResult, 0, len(report.Results))
+	for _, result := range report.Results {
+		results = append(results, validationJSONResult{
+			Status:   result.Status,
+			Artifact: result.Artifact,
+			Rule:     result.Rule,
+			Message:  result.Message,
+		})
+	}
+	return validateJSONReport{
+		Path:    path,
+		Valid:   report.Valid(),
+		Results: results,
+	}
+}
+
+func writeValidateJSON(cmd *cobra.Command, report validateJSONReport) error {
+	encoder := json.NewEncoder(cmd.OutOrStdout())
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(report)
+}
+
+func silenceCobraErrorOutput(cmd *cobra.Command) {
+	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
 }
 
 func validatePath(path string, options arcagent.ValidationOptions) (arcagent.ValidationReport, error) {

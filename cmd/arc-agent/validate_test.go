@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +65,69 @@ func TestValidateCommandRejectsInvalidFileAndDirectory(t *testing.T) {
 				t.Fatalf("output %q missing %q", output, tt.want)
 			}
 		})
+	}
+}
+
+func TestValidateCommandJSONReportsValidWorkspace(t *testing.T) {
+	path := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
+	output, err := executeValidateForTestArgs([]string{"--json", path})
+	if err != nil {
+		t.Fatalf("validating with json: %v\n%s", err, output)
+	}
+
+	var report struct {
+		Path    string                      `json:"path"`
+		Valid   bool                        `json:"valid"`
+		Results []arcagent.ValidationResult `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+	if report.Path != path {
+		t.Fatalf("path = %q, want %q", report.Path, path)
+	}
+	if !report.Valid {
+		t.Fatalf("valid = false, want true: %+v", report)
+	}
+	if len(report.Results) != 1 || report.Results[0].Status != arcagent.ValidationPass {
+		t.Fatalf("unexpected results: %+v", report.Results)
+	}
+}
+
+func TestValidateCommandJSONReportsInvalidWorkspace(t *testing.T) {
+	path := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "invalid", "missing-expected-file")
+	output, err := executeValidateForTestArgs([]string{"--json", path})
+	if err == nil {
+		t.Fatalf("expected invalid validation error")
+	}
+
+	var report struct {
+		Path    string `json:"path"`
+		Valid   bool   `json:"valid"`
+		Results []struct {
+			Status   string `json:"status"`
+			Artifact string `json:"artifact,omitempty"`
+			Rule     string `json:"rule,omitempty"`
+			Message  string `json:"message,omitempty"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(output), &report); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+	if report.Valid {
+		t.Fatalf("valid = true, want false: %+v", report)
+	}
+	if len(report.Results) == 0 {
+		t.Fatalf("expected validation results")
+	}
+	found := false
+	for _, result := range report.Results {
+		if result.Status == arcagent.ValidationFail && result.Artifact == arcagent.EntitiesFilename && result.Rule == "missing_file" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing structured failure for %s: %+v", arcagent.EntitiesFilename, report.Results)
 	}
 }
 

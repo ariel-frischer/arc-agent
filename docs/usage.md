@@ -54,12 +54,15 @@ Useful generation flags:
 | `--max-retries` | config or `1` | Repair attempts after validation failure. |
 | `--deep-dives` | config or `false` | Include `05-deep-dives.yaml` before the diagram stage. |
 | `--agent-output` | config or `true` | Stream OpenCode stdout and stderr. |
+| `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
 | `--timeout` | config or `30m` | Maximum total workflow runtime. |
+| `--json` | `false` | With `--dry-run`, print the plan as structured JSON. |
 
 Use `--dry-run` to inspect the plan without creating generated artifacts:
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly" --dry-run
+arc-agent new "Design a URL shortener like Bitly" --dry-run --json
 ```
 
 The dry run prints the workspace path, effective generation model, repair model,
@@ -117,6 +120,7 @@ arc-agent validate designs/bitly
 arc-agent validate designs/bitly/01-requirements.yaml
 arc-agent validate designs/bitly/diagram.mmd
 arc-agent validate --no-mermaid designs/bitly
+arc-agent validate --json designs/bitly
 ```
 
 Workspace validation requires every source artifact listed by `arc.yaml` to be
@@ -124,7 +128,8 @@ present and complete. A workspace generated without `--deep-dives` does not need
 `05-deep-dives.yaml`.
 By default, Mermaid syntax validation is strict and fails when `mmdc` is missing
 or reports a parse error. `--no-mermaid` skips only that external Mermaid CLI
-parse step.
+parse step. Use `--json` to emit a stable report with `path`, `valid`, and
+structured result entries. Invalid validation still exits non-zero.
 
 ## Render
 
@@ -134,6 +139,7 @@ Rendering validates source artifacts first, then writes deterministic output:
 arc-agent render designs/bitly
 arc-agent render designs/bitly --format markdown
 arc-agent render designs/bitly --format mermaid
+arc-agent render designs/bitly --json
 ```
 
 Formats:
@@ -143,6 +149,8 @@ Formats:
 | `markdown` | `DESIGN.md` |
 | `mermaid` | `diagram.mmd` |
 | `all` | Both outputs. |
+
+Use `--json` to emit the workspace, effective format, and rendered file list.
 
 Rendered files are derived from validated YAML, so stale rendered output cannot
 block regeneration.
