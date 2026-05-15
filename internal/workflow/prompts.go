@@ -33,6 +33,7 @@ type PlanOptions struct {
 	AgentOutput            *bool
 	AccessPolicy           agent.AccessPolicy
 	CodexOutput            agent.CodexOutputOptions
+	CleanOutput            agent.CleanOutputOptions
 }
 
 type PlanResult struct {
@@ -54,6 +55,7 @@ type PlanResult struct {
 	AgentOutput            bool
 	AccessPolicy           agent.AccessPolicy
 	CodexOutput            agent.CodexOutputOptions
+	CleanOutput            agent.CleanOutputOptions
 }
 
 type PromptOptions struct {
@@ -115,6 +117,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		AgentOutput:            boolValue(opts.AgentOutput, true),
 		AccessPolicy:           accessPolicy,
 		CodexOutput:            opts.CodexOutput,
+		CleanOutput:            opts.CleanOutput,
 	}, nil
 }
 
@@ -168,6 +171,7 @@ func (p PlanResult) CommandLine(prompt string, model string) string {
 		MaxSteps:     p.MaxSteps,
 		AccessPolicy: p.AccessPolicy,
 		CodexOutput:  p.CodexOutput,
+		CleanOutput:  p.CleanOutput,
 	})
 	if err != nil {
 		return err.Error()

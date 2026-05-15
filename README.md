@@ -68,7 +68,7 @@ By default, `arc-agent` uses OpenCode in non-interactive run mode:
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p`; for now, `arc-agent new --agent claude` defaults to full agent permissions so Claude can write artifacts non-interactively. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
+The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p --output-format stream-json --verbose` and formats that stream with the same `cclean`-style defaults used by autospec. Set `cclean.style: raw` to keep Claude's raw JSONL transcript. For now, `arc-agent new --agent claude` defaults to full agent permissions so Claude can write artifacts non-interactively. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
 
 ## Design Workflow
 

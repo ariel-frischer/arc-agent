@@ -150,6 +150,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		AgentOutput:  config.BoolPtr(agentOutput),
 		AccessPolicy: accessPolicy,
 		CodexOutput:  codexOutputOptions(cfg.CodexOutput),
+		CleanOutput:  cleanOutputOptions(cfg.Cclean),
 	})
 	if err != nil {
 		return err

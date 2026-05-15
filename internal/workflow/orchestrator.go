@@ -84,6 +84,10 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 				})
 				defer flushCodexFormatter(stdout)
 			}
+			if provider.Name() == agent.NameClaude && !opts.CleanOutput.RawEnabled() {
+				stdout = agent.NewClaudeFormatterWriter(opts.CleanOutput, os.Stdout)
+				defer flushClaudeFormatter(stdout)
+			}
 			cmd.Stdout = io.MultiWriter(stdout, logFile)
 			cmd.Stderr = io.MultiWriter(os.Stderr, logFile)
 		}
@@ -93,6 +97,12 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 
 func flushCodexFormatter(w io.Writer) {
 	if formatter, ok := w.(*agent.CodexFormatterWriter); ok {
+		formatter.Flush()
+	}
+}
+
+func flushClaudeFormatter(w io.Writer) {
+	if formatter, ok := w.(*agent.ClaudeFormatterWriter); ok {
 		formatter.Flush()
 	}
 }
@@ -529,6 +539,7 @@ func executeStageWithRepair(
 			LogPath:      logPath,
 			AccessPolicy: plan.AccessPolicy.WithArtifact(stage.ArtifactPath),
 			CodexOutput:  plan.CodexOutput,
+			CleanOutput:  plan.CleanOutput,
 		}); err != nil {
 			return attempts, validationErrors, fmt.Errorf("running %s stage: %w", stage.Name, err)
 		}

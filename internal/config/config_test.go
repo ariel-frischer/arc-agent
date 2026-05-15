@@ -39,6 +39,7 @@ func TestSaveAndLoad(t *testing.T) {
 		AgentWriteScope:         "workspace",
 		AgentBash:               "ask",
 		AgentWeb:                "deny",
+		Cclean:                  CcleanConfig{Verbose: true, LineNumbers: true, Style: CcleanStyleCompact},
 		CodexOutput:             CodexOutputConfig{Mode: CodexOutputModeFull, MaxLinesPerMessage: 12, Color: BoolPtr(false)},
 		RenderFormats:           []string{"markdown", "mermaid", "excalidraw"},
 		ExcalidrawTheme:         "dark",
@@ -109,6 +110,9 @@ func TestSaveAndLoad(t *testing.T) {
 	if got.AgentWeb != orig.AgentWeb {
 		t.Errorf("AgentWeb = %q, want %q", got.AgentWeb, orig.AgentWeb)
 	}
+	if got.Cclean != orig.Cclean {
+		t.Errorf("Cclean = %+v, want %+v", got.Cclean, orig.Cclean)
+	}
 	if got.CodexOutput.Mode != orig.CodexOutput.Mode {
 		t.Errorf("CodexOutput.Mode = %q, want %q", got.CodexOutput.Mode, orig.CodexOutput.Mode)
 	}
@@ -132,6 +136,40 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.ExcalidrawExportScale != orig.ExcalidrawExportScale {
 		t.Errorf("ExcalidrawExportScale = %d, want %d", got.ExcalidrawExportScale, orig.ExcalidrawExportScale)
+	}
+}
+
+func TestLoadCcleanFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	data := []byte("cclean:\n  verbose: true\n  line_numbers: true\n  style: minimal\n")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !got.Cclean.Verbose {
+		t.Error("Cclean.Verbose = false, want true")
+	}
+	if !got.Cclean.LineNumbers {
+		t.Error("Cclean.LineNumbers = false, want true")
+	}
+	if got.Cclean.Style != CcleanStyleMinimal {
+		t.Errorf("Cclean.Style = %q, want minimal", got.Cclean.Style)
+	}
+}
+
+func TestLoadRejectsInvalidCcleanStyle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("cclean:\n  style: noisy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Load(path)
+	if err == nil || !strings.Contains(err.Error(), "cclean.style") {
+		t.Fatalf("Load() error = %v, want cclean.style validation", err)
 	}
 }
 

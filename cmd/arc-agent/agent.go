@@ -205,6 +205,7 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 		Quiet:       agentRunOptions.quiet,
 		MaxSteps:    maxSteps,
 		CodexOutput: codexOutputOptions(cfg.CodexOutput),
+		CleanOutput: cleanOutputOptions(cfg.Cclean),
 	})
 	if err != nil {
 		return err
@@ -236,6 +237,10 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 		})
 		defer formatter.Flush()
 		execCmd.Stdout = formatter
+	} else if name == agent.NameClaude && !cleanOutputOptions(cfg.Cclean).RawEnabled() {
+		formatter := agent.NewClaudeFormatterWriter(cleanOutputOptions(cfg.Cclean), stdout)
+		defer formatter.Flush()
+		execCmd.Stdout = formatter
 	} else {
 		execCmd.Stdout = stdout
 	}
@@ -249,6 +254,14 @@ func codexOutputOptions(cfg config.CodexOutputConfig) agent.CodexOutputOptions {
 		Mode:               cfg.Mode,
 		MaxLinesPerMessage: cfg.MaxLinesPerMessage,
 		Color:              cfg.Color,
+	}
+}
+
+func cleanOutputOptions(cfg config.CcleanConfig) agent.CleanOutputOptions {
+	return agent.CleanOutputOptions{
+		Verbose:     cfg.Verbose,
+		LineNumbers: cfg.LineNumbers,
+		Style:       cfg.Style,
 	}
 }
 

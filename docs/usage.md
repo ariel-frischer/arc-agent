@@ -16,7 +16,10 @@ Supported providers are `opencode`, `codex`, and `claude`. Codex uses
 `codex exec --json` by default and arc-agent formats the JSONL event stream
 into compact agent messages, command summaries, file changes, reasoning
 summaries, and useful tool labels. Set `codex_output.mode: full` to preserve
-Codex's native transcript. Claude Code uses `claude -p`; for now,
+Codex's native transcript. Claude Code uses `claude -p --output-format
+stream-json --verbose` and formats that stream with `claude-clean` parser
+defaults compatible with autospec's `cclean` settings. Set `cclean.style: raw`
+to preserve Claude's native JSONL transcript. For now,
 `arc-agent new --agent claude` defaults to full agent permissions so Claude can
 write artifacts non-interactively.
 
@@ -293,6 +296,10 @@ timeout: 30m
 deep_dives: false
 output_dir: designs
 agent_output: true
+cclean:
+  verbose: false
+  line_numbers: false
+  style: default
 codex_output:
   mode: compact
   max_lines_per_message: 40
@@ -312,5 +319,7 @@ executable, set `ARC_AGENT_COMMAND=/path/to/provider-wrapper`.
 To override only `agent run` defaults, set `ARC_AGENT_WORKDIR` or
 `ARC_AGENT_TIMEOUT`. Permission defaults can also come from
 `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`,
-`ARC_AGENT_BASH`, and `ARC_AGENT_WEB`. CLI flags still take precedence over
-config and environment values.
+`ARC_AGENT_BASH`, and `ARC_AGENT_WEB`. Claude stream formatting can also come
+from `ARC_AGENT_CCLEAN_VERBOSE`, `ARC_AGENT_CCLEAN_LINE_NUMBERS`, and
+`ARC_AGENT_CCLEAN_STYLE`. CLI flags still take precedence over config and
+environment values.

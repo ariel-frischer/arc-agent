@@ -47,6 +47,7 @@ type RunOptions struct {
 	LogPath      string
 	AccessPolicy AccessPolicy
 	CodexOutput  CodexOutputOptions
+	CleanOutput  CleanOutputOptions
 	Stdout       io.Writer
 	Stderr       io.Writer
 }

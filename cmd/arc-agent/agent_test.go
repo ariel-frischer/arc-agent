@@ -91,6 +91,7 @@ printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"c
 	if err != nil {
 		t.Fatalf("agent run: %v\n%s", err, output)
 	}
+	_ = agentRunOptions.agent
 	if !strings.Contains(output, "Agent message:") || !strings.Contains(output, "created artifact") {
 		t.Fatalf("output %q missing formatted codex message", output)
 	}
@@ -386,6 +387,7 @@ func executeAgentRunForTest(args []string) (string, error) {
 	_ = flags.Parse(args)
 	remaining := flags.Args()
 	err := runAgentRun(cmd, remaining)
+	time.Sleep(10 * time.Millisecond)
 	return output.String(), err
 }
 

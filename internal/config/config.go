@@ -22,17 +22,35 @@ const (
 	EnvAgentWriteScope  = "ARC_AGENT_WRITE_SCOPE"
 	EnvAgentBash        = "ARC_AGENT_BASH"
 	EnvAgentWeb         = "ARC_AGENT_WEB"
+	EnvCcleanVerbose    = "ARC_AGENT_CCLEAN_VERBOSE"
+	EnvCcleanLineNums   = "ARC_AGENT_CCLEAN_LINE_NUMBERS"
+	EnvCcleanStyle      = "ARC_AGENT_CCLEAN_STYLE"
 )
 
 const (
 	CodexOutputModeCompact = "compact"
 	CodexOutputModeFull    = "full"
+	CcleanStyleDefault     = "default"
+	CcleanStyleCompact     = "compact"
+	CcleanStyleMinimal     = "minimal"
+	CcleanStylePlain       = "plain"
+	CcleanStyleRaw         = "raw"
 )
 
 type CodexOutputConfig struct {
 	Mode               string `yaml:"mode,omitempty"`
 	MaxLinesPerMessage int    `yaml:"max_lines_per_message,omitempty"`
 	Color              *bool  `yaml:"color,omitempty"`
+}
+
+type CcleanConfig struct {
+	Verbose     bool   `yaml:"verbose,omitempty"`
+	LineNumbers bool   `yaml:"line_numbers,omitempty"`
+	Style       string `yaml:"style,omitempty"`
+}
+
+func (c CcleanConfig) IsZero() bool {
+	return !c.Verbose && !c.LineNumbers && strings.TrimSpace(c.Style) == ""
 }
 
 // DefaultDir returns ~/.config/arc-agent.
@@ -81,6 +99,7 @@ type Config struct {
 	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
 	AgentBash               string            `yaml:"agent_bash,omitempty"`
 	AgentWeb                string            `yaml:"agent_web,omitempty"`
+	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
 	CodexOutput             CodexOutputConfig `yaml:"codex_output,omitempty"`
 	RenderFormats           []string          `yaml:"render_formats,omitempty"`
 	ExcalidrawTheme         string            `yaml:"excalidraw_theme,omitempty"`
@@ -108,6 +127,7 @@ type configYAML struct {
 	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
 	AgentBash               string            `yaml:"agent_bash,omitempty"`
 	AgentWeb                string            `yaml:"agent_web,omitempty"`
+	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
 	CodexOutput             CodexOutputConfig `yaml:"codex_output,omitempty"`
 	RenderFormats           []string          `yaml:"render_formats,omitempty"`
 	ExcalidrawTheme         string            `yaml:"excalidraw_theme,omitempty"`
@@ -135,6 +155,7 @@ func (c Config) MarshalYAML() (interface{}, error) {
 		AgentWriteScope:         c.AgentWriteScope,
 		AgentBash:               c.AgentBash,
 		AgentWeb:                c.AgentWeb,
+		Cclean:                  c.Cclean,
 		CodexOutput:             c.CodexOutput,
 		RenderFormats:           c.RenderFormats,
 		ExcalidrawTheme:         c.ExcalidrawTheme,
@@ -171,6 +192,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.AgentWriteScope = raw.AgentWriteScope
 	c.AgentBash = raw.AgentBash
 	c.AgentWeb = raw.AgentWeb
+	c.Cclean = raw.Cclean
 	c.CodexOutput = raw.CodexOutput
 	c.RenderFormats = raw.RenderFormats
 	c.ExcalidrawTheme = raw.ExcalidrawTheme
@@ -187,6 +209,9 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	if err := validateCodexOutput(c.CodexOutput); err != nil {
 		return err
 	}
+	if err := validateCclean(c.Cclean); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -199,6 +224,16 @@ func validateCodexOutput(cfg CodexOutputConfig) error {
 		return fmt.Errorf("codex_output.max_lines_per_message must be at least 1 when set")
 	}
 	return nil
+}
+
+func validateCclean(cfg CcleanConfig) error {
+	style := strings.TrimSpace(cfg.Style)
+	switch style {
+	case "", CcleanStyleDefault, CcleanStyleCompact, CcleanStyleMinimal, CcleanStylePlain, CcleanStyleRaw:
+		return nil
+	default:
+		return fmt.Errorf("cclean.style must be one of: default, compact, minimal, plain, raw")
+	}
 }
 
 // Load reads config from path. Returns empty config (no error) if file is missing.
@@ -286,5 +321,23 @@ func applyEnv(cfg *Config) error {
 	if value := strings.TrimSpace(os.Getenv(EnvAgentWeb)); value != "" {
 		cfg.AgentWeb = value
 	}
+	if value := strings.TrimSpace(os.Getenv(EnvCcleanVerbose)); value != "" {
+		cfg.Cclean.Verbose = parseEnvBool(value)
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvCcleanLineNums)); value != "" {
+		cfg.Cclean.LineNumbers = parseEnvBool(value)
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvCcleanStyle)); value != "" {
+		cfg.Cclean.Style = value
+	}
 	return nil
+}
+
+func parseEnvBool(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
