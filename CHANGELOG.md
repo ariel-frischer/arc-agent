@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add GitLab CI quality gates for tests, lint, build, and GoReleaser snapshot dry-run.
 - agent doctor now reports Mermaid and Excalidraw render dependency availability, versions when available, supported formats, and install hints.
 - Repeatable benchmark scorecard command and Make target for fixed system-design outputs
+- Workspace inspect/status command that summarizes manifest stages, validation failures, rendered outputs, resume point, and next action.
 
 ### Fixed
 

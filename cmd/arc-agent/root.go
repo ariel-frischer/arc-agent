@@ -39,6 +39,7 @@ func init() {
 	rootCmd.AddCommand(agentCmd)
 	rootCmd.AddCommand(newCmd)
 	rootCmd.AddCommand(validateCmd)
+	rootCmd.AddCommand(inspectCmd)
 	rootCmd.AddCommand(renderCmd)
 	rootCmd.AddCommand(benchmarkCmd)
 	rootCmd.AddCommand(versionCmd)

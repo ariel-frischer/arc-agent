@@ -42,6 +42,7 @@ npm install -g @mermaid-js/mermaid-cli
 arc-agent --help
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent new "Design a URL shortener like Bitly" --dry-run
+arc-agent inspect designs/bitly
 arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
 arc-agent benchmark evaluate --no-mermaid
@@ -143,7 +144,21 @@ pending, running, failed, or invalid generated stage and print that decision
 before execution. Use `--restart` when you intentionally want to overwrite the
 workflow state and run from requirements again.
 
-## Validate and Render
+## Inspect, Validate, and Render
+
+Inspect a design workspace when you need the current resume point before
+rerunning generation:
+
+```bash
+arc-agent inspect designs/bitly
+arc-agent status designs/bitly --json
+arc-agent inspect --no-mermaid designs/bitly
+```
+
+The report summarizes manifest stage state, validation failures, rendered output
+presence, the inferred `--from-stage` resume point, and the next command to run.
+`status` is an alias for `inspect`. Use `--json` for machine-readable status
+without converting invalid workspaces into command failures.
 
 Validate either a single YAML artifact or a complete design workspace without
 starting an agent. `diagram.mmd` and `06-diagram.yaml` Mermaid blocks are parsed

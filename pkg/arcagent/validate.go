@@ -126,9 +126,15 @@ func ValidateWorkspaceSourcesWithOptions(path string, options ValidationOptions)
 // ValidateWorkspaceArtifactReferences validates one artifact plus any prior
 // artifacts needed to check its cross-artifact references.
 func ValidateWorkspaceArtifactReferences(path string, artifact string) (ValidationReport, error) {
+	return ValidateWorkspaceArtifactReferencesWithOptions(path, artifact, ValidationOptions{})
+}
+
+// ValidateWorkspaceArtifactReferencesWithOptions validates one artifact plus any
+// prior artifacts needed to check its cross-artifact references.
+func ValidateWorkspaceArtifactReferencesWithOptions(path string, artifact string, options ValidationOptions) (ValidationReport, error) {
 	report := ValidationReport{}
 	workspace := workspaceArtifacts{}
-	options := ValidationOptions{MermaidValidation: MermaidValidationStrict}
+	options = normalizeValidationOptions(options)
 
 	for _, filename := range referenceValidationArtifacts(artifact) {
 		if err := loadWorkspaceArtifact(path, filename, options, &workspace, &report); err != nil {

@@ -30,6 +30,7 @@ versions:
             - Add GitLab CI quality gates for tests, lint, build, and GoReleaser snapshot dry-run.
             - agent doctor now reports Mermaid and Excalidraw render dependency availability, versions when available, supported formats, and install hints.
             - Repeatable benchmark scorecard command and Make target for fixed system-design outputs
+            - Workspace inspect/status command that summarizes manifest stages, validation failures, rendered outputs, resume point, and next action.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion

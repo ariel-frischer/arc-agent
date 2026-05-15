@@ -86,6 +86,13 @@ Valid stage statuses are `pending`, `running`, `complete`, and `failed`.
 Workspace validation requires generated source stages in the manifest to be
 `complete`.
 
+`arc-agent inspect <workspace>` reads the manifest plus validation state to show
+the first pending, running, failed, missing, or invalid generated stage. The
+same command also lists rendered output presence and prints the next action,
+such as `arc-agent new --out <workspace> --from-stage api` or
+`arc-agent render <workspace> --format all`. `arc-agent status` is an alias, and
+`--json` emits the same summary for automation.
+
 ## Requirements
 
 Required top-level fields:

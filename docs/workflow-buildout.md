@@ -120,6 +120,21 @@ Validation should be deterministic and not call an agent. YAML artifacts are
 checked for syntax, schema rules, and cross-stage references. Mermaid blocks in
 `06-diagram.yaml` and rendered `diagram.mmd` files are parsed with `mmdc`.
 
+### `arc-agent inspect`
+
+Summarize a design workspace without invoking an agent.
+
+```bash
+arc-agent inspect designs/bitly
+arc-agent status designs/bitly --json
+```
+
+The output reports manifest stage counts and statuses, validation failures,
+rendered output presence, the likely resume point, and the next action. The
+resume point follows the generation resume rule: first generated stage that is
+pending, running, failed, missing from the manifest, or marked complete but no
+longer validates.
+
 ### `arc-agent render`
 
 Render validated YAML artifacts into final outputs.
