@@ -11,7 +11,7 @@ Validated system design workspaces from agentic workflows.
 
 </div>
 
-`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage in its own non-interactive agent session, validates the structured output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
+`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage through either a non-interactive agent session or the direct structured-output runner, validates the structured output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
 
 ## Why arc-agent?
 
@@ -70,9 +70,18 @@ opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 
 The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p --output-format stream-json --verbose` and formats that stream with the same `cclean`-style defaults used by autospec. Set `cclean.style: raw` to keep Claude's raw JSONL transcript. For now, `arc-agent new --agent claude` defaults to full agent permissions so Claude can write artifacts non-interactively. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
 
+For schema-first generation without a provider CLI session, use the direct OpenCode Go runner:
+
+```bash
+OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
+arc-agent new "Design a URL shortener like Bitly" --runner direct --model opencode-go/kimi-k2.6
+```
+
+Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `opencode-go/kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
+
 ## Design Workflow
 
-`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage as a separate non-interactive provider CLI session. Each stage prompt includes a shared Hello Interview rubric, prompt operating rules for source hierarchy and validation priority, and deterministic reference cards selected from the user prompt, such as scaling reads, large blobs, contention, realtime updates, search, or long-running tasks. The references are injected by `arc-agent`; stage agents do not need to search external docs or invoke skills while running.
+`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage through the selected runner. Each stage prompt includes a shared Hello Interview rubric, prompt operating rules for source hierarchy and validation priority, and deterministic reference cards selected from the user prompt, such as scaling reads, large blobs, contention, realtime updates, search, or long-running tasks. The references are injected by `arc-agent`; stage agents do not need to search external docs or invoke skills while running.
 
 Each generated YAML artifact is validated by the CLI before the next stage starts, and each stage prompt instructs the agent to run `arc-agent validate <artifact>` before claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid stage output gets two repair attempts by default, using the validation errors as repair context.
 
@@ -80,13 +89,14 @@ Each generated YAML artifact is validated by the CLI before the next stage start
 arc-agent new "Design a URL shortener like Bitly"
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
+arc-agent new "Design a URL shortener like Bitly" --direct
 arc-agent new "Design a URL shortener like Bitly" --agent codex --dry-run
 arc-agent new "Design a URL shortener like Bitly" --deep-dives
 arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
 arc-agent new "Design a URL shortener like Bitly" --from-stage api
 ```
 
-If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
+If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are the `agent` runner, `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
 
 See [docs/usage.md](docs/usage.md) for the full flag and config reference.
 

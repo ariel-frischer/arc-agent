@@ -1,0 +1,85 @@
+package workflow
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+)
+
+func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
+	dir := t.TempDir()
+	var request directChatRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Fatalf("request path = %q, want /v1/chat/completions", r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
+			t.Fatalf("authorization header = %q", got)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatalf("decoding request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"1.0\",\"problem\":\"Design chat\",\"functional_requirements\":[{\"id\":\"FR-001\",\"description\":\"Users can send messages\"}],\"non_functional_requirements\":[{\"id\":\"NFR-001\",\"category\":\"latency\",\"description\":\"Messages should arrive quickly\",\"measurable_target\":\"p95 under 200ms\"}],\"cap_choice\":{\"choice\":\"AP\",\"rationale\":\"Availability matters for chat delivery\"},\"latency_targets\":[{\"operation\":\"send message\",\"target\":\"p95 under 200ms\"}],\"throughput\":\"10000 messages per second\",\"scalability\":\"Scale chat services horizontally by room partition\",\"durability\":\"Persist accepted messages before fanout\",\"out_of_scope\":[\"payments\"],\"assumptions\":[\"authenticated users\"]}"
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL + "/v1/chat/completions",
+	})
+
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "opencode-go/kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err != nil {
+		t.Fatalf("running direct stage: %v", err)
+	}
+
+	if request.Model != "opencode-go/kimi-k2.6" {
+		t.Fatalf("model = %q", request.Model)
+	}
+	if request.ResponseFormat.Type != "json_schema" || request.ResponseFormat.JSONSchema.Name != "requirements" {
+		t.Fatalf("unexpected response format: %+v", request.ResponseFormat)
+	}
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.RequirementsFilename), "schema_version: \"1.0\"")
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.RequirementsFilename), "functional_requirements:")
+
+	report, err := arcagent.ValidateWorkspaceArtifactReferences(dir, arcagent.RequirementsFilename)
+	if err != nil {
+		t.Fatalf("validating requirements: %v", err)
+	}
+	if !report.Valid() {
+		t.Fatalf("requirements should validate: %s", report.Error())
+	}
+}
+
+func TestDirectRunnerLoadsAPIKeyFromDotEnv(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	if err := os.WriteFile(envPath, []byte("OPENCODE_GO_API_KEY=dotenv-key\n"), 0o600); err != nil {
+		t.Fatalf("writing .env: %v", err)
+	}
+
+	key, err := DirectRunnerAPIKey("", dir)
+	if err != nil {
+		t.Fatalf("loading API key: %v", err)
+	}
+	if key != "dotenv-key" {
+		t.Fatalf("key = %q, want dotenv-key", key)
+	}
+}

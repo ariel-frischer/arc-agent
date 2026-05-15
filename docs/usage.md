@@ -5,8 +5,8 @@ validating, and rendering system design workspaces.
 
 ## Prerequisites
 
-`arc-agent new` shells out to a provider CLI in non-interactive mode. The
-default provider is OpenCode:
+`arc-agent new` uses the `agent` runner by default, which shells out to a
+provider CLI in non-interactive mode. The default provider is OpenCode:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
@@ -34,6 +34,23 @@ Use `--agent opencode|codex|claude` or config `agent:` to select a provider. If
 you need to run the provider through a wrapper, set `agent_command` in config or
 set `ARC_AGENT_COMMAND`. The same command is used by `agent doctor`,
 `agent run`, and `arc-agent new`.
+
+Use `--runner direct` or `--direct` to bypass provider CLI sessions and call
+OpenCode Go's structured-output API for each generated stage:
+
+```bash
+OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
+arc-agent new "Design a URL shortener like Bitly" --runner direct --model opencode-go/kimi-k2.6
+```
+
+Direct mode sends the same stage prompts with a JSON schema response format,
+decodes the returned JSON into the artifact structs, writes canonical YAML, and
+then uses the same local validation, repair, resume, and render flow as the
+agent runner. It currently supports OpenCode Go chat-completions models known to
+honor strict schema output. Prefer the default `opencode-go/kimi-k2.6`; fall back
+to `--runner agent` for models that reject `response_format` or do not reliably
+fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
+`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
 
 Workflow generation maps permission profiles onto provider flags. OpenCode also
 receives per-run permissions through `OPENCODE_CONFIG_CONTENT`; it does not
@@ -66,8 +83,10 @@ Useful generation flags:
 | Flag | Default | Purpose |
 |---|---:|---|
 | `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
+| `--runner` | `agent` | Workflow runner: `agent` provider CLI sessions or `direct` OpenCode Go structured output. |
+| `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `opencode-go/kimi-k2.6` when no model is configured. |
 | `--agent` | config or `opencode` | Provider: `opencode`, `codex`, or `claude`. |
-| `--model` | config or `opencode/minimax-m2.5-free` | Provider model. |
+| `--model` | config, `opencode/minimax-m2.5-free`, or `opencode-go/kimi-k2.6` in direct mode | Provider or direct model. |
 | `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
 | `--max-retries` | config or `2` | Repair attempts after validation failure. |

@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Codex runs now default to compact parsed JSONL output with configurable full-output opt-out.
 - Deterministic Hello Interview reference cards now enrich stage prompts with relevant design patterns without requiring agent-side search or skill invocation.
 - Stage prompts now include stronger per-stage quality guidance for requirements, entities, APIs, high-level design, deep dives, and diagrams.
+- Direct structured-output workflow runner for arc-agent new via --runner direct and --direct, using OpenCode Go JSON schema responses and canonical YAML artifact writes.
 
 ### Fixed
 

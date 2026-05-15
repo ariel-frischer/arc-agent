@@ -77,6 +77,50 @@ func TestNewCommandDryRunUsesRepairModelFlag(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunSupportsDirectRunner(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--runner", "direct",
+		"--model", "opencode-go/kimi-k2.6",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+
+	for _, want := range []string{
+		"runner: direct",
+		"model: opencode-go/kimi-k2.6",
+		"direct: OpenCode Go structured output",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
+func TestNewCommandDirectShorthandSelectsDefaultDirectModel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--direct",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+
+	for _, want := range []string{
+		"runner: direct",
+		"model: opencode-go/kimi-k2.6",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
 func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{

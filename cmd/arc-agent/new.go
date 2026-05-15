@@ -26,6 +26,8 @@ var newCmd = &cobra.Command{
 
 var newOptions = struct {
 	out              string
+	runner           string
+	direct           bool
 	agent            string
 	model            string
 	repairModel      string
@@ -49,6 +51,8 @@ var newOptions = struct {
 
 func init() {
 	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory (default designs/<slug>)")
+	newCmd.Flags().StringVar(&newOptions.runner, "runner", "agent", "workflow runner: agent or direct")
+	newCmd.Flags().BoolVar(&newOptions.direct, "direct", false, "use direct OpenCode Go structured-output runner")
 	newCmd.Flags().StringVar(&newOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
 	newCmd.Flags().StringVar(&newOptions.repairModel, "repair-model", "", "model to use for validation repair attempts (default matches generation model)")
@@ -128,12 +132,18 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	runner := selectedNewRunner(cmd)
+	model := firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel)
+	if runner == workflow.DirectRunnerName && !commandFlagChanged(cmd, "model") && cfg.Model == "" {
+		model = workflow.DefaultDirectModel
+	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              output,
+		Runner:           runner,
 		AgentName:        agentName,
 		AgentCommand:     agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
-		Model:            firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel),
+		Model:            model,
 		RepairModel:      firstNonEmpty(newOptions.repairModel, cfg.RepairModel),
 		MaxSteps:         maxSteps,
 		MaxRetries:       maxRetries,
@@ -169,10 +179,14 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "agent: %s\ncommand: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.AgentName, plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "runner: %s\nagent: %s\ncommand: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.Runner, plan.AgentName, plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
 		return err
 	}
-	return workflow.Run(ctx, plan, workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()})
+	runOptions := workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()}
+	if plan.Runner == workflow.DirectRunnerName {
+		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{})
+	}
+	return workflow.Run(ctx, plan, runOptions)
 }
 
 func commandFlagChanged(cmd *cobra.Command, name string) bool {
@@ -186,6 +200,8 @@ func resetNewOptions() {
 	configPathOverride = ""
 	resetFlagChanged(newCmd.Flags())
 	newOptions.out = ""
+	newOptions.runner = "agent"
+	newOptions.direct = false
 	newOptions.agent = ""
 	newOptions.model = ""
 	newOptions.repairModel = ""
@@ -205,6 +221,16 @@ func resetNewOptions() {
 	newOptions.writeScope = ""
 	newOptions.bash = ""
 	newOptions.web = ""
+}
+
+func selectedNewRunner(cmd *cobra.Command) string {
+	if commandFlagChanged(cmd, "direct") && newOptions.direct {
+		return workflow.DirectRunnerName
+	}
+	if commandFlagChanged(cmd, "runner") {
+		return newOptions.runner
+	}
+	return "agent"
 }
 
 func resetFlagChanged(flags *pflag.FlagSet) {
@@ -235,6 +261,7 @@ type newDryRunJSON struct {
 	Prompt           string               `json:"prompt"`
 	Workspace        string               `json:"workspace"`
 	Slug             string               `json:"slug"`
+	Runner           string               `json:"runner"`
 	Agent            newDryRunAgentJSON   `json:"agent"`
 	AgentCommand     string               `json:"agent_command"`
 	Model            string               `json:"model"`
@@ -288,6 +315,7 @@ func newDryRunJSONPlan(plan workflow.PlanResult, timeout time.Duration) newDryRu
 		Prompt:    plan.Prompt,
 		Workspace: plan.Workspace,
 		Slug:      plan.Slug,
+		Runner:    plan.Runner,
 		Agent: newDryRunAgentJSON{
 			Name:        string(plan.AgentName),
 			Command:     plan.CommandLine(plan.Prompt, plan.Model),

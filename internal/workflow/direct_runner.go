@@ -1,0 +1,360 @@
+package workflow
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+)
+
+const (
+	DirectRunnerName         = "direct"
+	DefaultDirectModel       = "opencode-go/kimi-k2.6"
+	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
+	defaultDirectMaxTokens   = 6000
+	defaultDirectTemperature = 0
+)
+
+type DirectRunnerOptions struct {
+	APIKey     string
+	Endpoint   string
+	HTTPClient *http.Client
+}
+
+type DirectRunner struct {
+	apiKey   string
+	endpoint string
+	client   *http.Client
+}
+
+type directChatRequest struct {
+	Model          string               `json:"model"`
+	Messages       []directMessage      `json:"messages"`
+	Temperature    float64              `json:"temperature"`
+	MaxTokens      int                  `json:"max_tokens"`
+	ResponseFormat directResponseFormat `json:"response_format"`
+}
+
+type directMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type directResponseFormat struct {
+	Type       string           `json:"type"`
+	JSONSchema directJSONSchema `json:"json_schema"`
+}
+
+type directJSONSchema struct {
+	Name   string         `json:"name"`
+	Strict bool           `json:"strict"`
+	Schema map[string]any `json:"schema"`
+}
+
+type directChatResponse struct {
+	Choices []struct {
+		Message directMessage `json:"message"`
+	} `json:"choices"`
+	Error *struct {
+		Message string `json:"message"`
+		Type    string `json:"type,omitempty"`
+		Code    string `json:"code,omitempty"`
+	} `json:"error,omitempty"`
+}
+
+func NewDirectRunner(opts DirectRunnerOptions) DirectRunner {
+	endpoint := strings.TrimSpace(opts.Endpoint)
+	if endpoint == "" {
+		endpoint = defaultDirectEndpoint
+	}
+	client := opts.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: 2 * time.Minute}
+	}
+	return DirectRunner{
+		apiKey:   strings.TrimSpace(opts.APIKey),
+		endpoint: endpoint,
+		client:   client,
+	}
+}
+
+func DirectRunnerAPIKey(explicit string, workDir string) (string, error) {
+	if key := strings.TrimSpace(explicit); key != "" {
+		return key, nil
+	}
+	for _, name := range []string{"OPENCODE_GO_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_API_KEY"} {
+		if key := strings.TrimSpace(os.Getenv(name)); key != "" {
+			return key, nil
+		}
+	}
+	for _, dir := range uniqueStrings([]string{workDir, "."}) {
+		key, err := directAPIKeyFromDotEnv(filepath.Join(dir, ".env"))
+		if err != nil {
+			return "", err
+		}
+		if key != "" {
+			return key, nil
+		}
+	}
+	return "", fmt.Errorf("set OPENCODE_GO_API_KEY, OPENCODE_ZEN_API_KEY, or OPENCODE_API_KEY")
+}
+
+func directAPIKeyFromDotEnv(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(name) {
+		case "OPENCODE_GO_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_API_KEY":
+			return strings.Trim(strings.TrimSpace(value), `"'`), nil
+		}
+	}
+	return "", nil
+}
+
+func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions) error {
+	artifact, err := artifactFromPrompt(prompt)
+	if err != nil {
+		return err
+	}
+	apiKey, err := DirectRunnerAPIKey(r.apiKey, opts.WorkDir)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(directChatRequest{
+		Model:       directModel(opts.Model),
+		Temperature: defaultDirectTemperature,
+		MaxTokens:   defaultDirectMaxTokens,
+		Messages: []directMessage{
+			{Role: "system", Content: "You generate strict JSON for arc-agent system design artifacts. Return JSON only. Do not use Markdown or code fences."},
+			{Role: "user", Content: prompt},
+		},
+		ResponseFormat: directResponseFormat{
+			Type:       "json_schema",
+			JSONSchema: directJSONSchema{Name: directSchemaName(artifact), Strict: true, Schema: directSchemaForArtifact(artifact)},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("encoding direct request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.endpoint, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("creating direct request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	response, err := r.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("calling direct runner: %w", err)
+	}
+	defer response.Body.Close()
+	responseBody, err := io.ReadAll(response.Body)
+	if err != nil {
+		return fmt.Errorf("reading direct response: %w", err)
+	}
+	appendDirectLog(opts.LogPath, response.Status, responseBody)
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("direct runner returned HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+
+	content, err := directResponseContent(responseBody)
+	if err != nil {
+		return err
+	}
+	return writeDirectArtifact(opts.WorkDir, artifact, []byte(content))
+}
+
+func directModel(model string) string {
+	if strings.TrimSpace(model) == "" || strings.TrimSpace(model) == agent.DefaultModel {
+		return DefaultDirectModel
+	}
+	return strings.TrimSpace(model)
+}
+
+var artifactPromptPattern = regexp.MustCompile("Write ONLY `([^`]+)`")
+
+func artifactFromPrompt(prompt string) (string, error) {
+	match := artifactPromptPattern.FindStringSubmatch(prompt)
+	if len(match) != 2 {
+		return "", fmt.Errorf("direct runner could not identify target artifact from prompt")
+	}
+	switch match[1] {
+	case arcagent.RequirementsFilename,
+		arcagent.EntitiesFilename,
+		arcagent.APIFilename,
+		arcagent.HighLevelDesignFilename,
+		arcagent.DeepDivesFilename,
+		arcagent.DiagramFilename:
+		return match[1], nil
+	default:
+		return "", fmt.Errorf("direct runner does not support artifact %q", match[1])
+	}
+}
+
+func directResponseContent(data []byte) (string, error) {
+	var response directChatResponse
+	if err := json.Unmarshal(data, &response); err != nil {
+		return "", fmt.Errorf("decoding direct response: %w", err)
+	}
+	if response.Error != nil {
+		return "", fmt.Errorf("direct runner API error: %s", response.Error.Message)
+	}
+	if len(response.Choices) == 0 {
+		return "", fmt.Errorf("direct runner response contained no choices")
+	}
+	content := strings.TrimSpace(response.Choices[0].Message.Content)
+	content = strings.TrimPrefix(content, "```json")
+	content = strings.TrimPrefix(content, "```")
+	content = strings.TrimSuffix(content, "```")
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return "", fmt.Errorf("direct runner response content was empty")
+	}
+	return content, nil
+}
+
+func writeDirectArtifact(workDir string, artifact string, data []byte) error {
+	var target any
+	switch artifact {
+	case arcagent.RequirementsFilename:
+		target = &arcagent.RequirementsArtifact{}
+	case arcagent.EntitiesFilename:
+		target = &arcagent.EntitiesArtifact{}
+	case arcagent.APIFilename:
+		target = &arcagent.APIArtifact{}
+	case arcagent.HighLevelDesignFilename:
+		target = &arcagent.HighLevelDesignArtifact{}
+	case arcagent.DeepDivesFilename:
+		target = &arcagent.DeepDivesArtifact{}
+	case arcagent.DiagramFilename:
+		target = &arcagent.DiagramArtifact{}
+	default:
+		return fmt.Errorf("unsupported direct artifact %q", artifact)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return fmt.Errorf("decoding direct JSON for %s: %w", artifact, err)
+	}
+	out, err := yaml.Marshal(target)
+	if err != nil {
+		return fmt.Errorf("encoding %s YAML: %w", artifact, err)
+	}
+	if err := os.MkdirAll(workDir, 0o755); err != nil {
+		return fmt.Errorf("creating workspace %s: %w", workDir, err)
+	}
+	path := filepath.Join(workDir, artifact)
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	return nil
+}
+
+func appendDirectLog(path string, status string, body []byte) {
+	if strings.TrimSpace(path) == "" {
+		return
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+	_, _ = fmt.Fprintf(file, "direct response: %s\n%s\n", status, body)
+}
+
+func directSchemaName(artifact string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(artifact, artifact[:3]), filepath.Ext(artifact))
+}
+
+func directSchemaForArtifact(artifact string) map[string]any {
+	switch artifact {
+	case arcagent.RequirementsFilename:
+		return objectSchema([]string{"schema_version", "problem", "functional_requirements", "non_functional_requirements", "cap_choice", "latency_targets", "throughput", "scalability", "durability", "out_of_scope", "assumptions"}, map[string]any{
+			"schema_version":              stringSchema(),
+			"problem":                     stringSchema(),
+			"functional_requirements":     arraySchema(objectSchema([]string{"id", "description"}, map[string]any{"id": stringSchema(), "description": stringSchema()})),
+			"non_functional_requirements": arraySchema(objectSchema([]string{"id", "category", "description", "measurable_target"}, map[string]any{"id": stringSchema(), "category": stringSchema(), "description": stringSchema(), "measurable_target": stringSchema()})),
+			"cap_choice":                  objectSchema([]string{"choice", "rationale"}, map[string]any{"choice": stringSchema(), "rationale": stringSchema()}),
+			"latency_targets":             arraySchema(objectSchema([]string{"operation", "target"}, map[string]any{"operation": stringSchema(), "target": stringSchema()})),
+			"throughput":                  stringSchema(),
+			"scalability":                 stringSchema(),
+			"durability":                  stringSchema(),
+			"out_of_scope":                stringArraySchema(),
+			"assumptions":                 stringArraySchema(),
+		})
+	case arcagent.EntitiesFilename:
+		field := objectSchema([]string{"name", "type", "description"}, map[string]any{"name": stringSchema(), "type": stringSchema(), "description": stringSchema()})
+		return objectSchema([]string{"schema_version", "entities"}, map[string]any{"schema_version": stringSchema(), "entities": arraySchema(objectSchema([]string{"name", "description", "id_field", "fields"}, map[string]any{"name": stringSchema(), "description": stringSchema(), "id_field": stringSchema(), "fields": arraySchema(field)}))})
+	case arcagent.APIFilename:
+		endpoint := objectSchema([]string{"method", "path", "description", "response", "status_codes"}, map[string]any{"method": stringSchema(), "path": stringSchema(), "description": stringSchema(), "request": stringSchema(), "response": stringSchema(), "status_codes": arraySchema(map[string]any{"type": "integer"}), "pagination": stringSchema(), "async": objectSchema([]string{"accepted_status", "status_path"}, map[string]any{"accepted_status": map[string]any{"type": "integer"}, "status_path": stringSchema()})})
+		group := objectSchema([]string{"name", "requirement_ids", "endpoints"}, map[string]any{"name": stringSchema(), "requirement_ids": stringArraySchema(), "endpoints": arraySchema(endpoint)})
+		return objectSchema([]string{"schema_version", "interface_style", "endpoint_groups"}, map[string]any{"schema_version": stringSchema(), "interface_style": stringSchema(), "endpoint_groups": arraySchema(group)})
+	case arcagent.HighLevelDesignFilename:
+		tier := objectSchema([]string{"summary", "tradeoffs"}, map[string]any{"summary": stringSchema(), "tradeoffs": stringArraySchema()})
+		return objectSchema([]string{"schema_version", "components", "data_stores", "request_flows", "solution_progression", "summary", "key_decisions"}, map[string]any{
+			"schema_version":       stringSchema(),
+			"components":           arraySchema(objectSchema([]string{"name", "description", "responsibilities", "rationale", "operational_concerns"}, map[string]any{"name": stringSchema(), "description": stringSchema(), "responsibilities": stringArraySchema(), "rationale": stringSchema(), "operational_concerns": stringArraySchema()})),
+			"data_stores":          arraySchema(objectSchema([]string{"name", "type", "description"}, map[string]any{"name": stringSchema(), "type": stringSchema(), "description": stringSchema()})),
+			"request_flows":        arraySchema(objectSchema([]string{"name", "steps"}, map[string]any{"name": stringSchema(), "steps": stringArraySchema()})),
+			"solution_progression": arraySchema(objectSchema([]string{"requirement_id", "bad", "good", "great"}, map[string]any{"requirement_id": stringSchema(), "bad": tier, "good": tier, "great": tier})),
+			"summary":              stringSchema(),
+			"key_decisions":        arraySchema(objectSchema([]string{"decision", "rationale", "tradeoffs"}, map[string]any{"decision": stringSchema(), "rationale": stringSchema(), "tradeoffs": stringArraySchema()})),
+		})
+	case arcagent.DeepDivesFilename:
+		return objectSchema([]string{"schema_version", "deep_dives", "review"}, map[string]any{"schema_version": stringSchema(), "deep_dives": arraySchema(objectSchema([]string{"id", "title", "addresses", "summary", "risks", "mitigations"}, map[string]any{"id": stringSchema(), "title": stringSchema(), "addresses": stringArraySchema(), "summary": stringSchema(), "risks": stringArraySchema(), "mitigations": stringArraySchema()})), "review": objectSchema([]string{"risks", "gaps", "assumptions"}, map[string]any{"risks": stringArraySchema(), "gaps": stringArraySchema(), "assumptions": stringArraySchema()})})
+	case arcagent.DiagramFilename:
+		return objectSchema([]string{"schema_version", "title", "intent", "description", "mermaid", "referenced_components"}, map[string]any{"schema_version": stringSchema(), "title": stringSchema(), "intent": objectSchema([]string{"purpose", "constraints"}, map[string]any{"purpose": stringSchema(), "constraints": stringArraySchema()}), "description": stringSchema(), "mermaid": stringSchema(), "referenced_components": stringArraySchema(), "notes": stringArraySchema()})
+	default:
+		return objectSchema(nil, nil)
+	}
+}
+
+func objectSchema(required []string, properties map[string]any) map[string]any {
+	if properties == nil {
+		properties = map[string]any{}
+	}
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             required,
+		"properties":           properties,
+	}
+}
+
+func arraySchema(item map[string]any) map[string]any {
+	return map[string]any{"type": "array", "items": item}
+}
+
+func stringArraySchema() map[string]any {
+	return arraySchema(stringSchema())
+}
+
+func stringSchema() map[string]any {
+	return map[string]any{"type": "string"}
+}

@@ -19,6 +19,7 @@ var promptTemplates embed.FS
 type PlanOptions struct {
 	Prompt                 string
 	Out                    string
+	Runner                 string
 	AgentName              agent.Name
 	AgentCommand           string
 	Model                  string
@@ -40,6 +41,7 @@ type PlanResult struct {
 	Prompt                 string
 	Workspace              string
 	Slug                   string
+	Runner                 string
 	AgentName              agent.Name
 	AgentCommand           string
 	Model                  string
@@ -75,6 +77,10 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	if err != nil {
 		return PlanResult{}, err
 	}
+	runner := effectiveRunner(opts.Runner)
+	if runner != "agent" && runner != DirectRunnerName {
+		return PlanResult{}, fmt.Errorf("unknown runner %q (valid runners: agent, direct)", opts.Runner)
+	}
 
 	slug := Slugify(prompt)
 	workspace := opts.Out
@@ -83,6 +89,9 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 	}
 
 	model := agent.EffectiveModel(opts.Model)
+	if runner == DirectRunnerName && strings.TrimSpace(opts.Model) == "" {
+		model = DefaultDirectModel
+	}
 	repairModel := strings.TrimSpace(opts.RepairModel)
 	if repairModel == "" {
 		repairModel = model
@@ -102,6 +111,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 		Prompt:                 prompt,
 		Workspace:              workspace,
 		Slug:                   slug,
+		Runner:                 runner,
 		AgentName:              agentName,
 		AgentCommand:           agent.EffectiveProviderCommand(provider, opts.AgentCommand),
 		Model:                  model,
@@ -124,6 +134,7 @@ func Plan(opts PlanOptions) (PlanResult, error) {
 func (p PlanResult) DryRunString() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "workspace: %s\n", p.Workspace)
+	fmt.Fprintf(&b, "runner: %s\n", p.Runner)
 	fmt.Fprintf(&b, "agent: %s\n", p.AgentName)
 	fmt.Fprintf(&b, "model: %s\n", p.Model)
 	if p.RepairModel == p.Model {
@@ -153,13 +164,32 @@ func (p PlanResult) DryRunString() string {
 			fmt.Fprintf(&b, "    depends_on: %s\n", joinStageNames(stage.Dependencies))
 		}
 		if stage.AgentGenerated {
-			fmt.Fprintf(&b, "    agent: %s\n", p.CommandLine("<stage prompt>", p.Model))
+			if p.Runner == DirectRunnerName {
+				fmt.Fprintf(&b, "    direct: OpenCode Go structured output (%s)\n", p.Model)
+			} else {
+				fmt.Fprintf(&b, "    agent: %s\n", p.CommandLine("<stage prompt>", p.Model))
+			}
 			if p.MaxRetries > 0 {
-				fmt.Fprintf(&b, "    repair_agent: %s\n", p.CommandLine("<repair prompt>", p.RepairModel))
+				if p.Runner == DirectRunnerName {
+					fmt.Fprintf(&b, "    repair_direct: OpenCode Go structured output (%s)\n", p.RepairModel)
+				} else {
+					fmt.Fprintf(&b, "    repair_agent: %s\n", p.CommandLine("<repair prompt>", p.RepairModel))
+				}
 			}
 		}
 	}
 	return b.String()
+}
+
+func effectiveRunner(value string) string {
+	switch strings.TrimSpace(value) {
+	case "", "agent":
+		return "agent"
+	case DirectRunnerName:
+		return DirectRunnerName
+	default:
+		return strings.TrimSpace(value)
+	}
 }
 
 func (p PlanResult) CommandLine(prompt string, model string) string {
