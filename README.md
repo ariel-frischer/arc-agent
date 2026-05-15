@@ -72,7 +72,7 @@ The provider can be changed with `--agent opencode|codex|claude` or config `agen
 
 ## Design Workflow
 
-`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage as a separate non-interactive provider CLI session. Each stage prompt includes a shared Hello Interview rubric plus deterministic reference cards selected from the user prompt, such as scaling reads, large blobs, contention, realtime updates, search, or long-running tasks. The references are injected by `arc-agent`; stage agents do not need to search external docs or invoke skills while running.
+`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage as a separate non-interactive provider CLI session. Each stage prompt includes a shared Hello Interview rubric, prompt operating rules for source hierarchy and validation priority, and deterministic reference cards selected from the user prompt, such as scaling reads, large blobs, contention, realtime updates, search, or long-running tasks. The references are injected by `arc-agent`; stage agents do not need to search external docs or invoke skills while running.
 
 Each generated YAML artifact is validated by the CLI before the next stage starts, and each stage prompt instructs the agent to run `arc-agent validate <artifact>` before claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid stage output gets two repair attempts by default, using the validation errors as repair context.
 

@@ -17,7 +17,7 @@ func RenderRepairPrompt(stage StageDefinition, plan PlanResult) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return renderTemplate(helloInterviewPromptContext+"\n\n"+string(template), map[string]string{
+	return renderTemplate(helloInterviewPromptContext+"\n\n"+promptOperatingRules+"\n\n"+string(template), map[string]string{
 		"ArtifactPath":          stage.ArtifactPath,
 		"ArtifactContract":      stageArtifactContract(stage.ArtifactPath),
 		"MaxSteps":              fmt.Sprint(plan.MaxSteps),

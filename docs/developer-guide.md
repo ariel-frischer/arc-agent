@@ -111,13 +111,15 @@ Prompt templates use `[% %]` delimiters:
 ```
 
 `workflow.RenderStagePrompt` prepends the shared Hello Interview context,
-injects deterministic reference cards selected from the user prompt, validates
-prior dependency artifacts, and then injects prior YAML verbatim. Reference
-cards live in `internal/workflow/reference_context.go` and summarize reusable
-Hello Interview-style patterns such as scaling reads, large blobs, contention,
-realtime updates, search, and long-running tasks. Keep them compact: the goal is
-to give each non-interactive stage enough domain pattern context without making
-the agent search external docs or depend on skills at runtime.
+adds prompt operating rules, injects deterministic reference cards selected from
+the user prompt, validates prior dependency artifacts, and then injects prior
+YAML verbatim. The operating rules encode instruction priority, source-of-truth
+handling, conflict resolution, and private reasoning/output-only behavior.
+Reference cards live in `internal/workflow/reference_context.go` and summarize
+reusable Hello Interview-style patterns such as scaling reads, large blobs,
+contention, realtime updates, search, and long-running tasks. Keep them compact:
+the goal is to give each non-interactive stage enough domain pattern context
+without making the agent search external docs or depend on skills at runtime.
 
 Prompt templates should tell the agent to write exactly one expected artifact
 and run `arc-agent validate <artifact>` before claiming completion.

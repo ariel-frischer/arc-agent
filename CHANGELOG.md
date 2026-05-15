@@ -78,6 +78,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add the CLI ASCII banner to the README.
 - Clarify workflow prompt templates with arc-agent context, source-material boundaries, examples, and self-checks.
 - Claude-backed arc-agent new workflows now default to full agent permissions so non-interactive Claude Code runs can write artifacts.
+- Prompt rendering now includes explicit operating rules for instruction priority, source hierarchy, conflict handling, and private reasoning.
+- Stage and repair prompts now clarify context usage and success criteria while preserving validated artifact contracts.
 
 ## [0.0.1] - 2026-01-01
 

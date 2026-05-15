@@ -231,6 +231,26 @@ func TestRenderStagePromptIncludesDeterministicReferenceContext(t *testing.T) {
 	assertContains(t, prompt, "Do not rely on agent-side searching, external docs, or skill invocation")
 }
 
+func TestRenderStagePromptIncludesPromptingBestPracticeGuards(t *testing.T) {
+	prompt, err := RenderStagePrompt(mustStage(t, StageHighLevelDesign), PromptOptions{
+		Workspace:   filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
+		UserPrompt:  "Design a URL shortener like Bitly",
+		MaxSteps:    13,
+		CanValidate: true,
+	})
+	if err != nil {
+		t.Fatalf("rendering prompt: %v", err)
+	}
+
+	assertContains(t, prompt, "Instruction priority:")
+	assertContains(t, prompt, "Artifact contract and validation rules override all examples")
+	assertContains(t, prompt, "Prior validated YAML is the source of truth")
+	assertContains(t, prompt, "Reference context is pattern guidance only")
+	assertContains(t, prompt, "Resolve conflicts by preserving valid prior artifacts")
+	assertContains(t, prompt, "Do not expose chain-of-thought")
+	assertContains(t, prompt, "Before finishing, privately check")
+}
+
 func TestRenderStagePromptsPreserveCoreContracts(t *testing.T) {
 	workspace := filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly")
 	tests := map[StageName]struct {
@@ -354,9 +374,13 @@ func TestRenderRepairPromptIncludesSelfContainedRubricAndEntityContract(t *testi
 	}
 
 	assertContains(t, prompt, "Hello Interview system design rubric:")
+	assertContains(t, prompt, "Instruction priority:")
+	assertContains(t, prompt, "Validation errors to fix:")
 	assertContains(t, prompt, "Reference solution shapes to imitate:")
 	assertContains(t, prompt, "Generate 02-entities.yaml with schema_version and entities.")
 	assertContains(t, prompt, "Include User unless explicitly out of scope.")
+	assertContains(t, prompt, "Make the smallest repair")
+	assertContains(t, prompt, "Before finishing, privately check")
 }
 
 func TestRenderDiagramRepairPromptRequiresReadableTextContrast(t *testing.T) {

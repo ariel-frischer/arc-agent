@@ -201,7 +201,7 @@ func RenderStagePrompt(stage StageDefinition, opts PromptOptions) (string, error
 		"UserPrompt":            strings.TrimSpace(opts.UserPrompt),
 		"ValidationInstruction": validationInstruction(stage.ArtifactPath, opts.CanValidate),
 	}
-	return renderTemplate(helloInterviewPromptContext+"\n\nReference context:\n[% .ReferenceContext %]\n\n"+string(template), replacements), nil
+	return renderTemplate(helloInterviewPromptContext+"\n\n"+promptOperatingRules+"\n\nReference context:\n[% .ReferenceContext %]\n\n"+string(template), replacements), nil
 }
 
 func Slugify(prompt string) string {

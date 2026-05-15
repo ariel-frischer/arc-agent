@@ -198,9 +198,12 @@ The agent should never decide whether output is valid. The CLI owns validation.
 
 ## Reference Context
 
-Stage prompts use two layers of Hello Interview guidance:
+Stage prompts use three prompt-guidance layers:
 
 - A compact shared rubric in `internal/workflow/hello_interview_context.go`.
+- Prompt operating rules in `internal/workflow/hello_interview_context.go` for
+  instruction priority, conflict handling, source hierarchy, and private
+  reasoning.
 - Deterministic reference cards in `internal/workflow/reference_context.go`.
 
 Reference cards are selected from the original user prompt before each stage is

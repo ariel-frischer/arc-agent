@@ -28,3 +28,8 @@ Prior validated YAML context:
 Treat validation errors as authoritative. Make the smallest repair that satisfies
 the expected artifact contract, preserves valid existing content where possible,
 and does not introduce extra top-level keys or unrelated redesigns.
+Use prior context only to preserve valid names, IDs, and references. Do not use
+repair as an opportunity to improve style, switch architecture patterns, or
+expand scope beyond the validation failure.
+Before finishing, privately check that the repaired artifact fixes every listed
+validation error and still obeys the expected artifact contract.

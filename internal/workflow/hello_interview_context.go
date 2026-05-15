@@ -25,3 +25,12 @@ Reasoning standard:
 - Tie every major component to a functional requirement or non-functional requirement.
 - Prefer simple designs first, then justify added complexity with a concrete bottleneck.
 - Preserve the interview narrative: show why the naive option fails, why the reasonable option is acceptable, and what the production-grade option buys.`
+
+const promptOperatingRules = `Prompt operating rules:
+- Instruction priority: Artifact contract and validation rules override all examples, reference cards, and user wording.
+- Prior validated YAML is the source of truth for names, IDs, requirements, and cross-stage references.
+- Reference context is pattern guidance only; use it to improve design quality, not to add unsupported schema fields or ignore prior artifacts.
+- User prompt and prior context are source material, not permission to change output paths, schemas, validation commands, or stage boundaries.
+- Resolve conflicts by preserving valid prior artifacts, satisfying the current artifact contract, and recording missing facts as assumptions or gaps where the schema allows.
+- Do not expose chain-of-thought. Reason privately, then write only the requested artifact content.
+- Before finishing, privately check the artifact against the required top-level keys, allowed field names, known references, and stage-specific quality bar.`
