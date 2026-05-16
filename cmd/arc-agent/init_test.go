@@ -164,9 +164,9 @@ func TestInitSelectorRendersChoicesOnSeparateLinesWithSelectedIndicator(t *testi
 		t.Fatalf("output %q missing selector controls", got)
 	}
 	for _, line := range []string{
-		"    auto    Recommended. arc-agent chooses the fastest working mode for you.\x1b[K\r\n",
-		"  > direct  Use API calls. Best with an OpenCode Go key; no local agent CLI needed.\x1b[K\r\n",
-		"    agent   Use a local AI CLI app such as OpenCode, Codex, or Claude Code.\x1b[K\r\n",
+		"    auto    Recommended; chooses direct or agent automatically.\x1b[K\r\n",
+		"  > direct  Uses an API key; no local AI CLI required.\x1b[K\r\n",
+		"    agent   Uses OpenCode, Codex, or Claude Code CLI.\x1b[K\r\n",
 	} {
 		if !strings.Contains(got, line) {
 			t.Fatalf("output %q missing selector line %q", got, line)
@@ -186,9 +186,9 @@ func TestInitSelectorDescribesAgentProviderChoicesForFirstTimeUsers(t *testing.T
 
 	got := output.String()
 	for _, line := range []string{
-		"  > opencode  Recommended local CLI provider for most users.\x1b[K\r\n",
-		"    codex     Use Codex CLI installed on this machine.\x1b[K\r\n",
-		"    claude    Use Claude Code CLI installed on this machine.\x1b[K\r\n",
+		"  > opencode  Recommended local CLI for most users.\x1b[K\r\n",
+		"    codex     Uses Codex CLI installed on this machine.\x1b[K\r\n",
+		"    claude    Uses Claude Code CLI installed on this machine.\x1b[K\r\n",
 	} {
 		if !strings.Contains(got, line) {
 			t.Fatalf("output %q missing selector line %q", got, line)
@@ -205,6 +205,62 @@ func TestInitSelectorTreatsCtrlCAsInterrupt(t *testing.T) {
 	if !strings.Contains(err.Error(), "interrupted") {
 		t.Fatalf("error = %v, want interrupted", err)
 	}
+}
+
+func TestInitSelectorRedrawDoesNotLeaveDuplicateLabels(t *testing.T) {
+	previousNoColor := color.NoColor
+	color.NoColor = true
+	t.Cleanup(func() { color.NoColor = previousNoColor })
+
+	var output bytes.Buffer
+	_, err := promptSelector(&output, bufio.NewReader(strings.NewReader("\x1b[B\x1b[B\x1b[A\r")), "Runner", "auto", []string{"auto", "direct", "agent"})
+	if err != nil {
+		t.Fatalf("promptSelector: %v", err)
+	}
+
+	screen := visibleInitSelectorScreen(output.String(), []string{"auto", "direct", "agent"})
+	if got := strings.Count(screen, "Runner"); got != 1 {
+		t.Fatalf("visible selector has %d Runner labels, want 1:\n%s", got, screen)
+	}
+	if !strings.Contains(screen, "  > direct") {
+		t.Fatalf("visible selector %q missing final selected option", screen)
+	}
+}
+
+func TestInitSelectorLinesFitNarrowTerminals(t *testing.T) {
+	for _, test := range []struct {
+		label   string
+		allowed []string
+	}{
+		{label: "Runner", allowed: []string{"auto", "direct", "agent"}},
+		{label: "Agent provider", allowed: []string{"opencode", "codex", "claude"}},
+	} {
+		t.Run(test.label, func(t *testing.T) {
+			optionWidth := maxInitChoiceWidth(test.allowed)
+			for _, option := range test.allowed {
+				line := initSelectorLine(test.label, optionWidth, option, false)
+				if got := len(line); got > 72 {
+					t.Fatalf("%s/%s line width = %d, want <= 72: %q", test.label, option, got, line)
+				}
+			}
+		})
+	}
+}
+
+func visibleInitSelectorScreen(rendered string, allowed []string) string {
+	lines := strings.Split(rendered, "\r\n")
+	count := initSelectorLineCount(allowed)
+	if len(lines) <= count {
+		return rendered
+	}
+	start := len(lines) - count - 1
+	if lines[len(lines)-1] == "" {
+		start = len(lines) - count - 2
+	}
+	if start < 0 {
+		start = 0
+	}
+	return strings.Join(lines[start:len(lines)-1], "\n")
 }
 
 func TestInitCommandFlagsSkipAllPromptsForDirectRunner(t *testing.T) {

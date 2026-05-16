@@ -258,11 +258,7 @@ func renderInitSelector(out io.Writer, label string, selected int, allowed []str
 	}
 	optionWidth := maxInitChoiceWidth(allowed)
 	for i, option := range allowed {
-		prefix := "    "
-		if i == selected {
-			prefix = "  > "
-		}
-		line := fmt.Sprintf("%s%-*s  %s", prefix, optionWidth, option, initChoiceDescription(label, option))
+		line := initSelectorLine(label, optionWidth, option, i == selected)
 		var text string
 		if i == selected {
 			text = initColor("32;1", line)
@@ -281,6 +277,14 @@ func redrawInitSelector(out io.Writer, label string, selected int, allowed []str
 		return err
 	}
 	return renderInitSelector(out, label, selected, allowed)
+}
+
+func initSelectorLine(label string, optionWidth int, option string, selected bool) string {
+	prefix := "    "
+	if selected {
+		prefix = "  > "
+	}
+	return fmt.Sprintf("%s%-*s  %s", prefix, optionWidth, option, initChoiceDescription(label, option))
 }
 
 func initSelectorLineCount(allowed []string) int {
@@ -302,20 +306,20 @@ func initChoiceDescription(label, option string) string {
 	case "Runner":
 		switch option {
 		case "auto":
-			return "Recommended. arc-agent chooses the fastest working mode for you."
+			return "Recommended; chooses direct or agent automatically."
 		case "direct":
-			return "Use API calls. Best with an OpenCode Go key; no local agent CLI needed."
+			return "Uses an API key; no local AI CLI required."
 		case "agent":
-			return "Use a local AI CLI app such as OpenCode, Codex, or Claude Code."
+			return "Uses OpenCode, Codex, or Claude Code CLI."
 		}
 	case "Agent provider":
 		switch option {
 		case "opencode":
-			return "Recommended local CLI provider for most users."
+			return "Recommended local CLI for most users."
 		case "codex":
-			return "Use Codex CLI installed on this machine."
+			return "Uses Codex CLI installed on this machine."
 		case "claude":
-			return "Use Claude Code CLI installed on this machine."
+			return "Uses Claude Code CLI installed on this machine."
 		}
 	}
 	return ""
