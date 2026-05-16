@@ -27,28 +27,14 @@ curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/insta
 
 ## Prerequisites
 
-Core install gives you the `arc-agent` binary. Extra tools depend on which
-runner and output formats you use:
+Core install gives you the `arc-agent` binary. Add only the tools for the path you use:
 
-| Tool | Required for | Notes |
-|---|---|---|
-| Provider CLI: OpenCode, Codex, or Claude Code | `arc-agent new` with the default `--runner agent` | Default provider is OpenCode. Use `arc-agent agent doctor` to check the configured provider. Not needed for `--runner direct` / `--direct`. |
-| OpenCode Go API key | `arc-agent new --direct` | Read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. |
-| [`mmdc` from mermaid-js/mermaid-cli](https://github.com/mermaid-js/mermaid-cli) | Strict Mermaid validation, workflow diagram validation, `render --format svg`, `render --format png`, and higher-fidelity Excalidraw layout | This is the Node `@mermaid-js/mermaid-cli` package, not a Python tool. `validate --no-mermaid` skips only the external Mermaid parser; schema and reference checks still run. |
-| [`excalirender`](https://github.com/JonRC/excalirender) | `render --format excalidraw-png`, `render --format excalidraw-svg`, and `new --render-excalidraw` PNG export | Not needed for `markdown`, `mermaid`, or editable `diagram.excalidraw` output. |
+- Agent runner: OpenCode, Codex, or Claude Code CLI.
+- Direct runner: OpenCode Go API key.
+- Mermaid validation or SVG/PNG render: `mmdc`.
+- Excalidraw PNG/SVG export: `excalirender`.
 
-Install Mermaid CLI when you want strict Mermaid validation or image rendering:
-
-```bash
-npm install -g @mermaid-js/mermaid-cli
-```
-
-Install Excalidraw image export support only when you need PNG/SVG exports from
-`diagram.excalidraw`:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
-```
+See [Usage Guide: Prerequisites](docs/usage.md#prerequisites) for install commands, checks, and per-tool use cases.
 
 ## Quickstart
 
@@ -156,8 +142,7 @@ OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --dire
 arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
 ```
 
-Direct mode writes canonical YAML from strict JSON schema responses, then uses
-the same validation, repair, resume, and render flow.
+Direct mode writes canonical YAML from strict JSON schema responses, then uses the same validation, repair, resume, and render flow. See [Direct Mode](docs/direct-mode.md) for supported OpenCode Go models and notes on Codex/Claude structured-output alternatives.
 
 ## Configuration
 
@@ -367,9 +352,15 @@ exporting rendered diagram images end to end.
 |---|---|---|
 | [docs/usage.md](docs/usage.md) | CLI users | Install checks, generation, resume, validation, rendering, troubleshooting. |
 | [docs/artifacts.md](docs/artifacts.md) | CLI users and library consumers | Workspace files, YAML contracts, validation rules, rendered outputs. |
+| [docs/direct-mode.md](docs/direct-mode.md) | CLI users and contributors | OpenCode Go direct runner behavior, supported models, auth, and Codex/Claude structured-output research. |
+| [docs/agent-sandboxing.md](docs/agent-sandboxing.md) | CLI users and contributors | Provider sandbox behavior, permission profiles, context scope, and temp workspace rationale. |
+| [docs/system-design-command-cookbook.md](docs/system-design-command-cookbook.md) | CLI users and evaluators | Ready-to-run system design prompts for common architecture exercises. |
 | [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
 | [docs/workflow-buildout.md](docs/workflow-buildout.md) | Contributors | Workflow roadmap and design notes. |
 | [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md) | Maintainers | Benchmark prompts, run workflow, and scoring notes. |
+| [docs/internal/system-design-benchmark-comparison.md](docs/internal/system-design-benchmark-comparison.md) | Maintainers | Benchmark rubric, model/workflow rankings, score matrix, and findings. |
+| [docs/internal/system-design-skills-comparison.md](docs/internal/system-design-skills-comparison.md) | Maintainers | Reference skill shortlist, near misses, and takeaways for arc-agent prompt strategy. |
+| [docs/internal/agentic-stage-flexibility-evaluation.md](docs/internal/agentic-stage-flexibility-evaluation.md) | Maintainers | Stage flexibility evaluation notes, run summary, and cross-artifact editing observations. |
 
 ## Shell Completion
 

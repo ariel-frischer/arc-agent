@@ -40,7 +40,7 @@ Invoke these skills while building the workflow:
 | `test-driven-development` | Adding each workflow command, schema, validator, and retry behavior. |
 | `systematic-debugging` | Investigating failed workflow runs, invalid YAML, agent execution errors, or flaky validation. |
 | `software-architecture` | Deciding package boundaries between CLI commands, workflow orchestration, schemas, validation, rendering, and agent integrations. |
-| `beads-workflow` | Creating tracked tasks before multi-step implementation work or larger feature slices. |
+| `beads` | Creating tracked tasks before multi-step implementation work or larger feature slices. |
 | `polish` | Final hygiene after each implemented slice: changelog, docs, tests, lint, format, build. |
 
 Useful local references:

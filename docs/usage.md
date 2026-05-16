@@ -5,6 +5,16 @@ validating, and rendering system design workspaces.
 
 ## Prerequisites
 
+The installer provides only the `arc-agent` binary. Add the dependencies that
+match your runner and output formats:
+
+| Tool | Use case | Install or check | Notes |
+|---|---|---|---|
+| OpenCode, Codex, or Claude Code CLI | Default `arc-agent new` runs with `--runner agent`. | `arc-agent agent doctor` | OpenCode is the default provider. Use `--agent opencode|codex|claude` or config `agent:` to switch. |
+| OpenCode Go API key | `arc-agent new --direct` or `--runner direct`. | Set `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. | Direct mode bypasses provider CLI sessions and writes canonical YAML from strict JSON schema responses. |
+| `mmdc` from Mermaid CLI | Strict Mermaid validation, workflow diagram validation, `render --format svg`, `render --format png`, and higher-fidelity Excalidraw layout. | `npm install -g @mermaid-js/mermaid-cli` | This is the Node `@mermaid-js/mermaid-cli` package. `validate --no-mermaid` skips only the external Mermaid parser. |
+| `excalirender` | `render --format excalidraw-png`, `render --format excalidraw-svg`, and `new --render-excalidraw` PNG export. | `curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh \| sh` | Not needed for `markdown`, `mermaid`, or editable `diagram.excalidraw` output. |
+
 `arc-agent new` uses the `agent` runner by default, which shells out to a
 provider CLI in non-interactive mode. The default provider is OpenCode:
 
@@ -52,6 +62,8 @@ fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
 `~/.config/arc-agent/secrets.yaml`. If none is found during a direct run,
 `arc-agent` prompts for the key, saves it as `opencode_go_api_key` in the
 separate `secrets.yaml` file, and reports where it was saved.
+See [Direct Mode](direct-mode.md) for supported OpenCode Go model ids and notes
+on Codex/Claude structured-output alternatives.
 
 Workflow generation maps permission profiles onto provider flags. With the
 default `agent_context_scope: workspace`, provider CLI runs execute from an

@@ -1,0 +1,224 @@
+# Direct Mode
+
+`arc-agent new --direct` bypasses provider CLI sessions and sends each workflow
+stage prompt to the OpenCode Go structured-output API. It is useful when you want
+schema-first artifact generation without a coding-agent tool loop.
+
+Direct mode is intentionally different from `--runner agent`:
+
+- It makes one HTTP request per stage to OpenCode Go.
+- It sends `response_format: { "type": "json_schema", ... }`.
+- It decodes the returned JSON into arc-agent artifact structs.
+- It writes canonical YAML and then runs the same local validation, repair,
+  resume, and render flow used by agent mode.
+
+The implementation lives in
+[`internal/workflow/direct_runner.go`](../internal/workflow/direct_runner.go).
+
+## Usage
+
+```bash
+OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
+arc-agent new "Design a chat system" --runner direct --model kimi-k2.6
+```
+
+`--direct` is shorthand for `--runner direct`. When no model is configured,
+direct mode defaults to `kimi-k2.6`.
+
+## Authentication
+
+Direct mode requires an OpenCode Go API key. The key is loaded in this order:
+
+1. Explicit runner option, when set internally.
+2. `OPENCODE_GO_API_KEY`
+3. `OPENCODE_ZEN_API_KEY`
+4. `OPENCODE_API_KEY`
+5. `.env` in the workspace or current directory
+6. `opencode_go_api_key` in `~/.config/arc-agent/secrets.yaml`
+
+If no key is found during an interactive direct run, arc-agent can prompt once
+and save the key to `secrets.yaml`.
+
+OpenCode Go is a beta subscription service. OpenCode's docs describe the setup
+flow as: sign in to OpenCode Zen, subscribe to Go, copy the API key, connect it
+in the OpenCode TUI, and use `/models` to inspect available models. See
+[OpenCode Go](https://dev.opencode.ai/docs/go/).
+
+## Supported Models
+
+arc-agent direct mode currently posts to:
+
+```text
+https://opencode.ai/zen/go/v1/chat/completions
+```
+
+Use model ids from the OpenCode Go endpoint table that are documented for that
+OpenAI-compatible `chat/completions` endpoint:
+
+| Model | Direct model id |
+|---|---|
+| GLM-5.1 | `glm-5.1` |
+| GLM-5 | `glm-5` |
+| Kimi K2.5 | `kimi-k2.5` |
+| Kimi K2.6 | `kimi-k2.6` |
+| DeepSeek V4 Pro | `deepseek-v4-pro` |
+| DeepSeek V4 Flash | `deepseek-v4-flash` |
+| MiMo-V2.5 | `mimo-v2.5` |
+| MiMo-V2.5-Pro | `mimo-v2.5-pro` |
+| Qwen3.6 Plus | `qwen3.6-plus` |
+| Qwen3.5 Plus | `qwen3.5-plus` |
+
+The OpenCode config form prefixes these with `opencode-go/`, for example
+`opencode-go/kimi-k2.6`. arc-agent strips that prefix before sending direct API
+requests, so both of these work:
+
+```bash
+arc-agent new "Design search" --direct --model kimi-k2.6
+arc-agent new "Design search" --direct --model opencode-go/kimi-k2.6
+```
+
+OpenCode also exposes `https://opencode.ai/zen/go/v1/models`. As of
+May 16, 2026, that endpoint returns additional ids such as `minimax-m2.7`,
+`minimax-m2.5`, `mimo-v2-pro`, `mimo-v2-omni`, and `hy3-preview`. Treat those
+as not supported by arc-agent direct mode until they are documented for
+`/v1/chat/completions` or arc-agent grows provider-specific endpoint routing.
+OpenCode's public endpoint table currently maps MiniMax models to
+`/v1/messages`, not `/v1/chat/completions`.
+
+## Structured Output Behavior
+
+Direct mode relies on API-level JSON schema output. This is stronger than asking
+an agent CLI to write YAML because the model is constrained before the response
+is parsed. The local CLI still validates every artifact afterward; direct mode
+does not trust the provider response blindly.
+
+OpenAI's structured-output docs are a useful reference for the pattern: JSON
+schema response formats are intended for cases where the model's final response
+must match a schema, while function calling is the better fit when the model is
+calling tools. See
+[Structured model outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+
+This distinction matters for arc-agent:
+
+- `--runner direct` is schema-first and does not give the model tools.
+- `--runner agent` gives a provider CLI a coding-agent loop and asks it to write
+  an artifact file, then arc-agent validates it.
+
+## Codex Structured Output Research
+
+Codex now has CLI-level structured output:
+
+```bash
+codex exec "Extract project metadata" \
+  --output-schema ./schema.json \
+  -o ./project-metadata.json
+```
+
+OpenAI documents `codex exec --output-schema` as a way to request a final
+response matching a JSON Schema, and `codex exec --json` as a JSONL event stream
+for automation. See
+[Codex non-interactive mode](https://developers.openai.com/codex/noninteractive.md).
+
+Authentication is also CLI-scoped:
+
+- `codex exec` reuses saved CLI authentication by default.
+- API key auth is the recommended automation path.
+- ChatGPT-managed auth can be used in trusted CI by preserving Codex's auth
+  cache.
+- Enterprise Codex access tokens are for trusted non-interactive Codex local
+  workflows, not general OpenAI API calls.
+
+OpenAI's auth docs explicitly say general OpenAI API calls should continue to
+use Platform API keys. See
+[Codex authentication](https://developers.openai.com/codex/auth.md).
+
+Practical conclusion: a Codex schema runner is possible by wrapping
+`codex exec --output-schema`, including with saved ChatGPT/Codex CLI auth. That
+would still be an agent CLI runner, not the current direct HTTP runner. I did
+not find a supported contract for taking Codex ChatGPT OAuth credentials and
+using them as bearer auth for arbitrary OpenAI Responses or Chat Completions API
+requests from arc-agent.
+
+Put differently: OpenAI structured outputs are available through the OpenAI API,
+but that path uses Platform API keys and Platform billing. Codex subscription
+auth can produce structured output through `codex exec --output-schema`, but it
+is not documented as a general-purpose API credential. Do not build arc-agent
+around scraping or reusing `~/.codex/auth.json` tokens for raw API requests; use
+the Codex CLI when you want Codex subscription auth, and use Platform API keys
+when you want direct OpenAI API calls.
+
+There is also a known Codex CLI caveat: `--output-schema` can shape intermediate
+agent messages as well as the final result in JSONL mode. If arc-agent adds a
+Codex structured runner, it should consume the explicit final output file from
+`-o` rather than the first schema-looking event in `--json`.
+
+Local smoke tests with `codex-cli 0.130.0` showed:
+
+- A self-contained `01-requirements.yaml` prompt produced one final agent
+  message, no command execution, and converted cleanly to YAML that passed
+  `arc-agent validate`.
+- A prompt that asked Codex to inspect
+  `pkg/arcagent/testdata/valid/bitly/01-requirements.yaml` used the normal
+  agent loop: it read local files with a shell command and emitted multiple
+  schema-shaped intermediate messages before the final output file. The final
+  `-o` output still validated after writing it as canonical
+  `01-requirements.yaml`.
+- A self-contained `03-api.yaml` prompt also ran in one turn and validated, but
+  only after the JSON Schema encoded arc-agent's enum constraints. A looser
+  schema accepted `interface_style` prose that our local validator rejected.
+
+The schema format is stricter than ordinary Go `omitempty` structs. Optional
+fields in nested objects should be represented as required nullable properties,
+otherwise the OpenAI schema validator can reject the request before generation.
+
+## Claude Structured Output Research
+
+Claude has two relevant structured-output paths.
+
+The Claude Agent SDK supports JSON Schema structured output via `outputFormat`
+in TypeScript and `output_format` in Python. The SDK validates the output and
+re-prompts on mismatch until the retry limit is reached. See
+[Get structured output from agents](https://code.claude.com/docs/en/agent-sdk/structured-outputs.md).
+
+The Claude CLI also supports schema output in non-interactive mode:
+
+```bash
+claude -p "Extract the main function names from auth.py" \
+  --output-format json \
+  --json-schema '{"type":"object","properties":{"functions":{"type":"array","items":{"type":"string"}}},"required":["functions"]}'
+```
+
+The JSON response includes the structured data in `structured_output`. See
+[Run Claude Code programmatically](https://code.claude.com/docs/en/headless.md).
+
+Claude authentication can be subscription OAuth-backed for CLI and Agent SDK
+usage. Claude's docs include `CLAUDE_CODE_OAUTH_TOKEN` for scripts where browser
+login is not available, plus `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and
+`apiKeyHelper` for other credential paths. See
+[Claude Code authentication](https://code.claude.com/docs/en/authentication.md).
+
+Practical conclusion: a Claude structured runner is possible by wrapping
+`claude -p --output-format json --json-schema ...` or by using the Claude Agent
+SDK. That can use Claude Code's supported CLI/SDK auth flows, including
+subscription OAuth tokens. It is not the same as a provider-agnostic direct HTTP
+schema request, and `--bare` mode explicitly skips OAuth and keychain reads.
+
+## Recommended arc-agent Direction
+
+Keep the existing OpenCode Go direct runner as the simple HTTP structured-output
+path.
+
+If adding more structured runners, model them separately:
+
+| Candidate | Feasible? | Shape | Main caveat |
+|---|---|---|---|
+| Codex CLI structured runner | Yes | `codex exec --output-schema` | CLI agent loop, final-output parsing, auth is Codex-scoped. |
+| Claude CLI structured runner | Yes | `claude -p --output-format json --json-schema` | CLI agent loop, JSON envelope parsing, OAuth unavailable in `--bare`. |
+| Claude Agent SDK runner | Yes | SDK `outputFormat` / `output_format` | New SDK dependency and runtime integration. |
+| Codex OAuth as raw OpenAI API bearer | Not supported by public docs | Direct HTTP | Codex auth tokens are for Codex workflows, not general API calls. |
+| Claude Code OAuth as raw Anthropic API bearer | Not supported as a stable public contract | Direct HTTP | Official docs support OAuth through Claude Code CLI/SDK, not arbitrary Messages API calls. |
+
+For arc-agent's current artifact generation, a provider-specific structured CLI
+runner may be more valuable than trying to reuse private OAuth tokens in raw API
+calls. It preserves supported auth behavior while still producing schema-shaped
+final output.

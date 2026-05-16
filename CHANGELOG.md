@@ -47,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct OpenCode Go runs can now persist a pasted API key to ~/.config/arc-agent/secrets.yaml and reuse it when env/.env keys are absent.
 - Agent Skills SKILL.md with arc-agent workflow, validation, rendering, runner, and config guidance.
 - GitHub-style curl installer and npx skills install commands for the future public arc-agent mirror.
+- Direct mode documentation covering supported OpenCode Go models, auth behavior, and Codex/Claude structured-output research.
 
 ### Fixed
 
@@ -87,6 +88,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Added prompt contract regression tests for workflow stage and repair prompts.
 - Validation reports now include artifact path, field, expected shape, and repair hint diagnostics for schema and cross-reference failures.
 - Add fake-agent golden integration coverage for arc-agent new workflow runs.
+- Document empirical Codex --output-schema behavior for one-turn generation, agentic inspection runs, and strict schema constraints.
+- Clarify that Codex subscription auth supports structured output through Codex CLI workflows, not raw OpenAI API structured-output calls.
 - Workflow manifests and dry-run output now record provider command metadata.
 - Release automation now validates changelog sync, semver tags, quality gates, and GoReleaser dry-runs before tag publishing.
 - Document arc-agent's staged YAML workflow advantages in the README.
@@ -98,10 +101,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct runner requests now use a longer default HTTP timeout for large structured-output stages.
 - Successful workflow summaries now use an uppercase SUMMARY header.
 - Restructure README to match the base-cli install, quickstart, features, usage, skill, and development flow.
-- Clarify README prerequisites for provider CLIs, direct mode API keys, Mermaid CLI validation/rendering, and excalirender image export.
+- Keep README prerequisites concise and move detailed per-tool use cases to the usage guide.
 - Agent CLI workflows now default to permissive workspace-scoped runs: provider sessions execute from isolated --out workspace copies, Codex keeps workspace-write sandbox with non-interactive/network config, OpenCode denies external directories, and Claude bypass mode is used only inside the isolated workspace.
 - Claude provider runs now pass per-run sandbox settings for workspace-scoped non-interactive execution, aligning arc-agent's Claude automation with Claude Code's settings-based sandbox model.
 - Diagram prompts now rely on the parent arc-agent process for Mermaid validation/rendering instead of asking providers to install or discover mmdc inside the sandbox.
+- Expanded the README docs index with sandboxing, cookbook, benchmark, skills comparison, and stage flexibility references.
 
 ## [0.0.1] - 2026-01-01
 

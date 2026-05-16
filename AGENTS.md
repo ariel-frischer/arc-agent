@@ -149,7 +149,7 @@ syntax where applicable.
 - Create or update a dedicated bead for standalone or substantial units of work.
   Do not create beads for small in-session followups such as one-line doc
   corrections, wording tweaks, formatting fixes, or direct adjustments to work
-  already underway. Use the `beads-cli` skill for bd command details when a bead
+  already underway. Use the `beads` skill for bd command details when a bead
   is warranted, and keep that bead updated through claim, progress, and close.
 - For substantial implementation work, add acceptance criteria and relevant
   context as bead comments before editing code.
