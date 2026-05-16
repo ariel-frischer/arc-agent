@@ -279,6 +279,9 @@ func Run(ctx context.Context, plan PlanResult, opts RunOptions) (err error) {
 	if err := savePlanManifest(plan, manifest); err != nil {
 		return err
 	}
+	if _, err := fmt.Fprintf(out, "workspace: %s\n", plan.Workspace); err != nil {
+		return err
+	}
 	if err := printResumeDecision(out, decision); err != nil {
 		return err
 	}

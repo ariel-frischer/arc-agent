@@ -82,6 +82,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - arc-agent init selector descriptions now stay on single autospec-style rows to avoid terminal wrapping and duplicated labels during redraws.
 - arc-agent init selectors now accept Enter immediately in raw mode and keep the terminal cursor on the selected indicator during navigation.
 - arc-agent init selectors now move the cursor below the menu before continuing to the next prompt, preventing overlap after selection.
+- arc-agent new now prints the workspace path before the initial resume decision.
+- agent run --agent now ignores stale configured provider commands and models so switching to Codex or Claude does not inherit OpenCode init defaults.
 
 ### Changed
 
