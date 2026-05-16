@@ -96,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct runner requests now use a longer default HTTP timeout for large structured-output stages.
 - Successful workflow summaries now use an uppercase SUMMARY header.
 - Restructure README to match the base-cli install, quickstart, features, usage, skill, and development flow.
+- Clarify README prerequisites for provider CLIs, direct mode API keys, Mermaid CLI validation/rendering, and excalirender image export.
 
 ## [0.0.1] - 2026-01-01
 

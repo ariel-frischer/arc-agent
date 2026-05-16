@@ -25,10 +25,29 @@ failures, and renders reviewable Markdown and Mermaid diagrams.
 curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/install.sh | sh
 ```
 
-Mermaid syntax validation requires `mmdc` from Mermaid CLI:
+## Prerequisites
+
+Core install gives you the `arc-agent` binary. Extra tools depend on which
+runner and output formats you use:
+
+| Tool | Required for | Notes |
+|---|---|---|
+| Provider CLI: OpenCode, Codex, or Claude Code | `arc-agent new` with the default `--runner agent` | Default provider is OpenCode. Use `arc-agent agent doctor` to check the configured provider. Not needed for `--runner direct` / `--direct`. |
+| OpenCode Go API key | `arc-agent new --direct` | Read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. |
+| [`mmdc` from mermaid-js/mermaid-cli](https://github.com/mermaid-js/mermaid-cli) | Strict Mermaid validation, workflow diagram validation, `render --format svg`, `render --format png`, and higher-fidelity Excalidraw layout | This is the Node `@mermaid-js/mermaid-cli` package, not a Python tool. `validate --no-mermaid` skips only the external Mermaid parser; schema and reference checks still run. |
+| [`excalirender`](https://github.com/JonRC/excalirender) | `render --format excalidraw-png`, `render --format excalidraw-svg`, and `new --render-excalidraw` PNG export | Not needed for `markdown`, `mermaid`, or editable `diagram.excalidraw` output. |
+
+Install Mermaid CLI when you want strict Mermaid validation or image rendering:
 
 ```bash
 npm install -g @mermaid-js/mermaid-cli
+```
+
+Install Excalidraw image export support only when you need PNG/SVG exports from
+`diagram.excalidraw`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
 ```
 
 ## Quickstart
@@ -212,18 +231,12 @@ Rendering formats:
 |---|---|
 | `markdown` | `DESIGN.md` |
 | `mermaid` | `diagram.mmd` |
-| `svg` | `diagram.svg` rendered with `mmdc` |
-| `png` | `diagram.png` rendered with `mmdc` |
+| `svg` | `diagram.svg` rendered with `mmdc` from mermaid-js/mermaid-cli |
+| `png` | `diagram.png` rendered with `mmdc` from mermaid-js/mermaid-cli |
 | `excalidraw` | `diagram.excalidraw` |
 | `excalidraw-png` | `diagram.excalidraw.png` exported with `excalirender` |
 | `excalidraw-svg` | `diagram.excalidraw.svg` exported with `excalirender` |
 | `all` | `markdown` and `mermaid` |
-
-Install `excalirender` when exporting Excalidraw images:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
-```
 
 ## AI Agent Skill
 
