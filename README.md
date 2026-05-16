@@ -10,10 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Platform: macOS + Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue)
 
-`arc-agent` is a Go CLI and library for generating architecture artifacts from
-system design prompts. It runs each design stage through a non-interactive agent
-session or direct structured-output runner, validates the output, repairs
-failures, and renders reviewable Markdown and Mermaid diagrams.
+`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage through a non-interactive agent session or direct structured-output runner, validates the output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
 
 </div>
 
@@ -36,16 +33,13 @@ Core install gives you the `arc-agent` binary. Add only the tools for the path y
 
 See [Usage Guide: Prerequisites](docs/usage.md#prerequisites) for install commands, checks, and per-tool use cases.
 
-Run first-time setup to choose a recommended runner, configure the fallback
-agent, save an OpenCode Go key for direct mode when selected, and check local
-dependencies:
+Run first-time setup to choose a recommended runner, configure the fallback agent, save an OpenCode Go key for direct mode when selected, and check local dependencies:
 
 ```bash
 arc-agent init
 ```
 
-`arc-agent init` uses keyboard selectors in interactive terminals. Automation
-can skip prompts with flags, for example:
+`arc-agent init` uses keyboard selectors in interactive terminals. Automation can skip prompts with flags, for example:
 
 ```bash
 arc-agent init --runner direct --agent opencode --model opencode-go/kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
@@ -63,8 +57,7 @@ npx skills add ariel-frischer/arc-agent
 
 > "Use the arc-agent skill to design a URL shortener like Bitly under designs/bitly"
 
-Your agent will choose the runner, validate the workspace, and render the
-reviewable outputs.
+Your agent will choose the runner, validate the workspace, and render the reviewable outputs.
 
 **Or run it directly:**
 
@@ -75,8 +68,7 @@ arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
 ```
 
-Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`,
-and `DESIGN.md`.
+Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`, and `DESIGN.md`.
 
 ## Features
 
@@ -123,30 +115,19 @@ arc-agent version                Show version info
 arc-agent completion <shell>     Shell completion: bash|zsh|fish|powershell
 ```
 
-By default, `arc-agent new` uses `--runner auto`. Auto selects the direct
-OpenCode Go structured-output runner when an API key is available and the
-effective model supports strict `response_format: json_schema` output. With no
-configured model, auto uses direct model `opencode-go/kimi-k2.6`. If no key is available,
-or the selected model is not supported by direct mode, auto falls back to the
-agent runner.
+By default, `arc-agent new` uses `--runner auto`. Auto selects the direct OpenCode Go structured-output runner when an API key is available and the effective model supports strict `response_format: json_schema` output. With no configured model, auto uses direct model `opencode-go/kimi-k2.6`. If no key is available, or the selected model is not supported by direct mode, auto falls back to the agent runner.
 
-The agent runner uses OpenCode in non-interactive run mode unless configured
-otherwise:
+The agent runner uses OpenCode in non-interactive run mode unless configured otherwise:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-Codex uses `codex exec --json`. Claude Code uses
-`claude -p --output-format stream-json --verbose`. Agent workflows default to
-full bash/web permissions inside an isolated temp copy of the selected `--out`
-workspace, so provider context is limited to the generated design directory
-before the current stage artifact is copied back.
+Codex uses `codex exec --json`. Claude Code uses `claude -p --output-format stream-json --verbose`. Agent workflows default to full bash/web permissions inside an isolated temp copy of the selected `--out` workspace, so provider context is limited to the generated design directory before the current stage artifact is copied back.
 
 ### Agent sandbox defaults
 
-With the default `agent_context_scope: workspace`, every agent runs against a
-temporary copy of `--out`; only the expected stage artifact is copied back.
+With the default `agent_context_scope: workspace`, every agent runs against a temporary copy of `--out`; only the expected stage artifact is copied back.
 
 | Agent | Sandbox behavior |
 |---|---|
@@ -154,13 +135,9 @@ temporary copy of `--out`; only the expected stage artifact is copied back.
 | Codex | Uses `-C <isolated-out> --sandbox workspace-write --skip-git-repo-check --ephemeral` with non-interactive approval config and sandbox network enabled when web is allowed. |
 | Claude Code | Uses `--permission-mode bypassPermissions`, per-run sandbox `--settings`, `--setting-sources project,local`, strict empty MCP config, disabled slash commands, a small built-in tool list, and `--no-session-persistence` inside the isolated workspace. Claude sandboxing requires macOS Seatbelt or Linux/WSL2 `bubblewrap` + `socat`. |
 
-Use `--agent-context-scope cwd` only when the provider should see the caller
-repository. The isolated workspace includes a workspace-local `arc-agent`
-helper on `PATH` so agents can validate artifacts without reading the caller
-repo. See [Agent Sandboxing](docs/agent-sandboxing.md) for details.
+Use `--agent-context-scope cwd` only when the provider should see the caller repository. The isolated workspace includes a workspace-local `arc-agent` helper on `PATH` so agents can validate artifacts without reading the caller repo. See [Agent Sandboxing](docs/agent-sandboxing.md) for details.
 
-Direct mode bypasses provider CLI sessions and calls OpenCode Go's
-structured-output API:
+Direct mode bypasses provider CLI sessions and calls OpenCode Go's structured-output API:
 
 ```bash
 arc-agent config set opencode_go_api_key ...
@@ -171,13 +148,9 @@ Direct mode writes canonical YAML from strict JSON schema responses, then uses t
 
 ## Configuration
 
-User-level defaults live at `~/.config/arc-agent/config.yaml`. Override the
-config path with `ARC_AGENT_CONFIG` or `--config`.
+User-level defaults live at `~/.config/arc-agent/config.yaml`. Override the config path with `ARC_AGENT_CONFIG` or `--config`.
 
-Use `arc-agent config set <key> <value>`, `arc-agent config get <key>`,
-`arc-agent config toggle <bool-key>`, and `arc-agent config keys` for common
-user-level settings. `opencode_go_api_key` is stored separately in
-`~/.config/arc-agent/secrets.yaml`.
+Use `arc-agent config set <key> <value>`, `arc-agent config get <key>`, `arc-agent config toggle <bool-key>`, and `arc-agent config keys` for common user-level settings. `opencode_go_api_key` is stored separately in `~/.config/arc-agent/secrets.yaml`.
 
 ```yaml
 runner: auto
@@ -204,16 +177,9 @@ excalidraw_theme: light
 new_render_excalidraw: false
 ```
 
-CLI flags override config and environment values. Common environment overrides
-include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`,
-`ARC_AGENT_TIMEOUT`, `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`,
-`ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and
-`ARC_AGENT_WEB`.
+CLI flags override config and environment values. Common environment overrides include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`, `ARC_AGENT_TIMEOUT`, `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and `ARC_AGENT_WEB`.
 
-Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`,
-`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`. If no key is found
-during a direct run, arc-agent prompts once and saves the pasted key to
-`secrets.yaml`.
+Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`. If no key is found during a direct run, arc-agent prompts once and saves the pasted key to `secrets.yaml`.
 
 ## Examples
 
@@ -277,9 +243,7 @@ Rendering formats:
 
 ## AI Agent Skill
 
-arc-agent ships a [SKILL.md](.skills/default/SKILL.md) following the
-[Agent Skills open standard](https://agentskills.io). Install it so your coding
-agent knows all commands and options.
+arc-agent ships a [SKILL.md](.skills/default/SKILL.md) following the [Agent Skills open standard](https://agentskills.io). Install it so your coding agent knows all commands and options.
 
 **Quick install with [`skills`](https://skills.sh) CLI** (by Vercel Labs):
 
@@ -375,10 +339,7 @@ make format         # Format code
 make benchmark      # Evaluate fixed benchmark outputs
 ```
 
-CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry
-run on GitLab. The pipeline does not install optional render tools such as
-`mmdc` or `excalirender`; install them locally when validating Mermaid syntax or
-exporting rendered diagram images end to end.
+CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry run on GitLab. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
 
 ## More Docs
 
