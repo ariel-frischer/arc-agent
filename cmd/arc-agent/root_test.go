@@ -8,6 +8,7 @@ func TestRootCommandIncludesWorkflowAndAgentCommands(t *testing.T) {
 	}{
 		"agent doctor": {args: []string{"agent", "doctor"}},
 		"agent run":    {args: []string{"agent", "run"}},
+		"init":         {args: []string{"init"}},
 		"new":          {args: []string{"new"}},
 		"validate":     {args: []string{"validate"}},
 		"render":       {args: []string{"render"}},

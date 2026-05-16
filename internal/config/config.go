@@ -87,6 +87,7 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
+	Runner                  string            `yaml:"runner,omitempty"`
 	Agent                   string            `yaml:"agent,omitempty"`
 	AgentPreset             string            `yaml:"agent_preset,omitempty"`
 	AgentCommand            string            `yaml:"agent_command,omitempty"`
@@ -123,6 +124,7 @@ type Secrets struct {
 }
 
 type configYAML struct {
+	Runner                  string            `yaml:"runner,omitempty"`
 	Agent                   string            `yaml:"agent,omitempty"`
 	AgentPreset             string            `yaml:"agent_preset,omitempty"`
 	AgentCommand            string            `yaml:"agent_command,omitempty"`
@@ -153,6 +155,7 @@ type configYAML struct {
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
+		Runner:                  c.Runner,
 		Agent:                   c.Agent,
 		AgentPreset:             c.AgentPreset,
 		AgentCommand:            c.AgentCommand,
@@ -191,6 +194,7 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 		return err
 	}
 
+	c.Runner = raw.Runner
 	c.Agent = raw.Agent
 	c.AgentPreset = raw.AgentPreset
 	c.AgentCommand = raw.AgentCommand

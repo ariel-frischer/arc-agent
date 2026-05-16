@@ -288,7 +288,7 @@ func resetNewOptions() {
 }
 
 func selectedNewRunnerAndModel(cmd *cobra.Command, cfg *config.Config, output string) (string, string, string, error) {
-	runner, explicitRunner, err := selectedNewRunner(cmd)
+	runner, explicitRunner, err := selectedNewRunner(cmd, cfg)
 	if err != nil {
 		return "", "", "", err
 	}
@@ -330,7 +330,7 @@ func selectedNewRunnerAndModel(cmd *cobra.Command, cfg *config.Config, output st
 	}
 }
 
-func selectedNewRunner(cmd *cobra.Command) (string, bool, error) {
+func selectedNewRunner(cmd *cobra.Command, cfg *config.Config) (string, bool, error) {
 	direct := commandFlagChanged(cmd, "direct") && newOptions.direct
 	agentic := commandFlagChanged(cmd, "agentic") && newOptions.agentic
 	runnerChanged := commandFlagChanged(cmd, "runner")
@@ -351,6 +351,9 @@ func selectedNewRunner(cmd *cobra.Command) (string, bool, error) {
 	}
 	if runnerChanged {
 		return newOptions.runner, true, nil
+	}
+	if cfg != nil && strings.TrimSpace(cfg.Runner) != "" {
+		return strings.TrimSpace(cfg.Runner), false, nil
 	}
 	return "auto", false, nil
 }

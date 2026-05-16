@@ -1,0 +1,126 @@
+package main
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/fatih/color"
+	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
+)
+
+func TestInitCommandWritesRecommendedDefaultsWithYes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	resetInitOptions()
+	initOptions.yes = true
+
+	if err := runInit(cmd, nil); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("loading config: %v", err)
+	}
+	if cfg.Runner != "auto" {
+		t.Fatalf("runner = %q, want auto", cfg.Runner)
+	}
+	if cfg.Agent != "opencode" {
+		t.Fatalf("agent = %q, want opencode", cfg.Agent)
+	}
+	if cfg.Model != "kimi-k2.6" {
+		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	}
+	if !strings.Contains(output.String(), "Ready") {
+		t.Fatalf("output %q missing Ready section", output.String())
+	}
+}
+
+func TestInitCommandPromptsForOpenCodeGoAPIKeyWhenDirectSelected(t *testing.T) {
+	configDir := t.TempDir()
+	path := filepath.Join(configDir, "custom-config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader("direct\n\nopencode-go-key\n"))
+	resetInitOptions()
+
+	if err := runInit(cmd, nil); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("loading config: %v", err)
+	}
+	if cfg.Runner != "direct" {
+		t.Fatalf("runner = %q, want direct", cfg.Runner)
+	}
+	if cfg.Model != "kimi-k2.6" {
+		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	}
+	secrets, err := config.LoadSecrets(filepath.Join(configDir, "arc-agent", "secrets.yaml"))
+	if err != nil {
+		t.Fatalf("loading secrets: %v", err)
+	}
+	if secrets.OpenCodeGoAPIKey != "opencode-go-key" {
+		t.Fatalf("OpenCodeGoAPIKey = %q, want saved key", secrets.OpenCodeGoAPIKey)
+	}
+	if !strings.Contains(output.String(), "Paste OpenCode Go API key") {
+		t.Fatalf("output %q missing API key prompt", output.String())
+	}
+}
+
+func TestInitCommandUsesColorForHumanStatus(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	previous := color.NoColor
+	color.NoColor = false
+	t.Cleanup(func() { color.NoColor = previous })
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	resetInitOptions()
+	initOptions.yes = true
+
+	if err := runInit(cmd, nil); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if !strings.Contains(output.String(), "\x1b[") {
+		t.Fatalf("output %q missing ANSI color", output.String())
+	}
+}
+
+func TestNewCommandUsesConfiguredRunner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+	if err := config.Save(&config.Config{Runner: "direct", Model: "kimi-k2.6"}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+
+	resetNewOptions()
+	var output bytes.Buffer
+	cmd := newCmd
+	cmd.SetOut(&output)
+	cmd.SetArgs([]string{"Design search", "--dry-run"})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatalf("new dry-run: %v", err)
+	}
+	if !strings.Contains(output.String(), "runner: direct") {
+		t.Fatalf("output %q missing configured direct runner", output.String())
+	}
+}

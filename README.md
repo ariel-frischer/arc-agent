@@ -147,8 +147,8 @@ Direct mode bypasses provider CLI sessions and calls OpenCode Go's
 structured-output API:
 
 ```bash
-OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
+arc-agent config set opencode_go_api_key ...
+arc-agent new "Design a URL shortener like Bitly" --direct
 ```
 
 Direct mode writes canonical YAML from strict JSON schema responses, then uses the same validation, repair, resume, and render flow. See [Direct Mode](docs/direct-mode.md) for supported OpenCode Go models and notes on Codex/Claude structured-output alternatives.
@@ -157,6 +157,11 @@ Direct mode writes canonical YAML from strict JSON schema responses, then uses t
 
 User-level defaults live at `~/.config/arc-agent/config.yaml`. Override the
 config path with `ARC_AGENT_CONFIG` or `--config`.
+
+Use `arc-agent config set <key> <value>`, `arc-agent config get <key>`,
+`arc-agent config toggle <bool-key>`, and `arc-agent config keys` for common
+user-level settings. `opencode_go_api_key` is stored separately in
+`~/.config/arc-agent/secrets.yaml`.
 
 ```yaml
 agent: opencode
@@ -188,10 +193,10 @@ include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`,
 `ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and
 `ARC_AGENT_WEB`.
 
-Direct mode reads the API key from `OPENCODE_GO_API_KEY`,
-`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or
-`~/.config/arc-agent/secrets.yaml`. If no key is found during a direct run,
-arc-agent prompts once and saves the pasted key to `secrets.yaml`.
+Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`,
+`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`. If no key is found
+during a direct run, arc-agent prompts once and saves the pasted key to
+`secrets.yaml`.
 
 ## Examples
 

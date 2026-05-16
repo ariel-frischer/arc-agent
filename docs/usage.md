@@ -11,7 +11,7 @@ match your runner and output formats:
 | Tool | Use case | Install or check | Notes |
 |---|---|---|---|
 | OpenCode, Codex, or Claude Code CLI | `arc-agent new` auto-fallbacks to `--runner agent`; `--agentic` forces it. | `arc-agent agent doctor` | OpenCode is the default provider. Use `--agent opencode|codex|claude` or config `agent:` to switch. |
-| OpenCode Go API key | Default `arc-agent new` uses direct mode when the key and model support strict schemas; `--direct` or `--runner direct` forces it. | Set `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. | Direct mode bypasses provider CLI sessions and writes canonical YAML from strict JSON schema responses. |
+| OpenCode Go API key | Default `arc-agent new` uses direct mode when the key and model support strict schemas; `--direct` or `--runner direct` forces it. | `arc-agent config set opencode_go_api_key ...`, paste when prompted on first direct run, or set `OPENCODE_GO_API_KEY`. | Direct mode bypasses provider CLI sessions and writes canonical YAML from strict JSON schema responses. |
 | `mmdc` from Mermaid CLI | Strict Mermaid validation, workflow diagram validation, `render --format svg`, `render --format png`, and higher-fidelity Excalidraw layout. | `npm install -g @mermaid-js/mermaid-cli` | This is the Node `@mermaid-js/mermaid-cli` package. `validate --no-mermaid` skips only the external Mermaid parser. |
 | `excalirender` | `render --format excalidraw-png`, `render --format excalidraw-svg`, and `new --render-excalidraw` PNG export. | `curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh \| sh` | Not needed for `markdown`, `mermaid`, or editable `diagram.excalidraw` output. |
 
@@ -54,8 +54,8 @@ Use `--runner direct` or `--direct` to bypass provider CLI sessions and call
 OpenCode Go's structured-output API for each generated stage:
 
 ```bash
-OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
+arc-agent config set opencode_go_api_key ...
+arc-agent new "Design a URL shortener like Bitly" --direct
 ```
 
 Direct mode sends the same stage prompts with a JSON schema response format,
@@ -65,12 +65,11 @@ agent runner. It currently supports OpenCode Go chat-completions models known to
 honor strict schema output. Prefer the default `kimi-k2.6`; use `--runner auto`
 for agent fallback, or force `--runner agent`/`--agentic` for models that reject
 `response_format` or do not reliably fill required fields. Explicit direct mode
-fails before stage execution when the selected model is unsupported. The API key
-is loaded from `OPENCODE_GO_API_KEY`,
-`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or
-`~/.config/arc-agent/secrets.yaml`. If none is found during a direct run,
-`arc-agent` prompts for the key, saves it as `opencode_go_api_key` in the
-separate `secrets.yaml` file, and reports where it was saved.
+fails before stage execution when the selected model is unsupported. If no API
+key is configured during a direct run, `arc-agent` prompts for the key, saves it
+as `opencode_go_api_key` in `~/.config/arc-agent/secrets.yaml`, and reports
+where it was saved. Environment variables such as `OPENCODE_GO_API_KEY` still
+work for one-off or CI runs.
 See [Direct Mode](direct-mode.md) for supported OpenCode Go model ids and notes
 on Codex/Claude structured-output alternatives.
 

@@ -18,12 +18,12 @@ The implementation lives in
 ## Usage
 
 ```bash
-OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a chat system" --runner direct --model kimi-k2.6
+arc-agent new "Design a URL shortener like Bitly" --direct
 ```
 
-`--direct` is shorthand for `--runner direct`. When no model is configured,
-direct mode defaults to `kimi-k2.6`.
+If arc-agent does not already have an OpenCode Go API key, it prompts for one
+and saves it for future runs. `--direct` is shorthand for `--runner direct`.
+When no model is configured, direct mode defaults to `kimi-k2.6`.
 
 `arc-agent new` defaults to `--runner auto`, which selects direct mode when an
 OpenCode Go API key is available and the effective model supports strict JSON
@@ -34,17 +34,30 @@ or `--agentic` when you intentionally want provider CLI behavior.
 
 ## Authentication
 
-Direct mode requires an OpenCode Go API key. The key is loaded in this order:
+Direct mode requires an OpenCode Go API key. The simplest setup is to run a
+direct workflow once and paste the key when prompted:
 
-1. Explicit runner option, when set internally.
-2. `OPENCODE_GO_API_KEY`
-3. `OPENCODE_ZEN_API_KEY`
-4. `OPENCODE_API_KEY`
-5. `.env` in the workspace or current directory
-6. `opencode_go_api_key` in `~/.config/arc-agent/secrets.yaml`
+```bash
+arc-agent new "Design a chat system" --direct
+```
 
-If no key is found during an interactive direct run, arc-agent can prompt once
-and save the key to `secrets.yaml`.
+arc-agent saves the pasted key to `~/.config/arc-agent/secrets.yaml` as
+`opencode_go_api_key`.
+
+To configure it before the first run:
+
+```bash
+arc-agent config set opencode_go_api_key ...
+```
+
+For one-off or CI runs, set an environment variable instead:
+
+```bash
+OPENCODE_GO_API_KEY=... arc-agent new "Design a chat system" --direct
+```
+
+arc-agent also accepts `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, and `.env`
+files in the workspace or current directory.
 
 OpenCode Go is a beta subscription service. OpenCode's docs describe the setup
 flow as: sign in to OpenCode Zen, subscribe to Go, copy the API key, connect it
