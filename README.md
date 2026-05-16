@@ -5,7 +5,7 @@
 █▀█ █▀▄ █▄▄   █▀█ █▄█ ██▄ █ ▀█  █&nbsp;
 </pre>
 
-**Validated System Design Workspaces**
+**AI Generated Software System Design**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Platform: macOS + Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue)
