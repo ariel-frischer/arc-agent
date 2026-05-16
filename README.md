@@ -29,10 +29,10 @@ curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/insta
 
 Core install gives you the `arc-agent` binary. Add only the tools for the path you use:
 
-- Agent runner: OpenCode, Codex, or Claude Code CLI.
-- Direct runner: OpenCode Go API key.
-- Mermaid validation or SVG/PNG render: `mmdc`.
-- Excalidraw PNG/SVG export: `excalirender`.
+- Agent runner: [OpenCode](https://github.com/sst/opencode), [Codex](https://github.com/openai/codex), or [Claude Code CLI](https://github.com/anthropics/claude-code).
+- Direct runner: [OpenCode Go](https://dev.opencode.ai/docs/go/) API key.
+- Mermaid validation or SVG/PNG render: [`mmdc`](https://github.com/mermaid-js/mermaid-cli).
+- Excalidraw PNG/SVG export: [`excalirender`](https://github.com/JonRC/excalirender).
 
 See [Usage Guide: Prerequisites](docs/usage.md#prerequisites) for install commands, checks, and per-tool use cases.
 
