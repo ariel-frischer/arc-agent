@@ -9,6 +9,7 @@ versions:
                 - GitHub public-main guard now rejects docs/internal in addition to private agent/workflow paths.
             changed:
                 - Public installation, import, release, and contributor references now use the GitHub module path.
+                - Updated Dependabot-managed Go modules and GitHub Actions dependencies.
     0.1.1:
         date: 2026-05-16
         removed:
