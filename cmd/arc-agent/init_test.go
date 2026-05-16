@@ -246,16 +246,17 @@ func TestInitModelSelectorCustomPromptsForTypedModel(t *testing.T) {
 	initInteractiveTerminal = func(*cobra.Command) bool { return true }
 	t.Cleanup(func() { initInteractiveTerminal = previousTerminal })
 
+	rawModeRestored := false
 	previousRawMode := initRawTerminal
 	initRawTerminal = func(*cobra.Command) (func(), error) {
-		return func() {}, nil
+		return func() { rawModeRestored = true }, nil
 	}
 	t.Cleanup(func() { initRawTerminal = previousRawMode })
 
 	var output bytes.Buffer
 	cmd := &cobra.Command{}
 	cmd.SetOut(&output)
-	cmd.SetIn(strings.NewReader("\x1b[B\x1b[B\rtyped-model\n"))
+	cmd.SetIn(&customModelRestoreReader{t: t, restored: &rawModeRestored})
 
 	model, err := initModel(cmd, bufio.NewReader(cmd.InOrStdin()), "", "Model", "opencode-go/kimi-k2.6", []string{"opencode-go/kimi-k2.6", "opencode-go/kimi-k2.5", initCustomModelChoice})
 	if err != nil {
@@ -266,6 +267,36 @@ func TestInitModelSelectorCustomPromptsForTypedModel(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "Custom model") {
 		t.Fatalf("output %q missing custom prompt", output.String())
+	}
+}
+
+func TestInitModelCustomEscapeReturnsToSelector(t *testing.T) {
+	resetInitOptions()
+
+	previousTerminal := initInteractiveTerminal
+	initInteractiveTerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { initInteractiveTerminal = previousTerminal })
+
+	previousRawMode := initRawTerminal
+	initRawTerminal = func(*cobra.Command) (func(), error) {
+		return func() {}, nil
+	}
+	t.Cleanup(func() { initRawTerminal = previousRawMode })
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader("\x1b[B\x1b[B\r\x1b\n\x1b[B\r"))
+
+	model, err := initModel(cmd, bufio.NewReader(cmd.InOrStdin()), "", "Model", "opencode-go/kimi-k2.6", []string{"opencode-go/kimi-k2.6", "opencode-go/kimi-k2.5", initCustomModelChoice})
+	if err != nil {
+		t.Fatalf("initModel: %v", err)
+	}
+	if model != "opencode-go/kimi-k2.5" {
+		t.Fatalf("model = %q, want opencode-go/kimi-k2.5", model)
+	}
+	if got := strings.Count(output.String(), "Model"); got < 2 {
+		t.Fatalf("output %q should render model selector again after escape", output.String())
 	}
 }
 
@@ -392,6 +423,30 @@ func (r *countingReader) Read(p []byte) (int, error) {
 	r.reads++
 	copy(p, chunk)
 	return len(chunk), nil
+}
+
+type customModelRestoreReader struct {
+	t        *testing.T
+	restored *bool
+	calls    int
+}
+
+func (r *customModelRestoreReader) Read(p []byte) (int, error) {
+	var data string
+	switch r.calls {
+	case 0:
+		data = "\x1b[B\x1b[B\r"
+	case 1:
+		if !*r.restored {
+			r.t.Fatal("raw terminal mode was not restored before custom model input")
+		}
+		data = "typed-model\n"
+	default:
+		return 0, io.EOF
+	}
+	r.calls++
+	copy(p, data)
+	return len(data), nil
 }
 
 func TestInitCommandFlagsSkipAllPromptsForDirectRunner(t *testing.T) {

@@ -84,6 +84,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - arc-agent init selectors now move the cursor below the menu before continuing to the next prompt, preventing overlap after selection.
 - arc-agent new now prints the workspace path before the initial resume decision.
 - agent run --agent now ignores stale configured provider commands and models so switching to Codex or Claude does not inherit OpenCode init defaults.
+- arc-agent init now restores terminal mode before prompting for a custom model, so typed custom input and Ctrl+C work normally.
+- arc-agent init custom model entry now restores terminal mode before typed input and lets Escape return to the model selector.
 
 ### Changed
 

@@ -184,21 +184,32 @@ func initModel(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fallb
 	if initOptions.yes || initOptions.check {
 		return fallback, nil
 	}
-	if initInteractiveTerminal(cmd) {
+	for {
+		if !initInteractiveTerminal(cmd) {
+			model, _, err := promptCustomModel(cmd.OutOrStdout(), reader, fallback)
+			return model, err
+		}
 		restore, err := initRawTerminal(cmd)
 		if err != nil {
-			return initText(cmd.OutOrStdout(), reader, "", label, fallback)
+			model, _, err := promptCustomModel(cmd.OutOrStdout(), reader, fallback)
+			return model, err
 		}
-		defer restore()
 		selected, err := promptSelector(cmd.OutOrStdout(), reader, label, fallback, choices)
+		restore()
 		if err != nil {
 			return "", err
 		}
 		if selected != initCustomModelChoice {
 			return selected, nil
 		}
+		model, back, err := promptCustomModel(cmd.OutOrStdout(), reader, fallback)
+		if err != nil {
+			return "", err
+		}
+		if !back {
+			return model, nil
+		}
 	}
-	return initText(cmd.OutOrStdout(), reader, "", "Custom model", fallback)
 }
 
 func initModelChoices(runner, agentName string) []string {
@@ -242,6 +253,21 @@ func containsInitChoice(choices []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func promptCustomModel(out io.Writer, reader *bufio.Reader, fallback string) (string, bool, error) {
+	value, err := initText(out, reader, "", "Custom model", fallback)
+	if err != nil {
+		return "", false, err
+	}
+	switch value {
+	case "\x1b":
+		return "", true, nil
+	case "\x03", "\x04":
+		return "", false, fmt.Errorf("init interrupted")
+	default:
+		return value, false, nil
+	}
 }
 
 func promptChoice(out io.Writer, reader *bufio.Reader, label, fallback string, allowed []string) (string, error) {
