@@ -45,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - arc-agent new now prints total elapsed time in successful run summaries and on failure output.
 - Workflow runs now print per-attempt TRY/RETRY lines and write attempt timing, retry, and direct request metadata into stage logs.
 - Direct OpenCode Go runs can now persist a pasted API key to ~/.config/arc-agent/secrets.yaml and reuse it when env/.env keys are absent.
+- Agent Skills SKILL.md with arc-agent workflow, validation, rendering, runner, and config guidance.
+- GitHub-style curl installer and npx skills install commands for the future public arc-agent mirror.
 
 ### Fixed
 

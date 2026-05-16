@@ -24,6 +24,12 @@ Validated system design workspaces from agentic workflows.
 
 ## Install
 
+> **macOS and Linux only.** Windows users should run the installer from WSL.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/install.sh | sh
+```
+
 **Go install**:
 
 ```bash
@@ -186,13 +192,29 @@ npx skills add ariel-frischer/arc-agent
 ```bash
 # Global — available in all projects
 mkdir -p ~/.claude/skills/arc-agent
-curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
   -o ~/.claude/skills/arc-agent/SKILL.md
 
 # Project-local — checked into this repo only
 mkdir -p .claude/skills/arc-agent
-curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
   -o .claude/skills/arc-agent/SKILL.md
+```
+
+Then use `/arc-agent` in conversations.
+
+**OpenCode** — reads skills from `~/.claude/skills/` (global) or `.opencode/skills/` (project-local).
+
+```bash
+# Global
+mkdir -p ~/.claude/skills/arc-agent
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
+  -o ~/.claude/skills/arc-agent/SKILL.md
+
+# Project-local
+mkdir -p .opencode/skills/arc-agent
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
+  -o .opencode/skills/arc-agent/SKILL.md
 ```
 
 **Codex CLI** — reads skills from `~/.codex/skills/` (global) or `.codex/skills/` (project-local).
@@ -200,12 +222,12 @@ curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/defaul
 ```bash
 # Global
 mkdir -p ~/.codex/skills/arc-agent
-curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
   -o ~/.codex/skills/arc-agent/SKILL.md
 
 # Project-local
 mkdir -p .codex/skills/arc-agent
-curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/.skills/default/SKILL.md \
+curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
   -o .codex/skills/arc-agent/SKILL.md
 ```
 

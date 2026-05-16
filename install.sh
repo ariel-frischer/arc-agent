@@ -1,7 +1,7 @@
 #!/bin/sh
 # shellcheck disable=SC3043  # 'local' is widely supported in practice (dash, ash, busybox)
 # arc-agent Installer
-# Usage: curl -fsSL https://gitlab.com/ariel-frischer/arc-agent/-/raw/main/install.sh | sh
+# Usage: curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/install.sh | sh
 #
 # Environment variables:
 #   ARC_AGENT_INSTALL_DIR - Installation directory (default: ~/.local/bin)
@@ -10,8 +10,7 @@
 set -eu
 
 # Configuration
-GITLAB_PROJECT="ariel-frischer/arc-agent"
-GITLAB_PROJECT_ENCODED="ariel-frischer%2Farc-agent"
+GITHUB_REPO="ariel-frischer/arc-agent"
 BINARY_NAME="arc-agent"
 DEFAULT_INSTALL_DIR="$HOME/.local/bin"
 
@@ -85,15 +84,15 @@ check_dependencies() {
     done
 }
 
-# Get latest release version from GitLab
+# Get latest release version from GitHub
 get_latest_version() {
-    local latest_url="https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ENCODED}/releases/permalink/latest"
+    local latest_url="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
     local version
 
     version=$(curl -fsSL "$latest_url" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')
 
     if [ -z "$version" ]; then
-        error "Failed to fetch latest version from GitLab. Check your internet connection."
+        error "Failed to fetch latest version from GitHub. Check your internet connection."
     fi
 
     echo "$version"
@@ -108,8 +107,8 @@ download_and_verify() {
 
     # Construct archive name (matches goreleaser template)
     local archive_name="${BINARY_NAME}_${version#v}_${os}_${arch}.tar.gz"
-    local download_url="https://gitlab.com/${GITLAB_PROJECT}/-/releases/${version}/downloads/${archive_name}"
-    local checksum_url="https://gitlab.com/${GITLAB_PROJECT}/-/releases/${version}/downloads/checksums.txt"
+    local download_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/${archive_name}"
+    local checksum_url="https://github.com/${GITHUB_REPO}/releases/download/${version}/checksums.txt"
 
     info "Downloading ${archive_name}..."
 
@@ -379,7 +378,7 @@ main() {
     echo ""
     echo "    ${BINARY_NAME} --help"
     echo ""
-    echo "Documentation: https://gitlab.com/${GITLAB_PROJECT}"
+    echo "Documentation: https://github.com/${GITHUB_REPO}"
     echo ""
 
     rm -rf "$tmp_dir"
