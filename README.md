@@ -351,7 +351,6 @@ CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry ru
 | [docs/agent-sandboxing.md](docs/agent-sandboxing.md) | CLI users and contributors | Provider sandbox behavior, permission profiles, context scope, and temp workspace rationale. |
 | [docs/system-design-command-cookbook.md](docs/system-design-command-cookbook.md) | CLI users and evaluators | Ready-to-run system design prompts for common architecture exercises. |
 | [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
-| [docs/workflow-buildout.md](docs/workflow-buildout.md) | Contributors | Workflow roadmap and design notes. |
 | [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md) | Maintainers | Benchmark prompts, run workflow, and scoring notes. |
 | [docs/internal/system-design-benchmark-comparison.md](docs/internal/system-design-benchmark-comparison.md) | Maintainers | Benchmark rubric, model/workflow rankings, score matrix, and findings. |
 | [docs/internal/system-design-skills-comparison.md](docs/internal/system-design-skills-comparison.md) | Maintainers | Reference skill shortlist, near misses, and takeaways for arc-agent prompt strategy. |

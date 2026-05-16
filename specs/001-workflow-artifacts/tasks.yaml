@@ -60,7 +60,7 @@ phases:
           dependencies: ["T003"]
           acceptance_criteria:
             - "Go structs exist for arc.yaml, 01-requirements.yaml, 02-entities.yaml, 03-api.yaml, 04-high-level-design.yaml, 05-deep-dives.yaml, and 06-diagram.yaml."
-            - "Struct tags use gopkg.in/yaml.v3-compatible field names matching docs/workflow-buildout.md."
+            - "Struct tags use gopkg.in/yaml.v3-compatible field names matching the workflow artifact schema."
         - id: "T005"
           title: "Define workflow stage metadata and default agent settings"
           status: "Completed"

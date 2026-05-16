@@ -2,7 +2,7 @@ feature:
   branch: "001-workflow-artifacts"
   created: "2026-05-14"
   status: "Draft"
-  input: "Create the arc-agent workflow described in docs/workflow-buildout.md. Build the MVP workflow for generating validated Hello Interview-style system design artifacts from a prompt: new, validate, render commands; staged YAML artifacts; OpenCode non-interactive stage execution; schema validation; retry/repair loop; deterministic Markdown and Mermaid rendering. Use docs/workflow-buildout.md as the source of truth and stop after producing the specification for review."
+  input: "Create the arc-agent workflow for generating validated Hello Interview-style system design artifacts from a prompt: new, validate, render commands; staged YAML artifacts; OpenCode non-interactive stage execution; schema validation; retry/repair loop; deterministic Markdown and Mermaid rendering. Stop after producing the specification for review."
 
 user_stories:
   - id: "US-001"
@@ -218,7 +218,7 @@ edge_cases:
     expected_behavior: "The command fails before agent execution and lists valid stage names."
 
 assumptions:
-  - "The MVP uses the stage sequence and artifact names defined in docs/workflow-buildout.md."
+  - "The MVP uses the stage sequence and artifact names defined by the workflow artifact contract."
   - "Markdown assembly is deterministic for the MVP rather than agent-polished prose."
   - "Mermaid is the canonical MVP diagram output; Excalidraw is deferred."
   - "REST is the default public interface style for generated API artifacts unless the prompt clearly requires otherwise."
@@ -226,7 +226,7 @@ assumptions:
   - "The workflow can use controlled fake agent output in tests to verify orchestration without relying on live model behavior."
 
 constraints:
-  - "Use docs/workflow-buildout.md as the source of truth for MVP behavior."
+  - "Use the workflow artifact contract as the source of truth for MVP behavior."
   - "Each workflow stage must run as a separate non-interactive agent session."
   - "The CLI, not the agent, owns validation decisions."
   - "The final Markdown section order must follow the Hello Interview delivery order from the workflow brief."

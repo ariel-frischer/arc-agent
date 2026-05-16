@@ -41,7 +41,7 @@ technical_context:
   project_type: "cli"
   performance_goals: "Validation and rendering for a complete MVP workspace must complete in under 5 seconds, excluding agent execution."
   constraints:
-    - "Use docs/workflow-buildout.md as the source of truth for MVP behavior."
+    - "Use the workflow artifact contract as the source of truth for MVP behavior."
     - "Each workflow stage must run as a separate non-interactive agent session."
     - "The CLI, not the agent, owns validation decisions."
     - "Final Markdown section order must follow the Hello Interview delivery order from the workflow brief."
@@ -262,8 +262,8 @@ api_contracts:
 
 project_structure:
   documentation:
-    - path: "docs/workflow-buildout.md"
-      description: "Source-of-truth workflow brief for MVP command behavior, stages, schemas, rendering, and tests."
+    - path: "docs/artifacts.md"
+      description: "Workflow artifact contract for schemas, validation, and rendered outputs."
     - path: "specs/001-workflow-artifacts/spec.yaml"
       description: "Reviewed feature specification driving implementation."
     - path: "specs/001-workflow-artifacts/plan.yaml"
