@@ -3,7 +3,7 @@ module github.com/ariel-frischer/arc-agent
 go 1.25.5
 
 require (
-	github.com/ariel-frischer/claude-clean v0.2.0
+	github.com/ariel-frischer/claude-clean v0.2.1
 	github.com/fatih/color v1.18.0
 	github.com/mattn/go-isatty v0.0.20
 	github.com/spf13/cobra v1.10.2
