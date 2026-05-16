@@ -38,6 +38,7 @@ go.work
 designs/*
 benchmark/
 benchmarks/
+docs/internal/
 .worktrees/
 .autospec/
 specs/

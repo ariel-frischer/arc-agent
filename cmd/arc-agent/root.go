@@ -3,10 +3,10 @@ package main
 import (
 	"os"
 
+	"github.com/ariel-frischer/arc-agent/internal/config"
+	"github.com/ariel-frischer/arc-agent/internal/version"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
-	"gitlab.com/ariel-frischer/arc-agent/internal/version"
 )
 
 var rootCmd = &cobra.Command{

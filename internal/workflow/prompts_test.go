@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/agent"
 )
 
 func TestPlanDerivesWorkspaceAndStageOrder(t *testing.T) {

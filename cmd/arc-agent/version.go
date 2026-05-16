@@ -7,9 +7,9 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/ariel-frischer/arc-agent/internal/version"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/version"
 )
 
 var versionPlain bool

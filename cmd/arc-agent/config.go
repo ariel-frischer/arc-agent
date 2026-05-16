@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/config"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gopkg.in/yaml.v3"
 )
 

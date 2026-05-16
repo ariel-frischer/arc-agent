@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 ![Platform: macOS + Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue)
 
-`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage through a non-interactive agent session or direct structured-output runner, validates the output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
+`arc-agent` is a Go CLI that uses AI to generate system design documents and diagrams. It runs each design stage through a non-interactive agent session or direct structured-output runner, validates the output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
 
 The staged workflow is inspired by Hello Interview's [System Design in a Hurry](https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction) guide, especially its focus on practical requirements navigation, trade-offs, and clear communication.
 
@@ -276,23 +276,23 @@ Manual install paths for Claude Code, OpenCode, and Codex CLI are documented in
 **Go install**:
 
 ```bash
-go install gitlab.com/ariel-frischer/arc-agent/cmd/arc-agent@latest
+go install github.com/ariel-frischer/arc-agent/cmd/arc-agent@latest
 ```
 
 **Library only**:
 
 ```bash
-go get gitlab.com/ariel-frischer/arc-agent
+go get github.com/ariel-frischer/arc-agent
 ```
 
 ```go
-import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+import "github.com/ariel-frischer/arc-agent/pkg/arcagent"
 ```
 
 **From source**:
 
 ```bash
-git clone https://gitlab.com/ariel-frischer/arc-agent.git
+git clone https://github.com/ariel-frischer/arc-agent.git
 cd arc-agent
 make bin             # Binary at bin/arc-agent
 make install-global  # Install globally to GOPATH/bin
@@ -320,8 +320,7 @@ CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry ru
 | [docs/agent-sandboxing.md](docs/agent-sandboxing.md) | CLI users and contributors | Provider sandbox behavior, permission profiles, context scope, and temp workspace rationale. |
 | [docs/system-design-command-cookbook.md](docs/system-design-command-cookbook.md) | CLI users and evaluators | Ready-to-run system design prompts for common architecture exercises. |
 | [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
-| [docs/internal/system-design-skills-comparison.md](docs/internal/system-design-skills-comparison.md) | Maintainers | Reference skill shortlist, near misses, and takeaways for arc-agent prompt strategy. |
-| [docs/internal/agentic-stage-flexibility-evaluation.md](docs/internal/agentic-stage-flexibility-evaluation.md) | Maintainers | Stage flexibility evaluation notes, run summary, and cross-artifact editing observations. |
+| [SECURITY.md](SECURITY.md) | Users and contributors | Supported versions, private vulnerability reporting, and security report scope. |
 
 ## Shell Completion
 

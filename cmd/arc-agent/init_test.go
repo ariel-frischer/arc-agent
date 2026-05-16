@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
 func TestInitCommandWritesRecommendedDefaultsWithYes(t *testing.T) {

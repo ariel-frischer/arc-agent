@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 	"github.com/fatih/color"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 type AgentRunner interface {

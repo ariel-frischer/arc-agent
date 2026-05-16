@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ariel-frischer/arc-agent/internal/config"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 var renderOptions = struct {

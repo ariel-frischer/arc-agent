@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
+	"github.com/ariel-frischer/arc-agent/internal/version"
+	"github.com/ariel-frischer/arc-agent/internal/workflow"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
-	"gitlab.com/ariel-frischer/arc-agent/internal/version"
-	"gitlab.com/ariel-frischer/arc-agent/internal/workflow"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 var newCmd = &cobra.Command{

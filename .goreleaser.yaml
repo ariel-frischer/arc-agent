@@ -9,9 +9,9 @@ builds:
     binary: arc-agent
     ldflags:
       - -s -w
-      - -X gitlab.com/ariel-frischer/arc-agent/internal/version.Version={{.Version}}
-      - -X gitlab.com/ariel-frischer/arc-agent/internal/version.Commit={{.ShortCommit}}
-      - -X gitlab.com/ariel-frischer/arc-agent/internal/version.BuildDate={{.Date}}
+      - -X github.com/ariel-frischer/arc-agent/internal/version.Version={{.Version}}
+      - -X github.com/ariel-frischer/arc-agent/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/ariel-frischer/arc-agent/internal/version.BuildDate={{.Date}}
     env:
       - CGO_ENABLED=0
     goos:

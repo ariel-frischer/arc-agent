@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report reproducible incorrect behavior.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Include commands, flags, and a minimal workspace when possible.
+      placeholder: |
+        1. Run ...
+        2. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: arc-agent version
+      placeholder: "arc-agent version"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: OS and architecture
+      placeholder: "macOS arm64, Linux amd64, WSL2, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Do not include API keys, tokens, or private credentials.

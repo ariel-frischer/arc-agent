@@ -1,4 +1,4 @@
-module gitlab.com/ariel-frischer/arc-agent
+module github.com/ariel-frischer/arc-agent
 
 go 1.25.5
 

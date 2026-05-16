@@ -18,9 +18,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 const (

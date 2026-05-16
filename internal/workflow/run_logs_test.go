@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 func TestOrchestratorWritesRunLogForEachStageAttempt(t *testing.T) {

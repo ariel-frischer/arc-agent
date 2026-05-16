@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
 var agentCmd = &cobra.Command{

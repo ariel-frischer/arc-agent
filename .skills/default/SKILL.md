@@ -145,7 +145,7 @@ Use `arc-agent agent doctor` to check provider and render dependency coverage.
 ## Library Usage
 
 ```go
-import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+import "github.com/ariel-frischer/arc-agent/pkg/arcagent"
 ```
 
 ## Config

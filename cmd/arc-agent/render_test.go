@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 func TestRenderCommandSupportsExplicitFormats(t *testing.T) {

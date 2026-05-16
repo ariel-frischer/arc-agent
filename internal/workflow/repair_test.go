@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 func TestRenderRepairPromptIncludesFailureContextAndWriteBoundary(t *testing.T) {

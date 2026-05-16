@@ -1,8 +1,8 @@
 package workflow
 
 import (
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
 type StageName string

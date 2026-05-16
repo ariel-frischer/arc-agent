@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
 func TestAgentRunDryRunUsesConfiguredAgentCommand(t *testing.T) {

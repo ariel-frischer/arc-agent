@@ -5,7 +5,7 @@ Thanks for your interest in contributing!
 ## Getting Started
 
 ```bash
-git clone https://gitlab.com/ariel-frischer/arc-agent.git
+git clone https://github.com/ariel-frischer/arc-agent.git
 cd arc-agent
 make install   # Download dependencies
 make build     # Build binary
@@ -30,7 +30,7 @@ make format    # Format code
 
 ## Reporting Issues
 
-Use [GitLab Issues](https://gitlab.com/ariel-frischer/arc-agent/-/issues). Include:
+Use [GitHub Issues](https://github.com/ariel-frischer/arc-agent/issues). Include:
 - What you expected vs what happened
 - Steps to reproduce
 - `arc-agent version` output

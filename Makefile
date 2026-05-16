@@ -1,8 +1,8 @@
 
 .PHONY: help install i deps test test-v test-coverage lint lint-go format clean build bin install-global go-install run benchmark uninstall check-release-version check-public-main release patch minor major prep-release
 
-MODULE_PATH=gitlab.com/ariel-frischer/arc-agent
-PRIVATE_MAIN_PATHS=AGENTS.md CLAUDE.md .agents .beads .autospec .claude specs graphify-out
+MODULE_PATH=github.com/ariel-frischer/arc-agent
+PRIVATE_MAIN_PATHS=AGENTS.md CLAUDE.md .agents .beads .autospec .claude docs/internal specs graphify-out
 VERSION?=$(shell git tag --sort=-v:refname 2>/dev/null | head -1)
 ifeq ($(VERSION),)
   VERSION=dev

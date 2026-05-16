@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ariel-frischer/arc-agent/internal/agent"
+	"github.com/ariel-frischer/arc-agent/internal/config"
+	"github.com/ariel-frischer/arc-agent/internal/workflow"
 	"github.com/fatih/color"
 	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
-	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
-	"gitlab.com/ariel-frischer/arc-agent/internal/config"
-	"gitlab.com/ariel-frischer/arc-agent/internal/workflow"
 	"golang.org/x/term"
 )
 
