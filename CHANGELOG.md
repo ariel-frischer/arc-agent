@@ -54,7 +54,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
 - arc-agent init now offers curated model selectors by runner and provider, including direct OpenCode Go, OpenCode CLI, Codex, Claude, and a custom model entry.
 - GitHub Actions CI and release workflows for private GitHub release publishing.
-- Repo-local release and polish agent skills for arc-agent release operations.
 
 ### Fixed
 

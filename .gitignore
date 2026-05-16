@@ -53,13 +53,6 @@ Thumbs.db
 
 # Agent Skills (npx skills add)
 .agents/
-!.agents/
-!.agents/skills/
-.agents/skills/*
-!.agents/skills/polish/
-!.agents/skills/polish/SKILL.md
-!.agents/skills/release/
-!.agents/skills/release/SKILL.md
 skills-lock.json
 
 # Dolt database files (added by bd init)

@@ -48,7 +48,6 @@ versions:
             - Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
             - arc-agent init now offers curated model selectors by runner and provider, including direct OpenCode Go, OpenCode CLI, Codex, Claude, and a custom model entry.
             - GitHub Actions CI and release workflows for private GitHub release publishing.
-            - Repo-local release and polish agent skills for arc-agent release operations.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion
