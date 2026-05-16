@@ -1,0 +1,47 @@
+---
+title: "Music Streaming Architecture"
+---
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    Client[Client Devices] -->|1 Search| SearchAPI[Search API]
+    Client -->|2 Playback| PlaybackAPI[Playback API]
+    Client -->|3 Playlist edit| PlaylistAPI[Playlist API]
+    Client -->|4 Browse| BrowseAPI[Browse API]
+    Client -->|5 Subscribe| RealtimeGW[Realtime Gateway]
+    Client -->|2 Stream audio| CDN[CDN]
+
+    SearchAPI -->|Query cache| CacheCluster[(Cache Cluster)]
+    SearchAPI -->|Search index| SearchIndex[(Search Index)]
+    SearchAPI -->|Metadata fallback| CatalogMetaDB[(Catalog Metadata DB)]
+
+    PlaybackAPI -->|Track metadata| CacheCluster
+    PlaybackAPI -->|Return manifest| Client
+
+    PlaylistAPI -->|Strong write| UserPlaylistDB[(User & Playlist DB)]
+    PlaylistAPI -->|Invalidate cache| CacheCluster
+    PlaylistAPI -->|Publish change| EventBus[Event Bus]
+
+    BrowseAPI -->|Read cache| CacheCluster
+    BrowseAPI -->|Cache miss| CatalogMetaDB
+
+    EventBus -.->|Fanout update| RealtimeGW
+
+    CDN -->|Origin fetch| AudioObjStore[(Audio Object Store)]
+
+    CatalogMetaDB -.->|Async index update| SearchIndex
+    CatalogMetaDB -.->|Cache fill| CacheCluster
+    UserPlaylistDB -.->|Cache fill| CacheCluster
+
+    classDef client fill:#f3f4f6,stroke:#6b7280,color:#111827
+    classDef api fill:#dbeafe,stroke:#2563eb,color:#1e40af
+    classDef datastore fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef cache fill:#fef9c3,stroke:#ca8a04,color:#713f12
+    classDef messaging fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    classDef cdn fill:#fce7f3,stroke:#db2777,color:#831843
+
+    class Client client
+    class SearchAPI,PlaybackAPI,PlaylistAPI,BrowseAPI,RealtimeGW api
+    class UserPlaylistDB,CatalogMetaDB,AudioObjStore datastore
+    class CacheCluster,SearchIndex cache
+    class EventBus messaging
+    class CDN cdn

@@ -1,0 +1,101 @@
+schema_version: "1.0"
+title: File Storage Service Architecture
+intent:
+  purpose: >
+    Show the single core architecture for file upload, folder browsing, metadata
+    sync, share link management, and shared content access, with asynchronous
+    upload reconciliation and share garbage collection.
+  constraints:
+    - Keep one simple flowchart LR view centered on core runtime components.
+description: >
+  Clients interact with four API services: Upload Service for presigned-URL
+  upload initiation, Metadata Service for folder browsing and download redirects,
+  Sync Service for incremental metadata sync with WebSocket push, and Share
+  Service for share link lifecycle management. File bytes flow directly between
+  clients and object storage (or CDN) via presigned URLs without traversing
+  application servers. A Metadata Cache absorbs the 50:1 read-heavy folder
+  listing load; a Share Token Cache speeds public share access. Two async
+  workers close durability gaps: the Upload Reconciliation Worker finalizes
+  metadata from object storage events, and the Share GC Worker purges expired
+  and revoked links.
+
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    Client[Client]
+    PublicVisitor[Public Visitor]
+
+    UploadService[Upload Service]
+    MetadataService[Metadata Service]
+    SyncService[Sync Service]
+    ShareService[Share Service]
+
+    ObjectStorage[(Object Storage)]
+    CDN[CDN]
+    MetadataCache[(Metadata Cache)]
+    ShareTokenCache[(Share Token Cache)]
+    MetadataDB[(Metadata DB)]
+    UploadEventQueue[Upload Event Queue]
+    UploadReconWorker[Upload Reconciliation Worker]
+    ShareGCWorker[Share GC Worker]
+
+    Client -->|1 Upload init| UploadService
+    Client -->|2 Browse / Download| MetadataService
+    Client -->|3 Sync changes| SyncService
+    Client -->|4 Create share| ShareService
+    Client -->|5 Revoke share| ShareService
+    PublicVisitor -->|4 Access shared| ShareService
+
+    Client -->|Upload bytes| ObjectStorage
+    Client -->|Download bytes| ObjectStorage
+    Client -->|Download bytes| CDN
+
+    UploadService -->|Writes pending upload| MetadataDB
+
+    MetadataService -->|Read-through| MetadataCache
+    MetadataCache -->|Fallback on miss| MetadataDB
+    MetadataService -->|Presigned download URL| ObjectStorage
+    MetadataService -->|CDN redirect| CDN
+    MetadataService -->|Invalidate on mutation| MetadataCache
+
+    SyncService -->|Read change log| MetadataDB
+    SyncService -.->|WebSocket push| Client
+
+    ShareService -->|Token cache| ShareTokenCache
+    ShareTokenCache -->|Fallback on miss| MetadataDB
+    ShareService -->|CRUD shares| MetadataDB
+    ShareService -->|Invalidate on revoke| ShareTokenCache
+
+    ObjectStorage -.->|Upload completion event| UploadEventQueue
+    UploadEventQueue -.->|Consume| UploadReconWorker
+    UploadReconWorker -.->|Finalize file metadata| MetadataDB
+
+    ShareGCWorker -.->|Purge expired / revoked| MetadataDB
+
+    classDef client fill:#1e293b,stroke:#475569,color:#f1f5f9
+    classDef service fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+    classDef storage fill:#fef3c7,stroke:#d97706,color:#0f172a
+    classDef async fill:#1f2937,stroke:#111827,color:#ffffff
+    classDef cdn fill:#ddd6fe,stroke:#7c3aed,color:#0f172a
+
+    class Client,PublicVisitor client
+    class UploadService,MetadataService,SyncService,ShareService service
+    class MetadataCache,ShareTokenCache,MetadataDB,ObjectStorage storage
+    class UploadEventQueue,UploadReconWorker,ShareGCWorker async
+    class CDN cdn
+
+referenced_components:
+  - Upload Service
+  - Metadata Service
+  - Sync Service
+  - Share Service
+  - Upload Reconciliation Worker
+  - Share GC Worker
+
+notes:
+  - "Async paths use dotted lines for upload events, reconciliation, sync push, and garbage collection."
+  - "FR-001 Upload: Client initiates via Upload Service, uploads bytes directly to Object Storage, finalized via Upload Reconciliation Worker."
+  - "FR-002 Browse / Download: Metadata Service resolves paths via cache-first reads and issues presigned-URL or CDN redirects."
+  - "FR-003 Sync: Sync Service reads change log from Metadata DB and pushes updates via WebSocket."
+  - "FR-004 Share: Share Service resolves public tokens from Share Token Cache with DB fallback."
+  - "FR-005 Manage: Share Service handles CRUD with cache invalidation; Share GC Worker cleans up expired entries."

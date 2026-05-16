@@ -1,0 +1,67 @@
+schema_version: "1.0"
+entities:
+  - name: User
+    description: Person or account that owns uploaded videos. Authenticated externally; this entity carries ownership and display identity for API responses.
+    id_field: user_id
+    fields:
+      - name: user_id
+        type: string
+        description: Stable user identifier provided by the external identity provider.
+      - name: display_name
+        type: string
+        description: Human-readable name shown on video listings and playback UI.
+
+  - name: Video
+    description: A video file uploaded by a user. Tracks metadata, processing lifecycle state, and the original source file location.
+    id_field: video_id
+    fields:
+      - name: video_id
+        type: string
+        description: Unique video identifier assigned at upload initiation.
+      - name: user_id
+        type: string
+        description: Identifier of the User who owns this video.
+      - name: title
+        type: string
+        description: User-provided short title displayed in listings and playback UI.
+      - name: description
+        type: string
+        description: User-provided longer description or caption text.
+      - name: status
+        type: string
+        description: "Processing lifecycle state: uploading, processing, ready, or failed."
+      - name: original_key
+        type: string
+        description: Object-storage key where the uploaded source file is stored for transcoding and durability.
+      - name: created_at
+        type: timestamp
+        description: UTC timestamp when the upload was initiated.
+      - name: updated_at
+        type: timestamp
+        description: UTC timestamp of the most recent metadata or status change.
+
+  - name: VideoRendition
+    description: A transcoded output of a video at a specific resolution and bitrate. Playback clients select among renditions for adaptive bitrate streaming.
+    id_field: rendition_id
+    fields:
+      - name: rendition_id
+        type: string
+        description: Unique rendition identifier assigned when transcoding begins.
+      - name: video_id
+        type: string
+        description: Identifier of the parent Video this rendition belongs to.
+      - name: resolution
+        type: string
+        description: Vertical resolution label, one of 144p, 240p, 360p, 480p, 720p, 1080p, 1440p, or 2160p.
+      - name: bitrate_kbps
+        type: integer
+        description: Average bitrate of the rendition in kilobits per second.
+      - name: file_key
+        type: string
+        description: Object-storage key or CDN path for the transcoded rendition file.
+      - name: status
+        type: string
+        description: "Rendition lifecycle state: processing, ready, or failed."
+      - name: created_at
+        type: timestamp
+        description: UTC timestamp when the rendition file was created.

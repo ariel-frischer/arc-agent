@@ -1,0 +1,68 @@
+schema_version: "1.0"
+title: Music Streaming Architecture
+intent:
+    purpose: Show the single core left-to-right architecture for catalog search, adaptive playback, playlist management, metadata browse, and real-time cross-device sync.
+    constraints:
+        - Keep one simple flowchart LR view centered on core runtime components and storage.
+        - Show synchronous API flows and asynchronous cache fill, index update, and event fanout paths.
+        - Do not add a second diagram, C4 view, or alternate rendering mode.
+description: |-
+    The diagram presents a single left-to-right runtime architecture for a global music streaming platform. Client devices reach distinct API services for search, playback manifests, playlist edits, metadata browse, and real-time subscriptions. Read-heavy catalog paths rely on a distributed cache and search index with fallback to the catalog metadata database, while audio bytes are delivered directly from a CDN backed by object storage.
+
+    Playlist mutations are written strongly consistently to the sharded user and playlist database, with cache invalidation and an async event published to the event bus. The event bus fans out updates to realtime gateways, which push changes to subscribed client devices. Dashed lines indicate asynchronous cache fills, search index updates, and real-time fanout.
+mermaid: |
+    %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+    flowchart LR
+        Client[Client Devices] -->|1 Search| SearchAPI[Search API]
+        Client -->|2 Playback| PlaybackAPI[Playback API]
+        Client -->|3 Playlist edit| PlaylistAPI[Playlist API]
+        Client -->|4 Browse| BrowseAPI[Browse API]
+        Client -->|5 Subscribe| RealtimeGW[Realtime Gateway]
+        Client -->|2 Stream audio| CDN[CDN]
+
+        SearchAPI -->|Query cache| CacheCluster[(Cache Cluster)]
+        SearchAPI -->|Search index| SearchIndex[(Search Index)]
+        SearchAPI -->|Metadata fallback| CatalogMetaDB[(Catalog Metadata DB)]
+
+        PlaybackAPI -->|Track metadata| CacheCluster
+        PlaybackAPI -->|Return manifest| Client
+
+        PlaylistAPI -->|Strong write| UserPlaylistDB[(User & Playlist DB)]
+        PlaylistAPI -->|Invalidate cache| CacheCluster
+        PlaylistAPI -->|Publish change| EventBus[Event Bus]
+
+        BrowseAPI -->|Read cache| CacheCluster
+        BrowseAPI -->|Cache miss| CatalogMetaDB
+
+        EventBus -.->|Fanout update| RealtimeGW
+
+        CDN -->|Origin fetch| AudioObjStore[(Audio Object Store)]
+
+        CatalogMetaDB -.->|Async index update| SearchIndex
+        CatalogMetaDB -.->|Cache fill| CacheCluster
+        UserPlaylistDB -.->|Cache fill| CacheCluster
+
+        classDef client fill:#f3f4f6,stroke:#6b7280,color:#111827
+        classDef api fill:#dbeafe,stroke:#2563eb,color:#1e40af
+        classDef datastore fill:#dcfce7,stroke:#16a34a,color:#14532d
+        classDef cache fill:#fef9c3,stroke:#ca8a04,color:#713f12
+        classDef messaging fill:#f3e8ff,stroke:#9333ea,color:#581c87
+        classDef cdn fill:#fce7f3,stroke:#db2777,color:#831843
+
+        class Client client
+        class SearchAPI,PlaybackAPI,PlaylistAPI,BrowseAPI,RealtimeGW api
+        class UserPlaylistDB,CatalogMetaDB,AudioObjStore datastore
+        class CacheCluster,SearchIndex cache
+        class EventBus messaging
+        class CDN cdn
+referenced_components:
+    - Search API
+    - Playback API
+    - Playlist API
+    - Browse API
+    - Realtime Gateway
+    - Event Bus
+notes:
+    - Audio segments bypass application servers; clients fetch directly from CDN after receiving a manifest.
+    - 'Dashed lines represent asynchronous paths: catalog search indexing, cache warming, and real-time event fanout.'
+    - Playlist edits are strongly consistent at the database and async to connected devices via the event bus.

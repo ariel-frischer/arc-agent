@@ -681,7 +681,7 @@ func normalizeExcalidrawTheme(theme string) excalidrawTheme {
 	if theme == "" || strings.EqualFold(theme, "dark") {
 		return excalidrawTheme{
 			name:       "dark",
-			background: "#1e1e2e",
+			background: "#18181b",
 			text:       "#e5e5e5",
 			mutedText:  "#cbd5e1",
 			arrow:      "#e5e5e5",

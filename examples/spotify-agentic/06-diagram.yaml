@@ -1,0 +1,89 @@
+schema_version: "1.0"
+title: Spotify Music Streaming Architecture
+intent:
+  purpose: Show the single core architecture for catalog search, audio streaming, playlist management, and user library operations.
+  constraints:
+    - Keep one simple flowchart LR view centered on core runtime components.
+description: |
+  The diagram shows the left-to-right runtime architecture for a music streaming service.
+  Clients interact with public APIs for search, streaming, playlists, and library operations.
+  Search flows through a dedicated Search Service backed by an inverted index with async catalog updates.
+  Streaming stays on the metadata and control path while offloading audio bytes to a CDN backed by object storage.
+  Playlist and library writes go to sharded relational stores, with cache invalidation on mutations.
+  Playback state is isolated in a fast key-value store for cross-device continuity.
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    Client[Client]
+
+    SearchAPI[Search API]
+    StreamingAPI[Streaming API]
+    PlaylistAPI[Playlist API]
+    LibraryAPI[Library API]
+
+    SearchService[Search Service]
+    CatalogService[Catalog Service]
+    PlaybackStateService[Playback State Service]
+
+    CDN[CDN]
+
+    CatalogDB[(Catalog Database)]
+    SearchIndex[(Search Index)]
+    PlaylistStore[(Playlist Store)]
+    LibraryStore[(Library Store)]
+    ObjectStorage[(Object Storage)]
+    PlaybackStateStore[(Playback State Store)]
+    Cache[(Cache)]
+
+    Client -->|1 Search query| SearchAPI
+    SearchAPI --> SearchService
+    SearchService --> SearchIndex
+    SearchService --> Cache
+    SearchService --> CatalogService
+    CatalogService --> CatalogDB
+    CatalogService -.->|async update| SearchIndex
+    CatalogService --> Cache
+
+    Client -->|2 Stream request| StreamingAPI
+    StreamingAPI --> Cache
+    StreamingAPI --> CatalogService
+    StreamingAPI -->|return CDN URL| Client
+    Client -->|fetch audio| CDN
+    CDN --> ObjectStorage
+
+    Client -->|3 Playback state| StreamingAPI
+    StreamingAPI --> PlaybackStateService
+    PlaybackStateService --> PlaybackStateStore
+
+    Client -->|4 Playlist mutation| PlaylistAPI
+    PlaylistAPI --> PlaylistStore
+    PlaylistAPI -.->|invalidate| Cache
+
+    Client -->|5 Library mutation| LibraryAPI
+    LibraryAPI --> CatalogService
+    LibraryAPI --> LibraryStore
+    LibraryAPI -.->|invalidate| Cache
+
+    classDef client fill:#f3e8ff,stroke:#7e22ce,color:#0f172a
+    classDef api fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+    classDef service fill:#dcfce7,stroke:#166534,color:#0f172a
+    classDef storage fill:#f3f4f6,stroke:#4b5563,color:#0f172a
+    classDef cdn fill:#fef3c7,stroke:#92400e,color:#0f172a
+
+    class Client client
+    class SearchAPI,StreamingAPI,PlaylistAPI,LibraryAPI api
+    class SearchService,CatalogService,PlaybackStateService service
+    class CatalogDB,SearchIndex,PlaylistStore,LibraryStore,ObjectStorage,PlaybackStateStore,Cache storage
+    class CDN cdn
+referenced_components:
+  - Search API
+  - Streaming API
+  - Playlist API
+  - Library API
+  - Catalog Service
+  - Search Service
+  - Playback State Service
+  - CDN
+notes:
+  - "Async paths are shown with dotted edges: catalog updates to the search index and cache invalidation after mutations."
+  - The CDN and object storage offload bulk audio delivery so application servers remain on the control path.

@@ -1,0 +1,69 @@
+schema_version: "1.0"
+problem: "Design a ticketing platform that enables users to discover events, browse seat availability, place short-term timed holds on seats, and complete checkout reservations."
+functional_requirements:
+  - id: FR-001
+    description: Users can search and browse events by keyword, date, location, and category.
+  - id: FR-002
+    description: Users can view event details including venue layout, seat sections, and pricing.
+  - id: FR-003
+    description: Users can select specific seats and acquire a short-term timed hold on them during checkout.
+  - id: FR-004
+    description: Users can complete purchase for held seats within the hold window and receive a confirmed reservation.
+  - id: FR-005
+    description: Users can view their purchase history and digital ticket details for past and upcoming events.
+non_functional_requirements:
+  - id: NFR-001
+    category: latency
+    description: Event search and browse must respond quickly for interactive browsing.
+    measurable_target: p95 under 200ms for search queries.
+  - id: NFR-002
+    category: consistency
+    description: Seat inventory must never allow overselling; a seat must not be held or sold to two users simultaneously.
+    measurable_target: Zero oversold seats; strong consistency on seat state within a single data center.
+  - id: NFR-003
+    category: availability
+    description: The platform must remain available during peak on-sale events with high concurrent user load.
+    measurable_target: 99.99% uptime for read paths, 99.9% for write paths during on-sales.
+  - id: NFR-004
+    category: throughput
+    description: Must handle traffic spikes from major on-sale events without degradation.
+    measurable_target: Support 10x average traffic burst within 60 seconds of ticket on-sale.
+  - id: NFR-005
+    category: durability
+    description: Completed purchase records and ticket confirmations must never be lost.
+    measurable_target: Zero data loss for confirmed reservations; replicated across at least 2 availability zones.
+cap_choice:
+  choice: "AP for event discovery reads, CP for seat inventory holds and checkout writes."
+  rationale: "Event catalog reads can tolerate eventual consistency because stale event listings have low user impact. Seat inventory and purchase transactions require strong consistency to prevent double-selling, so we choose consistency over availability on the write path."
+latency_targets:
+  - operation: Event search and browse
+    target: p95 under 200ms
+  - operation: Event details page load
+    target: p95 under 300ms
+  - operation: Seat hold request
+    target: p95 under 500ms
+  - operation: Checkout submission
+    target: p95 under 2s
+  - operation: Purchase history view
+    target: p95 under 500ms
+throughput: "100M event searches per day; 1M seat holds per day; 500K completed checkouts per day; peak burst of 10M concurrent users during on-sale events for major shows."
+scalability: "Stateless API tier scales horizontally. Event catalog served via CDN and read replicas. Seat inventory partitioned by event to avoid hot spots. Virtual queue absorbs on-sale traffic bursts."
+durability: "Completed reservations written to a replicated database with synchronous commit across at least 2 availability zones. Seat hold state recoverable from durable operation logs."
+out_of_scope:
+  - Resale and secondary marketplace
+  - Venue operations and management (seat map creation, event scheduling)
+  - Fraud scoring and detection
+  - Marketing emails and push notifications
+  - Payment gateway integration (assumes payment provider handles actual money movement)
+  - Recommendation engine or personalization
+  - Admin dashboards for venue operators or event organizers
+  - Mobile native applications (web-only for MVP)
+assumptions:
+  - Event catalog metadata and seat maps are pre-loaded by venue operators and change infrequently relative to reads.
+  - Seat hold duration is short (5-10 minutes); expired holds release seats back to inventory.
+  - Peak traffic occurs during scheduled on-sale times for high-demand events.
+  - Users authenticate before purchasing; anonymous users can browse but not hold or purchase.
+  - Payment processing is delegated to a third-party provider; the platform receives a confirmation token.
+  - Venue capacities are bounded (max ~100,000 seats per event).
+  - The system can use a virtual queue to manage on-sale traffic bursts.
+  - Search results and event listings can be eventually consistent (stale by seconds, not minutes).

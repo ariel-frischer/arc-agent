@@ -1,0 +1,160 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+    - name: Catalog search
+      requirement_ids:
+        - FR-001
+      endpoints:
+        - method: GET
+          path: /v1/catalog/search
+          description: Search the music catalog by text queries for tracks, albums, and artists with ranked relevance results.
+          response: CatalogSearchResponse
+          status_codes:
+            - 200
+          pagination: cursor
+    - name: Playback delivery
+      requirement_ids:
+        - FR-002
+      endpoints:
+        - method: GET
+          path: /v1/tracks/{track_id}/playback
+          description: Retrieve adaptive bitrate streaming information to begin near-instant playback for a track.
+          response: PlaybackManifestResponse
+          status_codes:
+            - 200
+            - 404
+    - name: Playlist management
+      requirement_ids:
+        - FR-003
+      endpoints:
+        - method: POST
+          path: /v1/playlists
+          description: Create a new personal playlist.
+          request: CreatePlaylistRequest
+          response: Playlist
+          status_codes:
+            - 201
+        - method: GET
+          path: /v1/playlists/{playlist_id}
+          description: Retrieve a playlist including its ordered tracks.
+          response: Playlist
+          status_codes:
+            - 200
+            - 404
+        - method: PUT
+          path: /v1/playlists/{playlist_id}
+          description: Update playlist metadata such as title.
+          request: UpdatePlaylistRequest
+          response: Playlist
+          status_codes:
+            - 200
+            - 404
+        - method: DELETE
+          path: /v1/playlists/{playlist_id}
+          description: Delete a personal playlist.
+          response: DeletePlaylistResponse
+          status_codes:
+            - 200
+            - 404
+        - method: POST
+          path: /v1/playlists/{playlist_id}/tracks
+          description: Add one or more tracks to a playlist.
+          request: AddTracksRequest
+          response: Playlist
+          status_codes:
+            - 200
+            - 404
+        - method: POST
+          path: /v1/playlists/{playlist_id}/actions/remove-tracks
+          description: Remove tracks from a playlist by entry identifiers.
+          request: RemoveTracksRequest
+          response: Playlist
+          status_codes:
+            - 200
+            - 404
+        - method: POST
+          path: /v1/playlists/{playlist_id}/actions/reorder-tracks
+          description: Reorder tracks within a playlist.
+          request: ReorderTracksRequest
+          response: Playlist
+          status_codes:
+            - 200
+            - 404
+    - name: Browse metadata
+      requirement_ids:
+        - FR-004
+      endpoints:
+        - method: GET
+          path: /v1/tracks/{track_id}
+          description: Retrieve detailed metadata for a track.
+          response: Track
+          status_codes:
+            - 200
+            - 404
+        - method: GET
+          path: /v1/albums/{album_id}
+          description: Retrieve detailed metadata for an album.
+          response: Album
+          status_codes:
+            - 200
+            - 404
+        - method: GET
+          path: /v1/artists/{artist_id}
+          description: Retrieve detailed metadata for an artist.
+          response: Artist
+          status_codes:
+            - 200
+            - 404
+        - method: GET
+          path: /v1/artists/{artist_id}/albums
+          description: List albums for an artist.
+          response: AlbumPage
+          status_codes:
+            - 200
+            - 404
+          pagination: cursor
+        - method: GET
+          path: /v1/albums/{album_id}/tracks
+          description: List tracks for an album.
+          response: TrackPage
+          status_codes:
+            - 200
+            - 404
+          pagination: cursor
+        - method: GET
+          path: /v1/me/library
+          description: Retrieve the current user's listening library overview.
+          response: UserLibrary
+          status_codes:
+            - 200
+        - method: GET
+          path: /v1/me/library/tracks
+          description: List saved tracks in the user's library.
+          response: TrackPage
+          status_codes:
+            - 200
+          pagination: cursor
+        - method: GET
+          path: /v1/me/library/albums
+          description: List saved albums in the user's library.
+          response: AlbumPage
+          status_codes:
+            - 200
+          pagination: cursor
+        - method: GET
+          path: /v1/me/library/artists
+          description: List followed artists in the user's library.
+          response: ArtistPage
+          status_codes:
+            - 200
+          pagination: cursor
+    - name: Real-time updates
+      requirement_ids:
+        - FR-005
+      endpoints:
+        - method: GET
+          path: /v1/me/events
+          description: Server-sent events stream for real-time playback state and playlist changes across devices.
+          response: RealtimeUpdatesResponse
+          status_codes:
+            - 200

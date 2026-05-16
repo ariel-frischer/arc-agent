@@ -1,0 +1,123 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+  - name: File Upload & Download
+    requirement_ids:
+      - FR-001
+      - FR-002
+    endpoints:
+      - method: POST
+        path: /v1/files/upload
+        description: Initiate a file upload. Returns a presigned URL for direct upload to object storage and a status URL to poll for completion.
+        request: CreateFileUploadRequest
+        response: UploadInitiationResponse
+        status_codes:
+          - 202
+        async:
+          accepted_status: 202
+          status_path: /v1/files/upload/{upload_id}
+      - method: GET
+        path: /v1/files
+        description: List files within a folder with cursor pagination.
+        response: FilePage
+        status_codes:
+          - 200
+        pagination: cursor
+      - method: GET
+        path: /v1/files/{file_id}
+        description: Retrieve metadata for a single file.
+        response: File
+        status_codes:
+          - 200
+          - 404
+      - method: GET
+        path: /v1/files/{file_id}/download
+        description: Redirect to a time-limited presigned download URL for the file blob.
+        response: RedirectResponse
+        status_codes:
+          - 302
+          - 404
+  - name: Folder Management
+    requirement_ids:
+      - FR-001
+      - FR-002
+    endpoints:
+      - method: POST
+        path: /v1/folders
+        description: Create a new folder in the user's hierarchy.
+        request: CreateFolderRequest
+        response: Folder
+        status_codes:
+          - 201
+          - 409
+      - method: GET
+        path: /v1/folders
+        description: List folders within a parent folder with cursor pagination.
+        response: FolderPage
+        status_codes:
+          - 200
+        pagination: cursor
+      - method: GET
+        path: /v1/folders/{folder_id}
+        description: Retrieve metadata for a single folder.
+        response: Folder
+        status_codes:
+          - 200
+          - 404
+  - name: Metadata Sync
+    requirement_ids:
+      - FR-003
+    endpoints:
+      - method: GET
+        path: /v1/sync/changes
+        description: Retrieve file and folder metadata changes since a given cursor for cross-device sync.
+        response: SyncChangesResponse
+        status_codes:
+          - 200
+        pagination: cursor
+  - name: Share Links
+    requirement_ids:
+      - FR-004
+      - FR-005
+    endpoints:
+      - method: POST
+        path: /v1/shares
+        description: Create a read-only share link for a file or folder with optional expiration.
+        request: CreateShareLinkRequest
+        response: ShareLink
+        status_codes:
+          - 201
+          - 404
+      - method: GET
+        path: /v1/shares
+        description: List all share links created by the authenticated user with cursor pagination.
+        response: ShareLinkPage
+        status_codes:
+          - 200
+        pagination: cursor
+      - method: GET
+        path: /v1/shares/{share_link_id}
+        description: Retrieve details for a specific share link.
+        response: ShareLink
+        status_codes:
+          - 200
+          - 404
+      - method: DELETE
+        path: /v1/shares/{share_link_id}
+        description: Revoke a share link by marking it inactive.
+        response: ShareLink
+        status_codes:
+          - 200
+          - 404
+  - name: Shared Content Access
+    requirement_ids:
+      - FR-004
+    endpoints:
+      - method: GET
+        path: /v1/shared/{token}
+        description: Access a shared file or folder using the share link token. Returns file metadata with download information or folder contents.
+        response: SharedAccessResponse
+        status_codes:
+          - 200
+          - 404
+          - 410

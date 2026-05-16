@@ -42,9 +42,9 @@ func init() {
 	rootCmd.AddCommand(validateCmd)
 	rootCmd.AddCommand(inspectCmd)
 	rootCmd.AddCommand(renderCmd)
-	rootCmd.AddCommand(benchmarkCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(configCmd)
+	addDevCommands(rootCmd)
 }
 
 func selectedConfigPath() string {

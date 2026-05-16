@@ -1,0 +1,279 @@
+schema_version: "1.0"
+components:
+    - name: Search API
+      description: Handles catalog search queries and returns ranked results for tracks, albums, and artists.
+      responsibilities:
+        - Parse and validate search queries.
+        - Route queries to appropriate search index shards.
+        - Return ranked, paginated results with relevance scores.
+        - Cache hot query results to reduce index load.
+      rationale: Isolates search-specific scaling (index sharding, query parsing) from other API traffic.
+      operational_concerns:
+        - Rate-limit expensive queries to prevent index overload.
+        - Monitor cache hit ratio for query result caching.
+        - Alert on search index lag behind catalog source of truth.
+    - name: Playback API
+      description: Manages audio streaming manifests and directs clients to audio delivery infrastructure.
+      responsibilities:
+        - Authenticate and authorize playback requests.
+        - Generate adaptive bitrate streaming manifests (HLS/DASH).
+        - Return CDN presigned URLs or edge locations for audio segments.
+        - Log playback starts for analytics (out of scope but acknowledged).
+      rationale: Separates metadata/control plane for playback from the bulk audio byte delivery path, keeping application servers lightweight.
+      operational_concerns:
+        - Validate entitlements before generating manifests.
+        - Monitor manifest generation latency p95.
+        - Rate-limit manifest requests to prevent abuse.
+    - name: Playlist API
+      description: Handles playlist creation, mutation, and reads with strong consistency guarantees.
+      responsibilities:
+        - Create, update, and delete playlists.
+        - Add, remove, and reorder tracks with position validation.
+        - Enforce ownership and access control.
+        - Emit playlist change events for real-time sync.
+      rationale: Playlist mutations require CP semantics; isolating this service allows tailored consistency mechanisms without affecting read-heavy paths.
+      operational_concerns:
+        - Enforce strict serialization for concurrent edits to the same playlist.
+        - Monitor replication lag for cross-region read-after-write.
+        - Alert on playlist mutation latency p95.
+    - name: Browse API
+      description: Serves catalog metadata reads for tracks, albums, artists, and user libraries.
+      responsibilities:
+        - Return track, album, artist metadata by ID.
+        - List album tracks and artist discographies with pagination.
+        - Serve user library overviews and saved content lists.
+        - Invalidate cache entries on catalog updates from ingestion pipeline.
+      rationale: Catalog metadata is read-heavy and cacheable; separating browse from mutation paths enables AP-optimized serving.
+      operational_concerns:
+        - Cache hot metadata aggressively; monitor staleness.
+        - Scale read replicas and cache clusters for peak evening traffic.
+        - Handle thundering herd on new release pages.
+    - name: Realtime Gateway
+      description: Maintains persistent connections for real-time updates across user devices.
+      responsibilities:
+        - Accept and maintain SSE/WebSocket connections from clients.
+        - Authenticate connections and subscribe to user-specific channels.
+        - Deliver playback state and playlist change events to connected devices.
+        - Support reconnection with last-event-ID for gap recovery.
+      rationale: Connection state is long-lived and memory-intensive; separating gateways from event storage allows independent scaling of connection capacity vs durability.
+      operational_concerns:
+        - Monitor connection count and memory per gateway instance.
+        - Implement heartbeat and stale connection cleanup.
+        - Scale gateways horizontally with sticky routing by user ID.
+    - name: Event Bus
+      description: Publishes internal events and fanouts real-time updates to connected gateways.
+      responsibilities:
+        - Receive playlist change events from Playlist API.
+        - Receive playback state events from Playback API.
+        - Fanout events toRealtime Gateway instances by user ID partition.
+        - Retain events with TTL for replay and gap recovery.
+      rationale: Decouples event producers (playlist mutations, playback starts) from consumers (realtime gateways), enabling async, durable fanout.
+      operational_concerns:
+        - Monitor topic partition lag and consumer group health.
+        - Ensure at-least-once delivery with idempotent consumers.
+        - Plan for partition rebalancing during peak load.
+    - name: Distributed Cache
+      description: Caches hot catalog metadata, playlists, and search results to reduce database and index load.
+      responsibilities:
+        - Store serialized catalog metadata (Track, Album, Artist).
+        - Store playlist summaries and user library overviews.
+        - Cache search result pages for frequent queries.
+        - Support TTL-based expiration and explicit invalidation.
+      rationale: Required to meet latency targets (100ms browse, 150ms search) and throughput (100K QPS search, 10M concurrent streams) without overloading primary stores.
+      operational_concerns:
+        - Monitor cache eviction rates and memory pressure.
+        - Plan for cache warming on cold starts or region failover.
+        - Handle hot-key issues for trending content.
+data_stores:
+    - name: User & Playlist Database
+      type: relational database (sharded)
+      description: Source of truth for user, playlist, and user library data with strong consistency and synchronous replication.
+    - name: Catalog Metadata Database
+      type: relational database
+      description: Source of truth for catalog metadata (tracks, albums, artists) with read replicas for scale.
+    - name: Search Index
+      type: search engine
+      description: Inverted index for full-text search over catalog with sharding for horizontal scale.
+    - name: Audio Object Store
+      type: object storage
+      description: Durable storage for audio assets with lifecycle tiers and cross-region replication.
+    - name: CDN
+      type: CDN
+      description: Edge cache for audio segments and manifests to minimize latency and origin load.
+    - name: Cache Cluster
+      type: in-memory cache (Redis/Memcached)
+      description: Distributed cache for hot metadata, playlists, and search results.
+    - name: Event Log
+      type: stream (Kafka/Pulsar)
+      description: Durable event log for real-time updates and async fanout.
+request_flows:
+    - name: Catalog search
+      steps:
+        - Client sends GET /v1/catalog/search to Search API.
+        - Search API checks Distributed Cache for recent identical query.
+        - 'Cache miss: Search API routes query to appropriate Search Index shard(s).'
+        - Search Index returns ranked results with track/album/artist IDs.
+        - Search API fetches display metadata from Distributed Cache or Catalog Metadata Database.
+        - Search API caches result page and returns response to client.
+    - name: Playback start
+      steps:
+        - Client sends GET /v1/tracks/{track_id}/playback to Playback API.
+        - Playback API validates user entitlement and rate limit.
+        - Playback API fetches track metadata (audio_asset_ids, duration) from Distributed Cache.
+        - Playback API generates adaptive bitrate manifest referencing CDN URLs for audio segments.
+        - Client receives manifest and requests audio segments directly from CDN.
+        - CDN serves segments from edge cache or fetches from Audio Object Store on miss.
+    - name: Playlist mutation
+      steps:
+        - Client sends POST/PUT to Playlist API (e.g., add tracks).
+        - Playlist API acquires distributed lock or uses user-ID sharding to serialize concurrent edits.
+        - Playlist API writes mutation to User & Playlist Database with synchronous replication to 2 zones.
+        - Playlist API publishes playlist change event to Event Bus.
+        - Playlist API returns updated playlist to client (read-after-write consistent).
+        - Event Bus fanouts event to Realtime Gateway instances for the user.
+        - Realtime Gateway pushes update to all connected client devices.
+    - name: Browse metadata
+      steps:
+        - Client sends GET /v1/tracks/{track_id} (or album/artist) to Browse API.
+        - Browse API checks Distributed Cache for serialized metadata.
+        - 'Cache miss: Browse API queries Catalog Metadata Database read replica.'
+        - Browse API populates cache and returns response to client.
+    - name: Real-time updates subscription
+      steps:
+        - Client opens SSE connection to Realtime Gateway with auth token and last-event-ID.
+        - Realtime Gateway authenticates and subscribes to user's channel on Event Bus.
+        - Realtime Gateway delivers buffered events from last-event-ID if reconnecting.
+        - On new playlist or playback events, Event Bus pushes to subscribed Realtime Gateway.
+        - Realtime Gateway forwards event to client over persistent connection.
+solution_progression:
+    - requirement_id: FR-001
+      bad:
+        summary: Single monolithic API server handles search, playback, playlists, and browse. All reads hit primary relational database directly. Audio streams through application servers. No caching or replication.
+        tradeoffs:
+            - Simple to develop but collapses under read load.
+            - Search queries scan entire catalog with LIKE; latency unacceptable.
+            - Audio streaming through app servers consumes bandwidth and CPU, preventing scale.
+            - Single database becomes bottleneck; no availability during failures.
+      good:
+        summary: Separate API services for search, playback, playlists, and browse. Catalog metadata on read replicas with basic Redis caching. Audio served via presigned object storage URLs. Playlist writes to primary database with row-level locking.
+        tradeoffs:
+            - Services scale independently; read replicas handle browse load.
+            - Cache reduces database pressure but invalidation is manual or TTL-based.
+            - Object storage URLs remove app servers from data path.
+            - Playlist writes still bottlenecked on single primary; cross-region latency for global users.
+      great:
+        summary: Regional API deployments with distributed cache clusters and cache warming. Search index sharded by catalog partition with query result caching and hot-query coalescing. CDN with edge caching for audio segments and manifests. Playlist service uses user-ID sharded database with per-user serialization, synchronous cross-zone replication, and async event fanout for real-time sync. Realtime gateways are stateless with sticky routing and event replay from durable log.
+        tradeoffs:
+            - 'Operational complexity: cache warming, index rebalancing, gateway scaling, and event log retention.'
+            - 'Cost: multiple regional cache clusters, CDN egress, and search index infrastructure.'
+            - 'Consistency: brief stale catalog reads accepted; playlist writes have higher latency due to replication and locking.'
+            - 'Failure modes: cache cold start degrades latency; event log partition lag delays real-time updates.'
+    - requirement_id: FR-002
+      bad:
+        summary: Application server streams audio file bytes directly from disk or database to client.
+        tradeoffs:
+            - Simple request/response model.
+            - App server bandwidth and CPU bound; cannot handle 10M concurrent streams.
+            - High latency for distant users; no adaptive bitrate.
+            - Single point of failure; no redundancy.
+      good:
+        summary: Application server returns presigned URLs to object storage for audio files. Client downloads directly from object storage. Metadata stored in database.
+        tradeoffs:
+            - App servers removed from data path; scale with metadata requests only.
+            - Object storage provides durability and basic geographic distribution.
+            - Latency still variable depending on object storage region vs user location.
+            - No edge caching; repeated segment downloads hit origin.
+      great:
+        summary: Playback API generates adaptive bitrate manifests (HLS/DASH) referencing CDN edge URLs. Audio segments are cached at CDN edge globally with origin shield. Object storage has cross-region replication and lifecycle tiers. Manifest generation is cached and validated with entitlements. Client performs adaptive bitrate selection based on network conditions.
+        tradeoffs:
+            - CDN cost for high egress volume and global edge presence.
+            - Manifest generation requires accurate entitlement checks; caching must respect user session boundaries.
+            - Cross-region object replication adds latency for newly ingested content to reach all edges.
+            - 'Operational complexity: CDN cache invalidation on rare asset updates, edge health monitoring.'
+    - requirement_id: FR-003
+      bad:
+        summary: Playlist stored in single table with JSON blob of tracks. Every edit reads and writes entire playlist. No concurrency control.
+        tradeoffs:
+            - Simple schema; easy to query full playlist.
+            - Race conditions on concurrent edits cause lost updates or duplicate tracks.
+            - Large playlists have high read/write amplification.
+            - No cross-device sync; clients must poll for changes.
+      good:
+        summary: Normalized playlist table with ordered track entries and optimistic locking (version column). Database transaction ensures atomic add/remove/reorder. Basic polling or simple WebSocket for sync.
+        tradeoffs:
+            - Optimistic locking prevents lost updates but requires client retry on conflict.
+            - Transactions on primary database ensure consistency but limit throughput per playlist.
+            - Polling is inefficient; simple WebSocket lacks durability and replay.
+      great:
+        summary: Playlist service uses user-ID sharded database with per-playlist distributed lock or compare-and-swap for serialization. Mutations are durably logged to write-ahead log before acknowledgment. Async event publication to Event Bus enables real-time cross-device sync via Realtime Gateway. Read path uses cache with explicit invalidation on mutation. Supports idempotent mutations with client-generated operation IDs.
+        tradeoffs:
+            - Distributed locking adds latency and complexity; deadlocks must be detected.
+            - Write-ahead logging and synchronous replication increase mutation latency (target 300ms p95).
+            - Event Bus and Realtime Gateway add operational components for durable, ordered delivery.
+            - Cache invalidation must be reliable; stale cache could serve pre-mutation playlist briefly.
+    - requirement_id: FR-004
+      bad:
+        summary: All metadata reads query primary catalog database directly with no indexes beyond primary keys.
+        tradeoffs:
+            - Simple and consistent.
+            - Cannot support search or filtered listings efficiently.
+            - Primary database overloaded by browse traffic; impacts playlist writes.
+            - No caching; every request hits database.
+      good:
+        summary: Catalog metadata on read replicas with database indexes for foreign key lookups (album tracks, artist albums). Redis caches individual entity pages. Pagination via OFFSET/LIMIT.
+        tradeoffs:
+            - Read replicas scale browse traffic away from primary.
+            - Redis reduces replica load for hot entities.
+            - OFFSET/LIMIT pagination degrades for large discographies.
+            - Cache invalidation on catalog updates requires application logic.
+      great:
+        summary: 'Multi-tier caching: CDN for static metadata assets (images, not in scope but acknowledged), Distributed Cache for serialized entity JSON, and read replicas for cache misses. Cursor-based pagination for album tracks and artist discographies. Search index serves as alternate read path for text queries. Catalog ingestion pipeline triggers cache invalidation and search index updates asynchronously.'
+        tradeoffs:
+            - Multiple cache layers increase consistency complexity; stale reads possible across tiers.
+            - Cursor-based pagination requires stable ordering; complicates dynamic sorting.
+            - Asynchronous search index updates create temporary inconsistency between browse and search results.
+            - 'Operational overhead: cache warming, replica lag monitoring, index backfill on schema changes.'
+    - requirement_id: FR-005
+      bad:
+        summary: Clients poll API every few seconds for playlist and playback state changes. Server maintains no persistent connection state.
+        tradeoffs:
+            - Simple to implement with standard HTTP infrastructure.
+            - 'Massive wasted load: 99% of polls return no changes.'
+            - 'High latency for state propagation: average poll interval/2.'
+            - Does not scale to millions of concurrent users due to connection overhead.
+      good:
+        summary: WebSocket or SSE connections maintained by application servers with in-memory pub/sub. Playlist mutations broadcast to connected clients of the same user.
+        tradeoffs:
+            - Near-instant delivery vs polling.
+            - Connection state tied to server process; server restart drops all connections.
+            - 'No durability: messages sent while client disconnected are lost.'
+            - Horizontal scaling requires sticky sessions or shared state; in-memory pub/sub does not distribute.
+      great:
+        summary: Dedicated Realtime Gateway service maintains SSE/WebSocket connections with sticky routing by user ID. Durable Event Bus (partitioned by user ID) persists all playlist and playback state events. Gateways subscribe to user-specific partitions and buffer recent events. Clients reconnect with last-event-ID for gap recovery. Backpressure applied when client cannot keep up; old events evicted by TTL. Separate from application servers to isolate connection memory pressure.
+        tradeoffs:
+            - 'Infrastructure complexity: partitioned event log, consumer group management, gateway auto-scaling by connection count.'
+            - 'Memory cost: gateways hold many long-lived connections; requires careful resource planning.'
+            - 'Event ordering and partition affinity: user events must route to same partition to preserve sequence.'
+            - Gap recovery limited by event retention TTL; very stale clients may miss updates.
+summary: The architecture separates read-heavy catalog operations (search, browse, playback metadata) from strongly-consistent playlist mutations and real-time sync. AP-optimized paths use CDN, distributed caches, and search indexes to meet latency and throughput targets. CP-optimized playlist writes use sharded databases with synchronous replication and durable event fanout. Audio bytes bypass application servers entirely via CDN-backed object storage. Real-time updates use stateless gateways over a durable event log, enabling cross-device sync with replay capability.
+key_decisions:
+    - decision: Use AP for catalog reads and CP for playlist writes.
+      rationale: Catalog search and browse can tolerate brief staleness for availability during partitions. Playlist mutations require strong consistency to prevent duplicates and lost edits per NFR-002.
+      tradeoffs:
+        - Read replicas and caches may lag behind source of truth by seconds.
+        - Playlist writes have higher latency due to synchronous replication and locking.
+    - decision: Serve audio bytes via CDN presigned URLs, not through application servers.
+      rationale: Meets NFR-003 (200ms TTFB) and NFR-004 (10M concurrent streams) by keeping application servers on the control path only. Follows Handling Large Blobs reference pattern.
+      tradeoffs:
+        - Requires CDN invalidation on audio asset updates (assets are immutable per assumptions, so rare).
+        - Loss of fine-grained per-request logging at the edge; analytics rely on client-side or CDN logs.
+    - decision: Use fanout-on-write for real-time updates via Event Bus.
+      rationale: Supports FR-005 (cross-device sync) with durable delivery and replay. Separates connection state (Realtime Gateway) from event durability (Event Bus). Follows Real-time Updates reference pattern.
+      tradeoffs:
+        - 'Adds infrastructure complexity: topic partitioning, consumer lag monitoring, and gap recovery logic.'
+        - Event ordering within a user channel must be preserved; requires partition-by-user-ID routing.
+    - decision: Cache-first for catalog browse and search with explicit invalidation.
+      rationale: Required to meet latency targets (100ms browse, 150ms search) and peak QPS. Follows Scaling Reads reference pattern.
+      tradeoffs:
+        - Cache invalidation on catalog updates must be handled; ingestion pipeline triggers invalidation.
+        - Brief stale reads possible after catalog update; acceptable per AP choice for reads.

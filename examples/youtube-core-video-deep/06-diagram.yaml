@@ -1,0 +1,73 @@
+schema_version: "1.0"
+title: YouTube Core Video Platform Architecture
+intent:
+  purpose: Show the single core architecture for video upload (FR-001), video library and management (FR-002, FR-004), and playback delivery (FR-003) with the async transcoding pipeline.
+  constraints:
+    - Keep one simple flowchart LR view centered on the upload, playback, and metadata paths with async processing marked separately.
+description: |
+  Shows the four main user flows: upload initiation via presigned URLs with direct-to-storage file transfer, asynchronous transcoding through a queue-backed worker pool, CDN-fronted adaptive bitrate playback, and metadata CRUD operations. The diagram separates the synchronous API paths from the async transcoding pipeline and CDN edge delivery, reflecting the three independent serving tiers from the high-level design.
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    User[User]
+    UploadAPI[Upload API]
+    MetadataService[Video Metadata Service]
+    PlaybackService[Playback Manifest Service]
+    Pipeline[Transcoding Pipeline]
+    Queue[(Transcoding Job Queue)]
+    Workers[Transcoding Worker Pool]
+    MetadataDB[(Video Metadata DB)]
+    ObjStore[(Object Storage)]
+    CDN[CDN]
+
+    %% FR-001: Upload initiation
+    User -->|1 Initiate upload| UploadAPI
+    UploadAPI -->|Write record| MetadataDB
+    UploadAPI -->|Presigned URL| ObjStore
+    User -->|Upload file| ObjStore
+
+    %% FR-001: Async transcoding
+    ObjStore -.->|Event| Pipeline
+    Pipeline -->|Update status| MetadataDB
+    Pipeline -->|Enqueue job| Queue
+    Queue -->|Pull job| Workers
+    Workers -->|Fetch source| ObjStore
+    Workers -->|Store renditions| ObjStore
+    Workers -.->|Complete| Pipeline
+    Pipeline -->|Save renditions| MetadataDB
+    Pipeline -->|Store manifest| ObjStore
+
+    %% FR-002: Video library
+    User -->|2 List videos| MetadataService
+    MetadataService -->|Query| MetadataDB
+
+    %% FR-003: Playback
+    User -->|3 Play video| PlaybackService
+    PlaybackService -->|Check ready| MetadataDB
+    User -->|Stream segments| CDN
+    CDN -->|Origin-pull| ObjStore
+
+    %% FR-004: Video management
+    User -->|4 Update or delete| MetadataService
+    MetadataService -->|Apply| MetadataDB
+    MetadataService -.->|Invalidate| CDN
+    MetadataService -.->|Cleanup| ObjStore
+
+    classDef service fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef storage fill:#fef3c7,stroke:#d97706,color:#0f172a
+    classDef async fill:#1f2937,stroke:#111827,color:#ffffff
+    classDef delivery fill:#f3e8ff,stroke:#9333ea,color:#0f172a
+    classDef client fill:#f0fdf4,stroke:#16a34a,color:#0f172a
+
+    class UploadAPI,MetadataService,PlaybackService,Pipeline,Workers service
+    class MetadataDB,ObjStore storage
+    class Queue async
+    class CDN delivery
+    class User client
+referenced_components:
+  - Upload API
+  - Video Metadata Service
+  - Playback Manifest Service
+  - Transcoding Pipeline
+  - Transcoding Worker Pool
+  - CDN

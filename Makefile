@@ -66,8 +66,8 @@ bin: build ## Alias for build; writes bin/arc-agent
 run: ## Run main package
 	go run ${LDFLAGS} ./cmd/arc-agent/
 
-benchmark: ## Evaluate fixed benchmark outputs and write benchmark/scorecard.json
-	go run ${LDFLAGS} ./cmd/arc-agent/ benchmark evaluate --no-mermaid
+benchmark: ## Experimental fixed-output scorecard for maintainers
+	go run -tags dev ${LDFLAGS} ./cmd/arc-agent/ benchmark evaluate --no-mermaid
 
 uninstall: ## Uninstall arc-agent
 	@./uninstall.sh

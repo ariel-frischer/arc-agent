@@ -1,0 +1,72 @@
+schema_version: "1.0"
+problem: Design a music streaming service that enables users to search a large catalog, stream audio, and manage playlists.
+functional_requirements:
+  - id: FR-001
+    description: Users can search the music catalog by track, album, artist, or genre with ranked results.
+  - id: FR-002
+    description: Users can stream audio tracks with adaptive bitrate and continuous playback across sessions.
+  - id: FR-003
+    description: Users can create, edit, reorder, and delete personal playlists.
+  - id: FR-004
+    description: Users can add tracks to their personal library and follow public playlists.
+non_functional_requirements:
+  - id: NFR-001
+    category: latency
+    description: Audio streaming must start quickly to maintain user engagement.
+    measurable_target: p95 under 100 ms for time-to-first-byte on playback requests.
+  - id: NFR-002
+    category: availability
+    description: Playback and search must remain available during component failures.
+    measurable_target: 99.99% availability for streaming and search endpoints.
+  - id: NFR-003
+    category: consistency
+    description: Playlist mutations must not lose data or produce conflicting states.
+    measurable_target: Strong consistency for playlist create, update, and delete operations with read-after-write guarantee under 500 ms.
+  - id: NFR-004
+    category: throughput
+    description: The system must support peak concurrent usage without degradation.
+    measurable_target: Sustain 2 million concurrent audio streams and 500,000 search queries per second at peak.
+  - id: NFR-005
+    category: durability
+    description: User-generated playlists and library data must survive infrastructure failures.
+    measurable_target: Replicate user data across 3 availability zones with RPO under 1 minute and zero unrecoverable loss.
+cap_choice:
+  choice: AP for reads, CP for writes.
+  rationale: >
+    Search, catalog metadata, and streaming lookups tolerate brief staleness
+    to maximize availability under load. Playlist mutations and library
+    additions require strong consistency to prevent lost updates and conflicting states.
+latency_targets:
+  - operation: Search query
+    target: p95 under 150 ms
+  - operation: Playback time-to-first-byte
+    target: p95 under 100 ms
+  - operation: Playlist read
+    target: p95 under 100 ms
+  - operation: Playlist write
+    target: p95 under 300 ms
+throughput: >
+  Peak of 2 million concurrent audio streams and 500,000 search queries per second;
+  10 million daily playlist mutations.
+scalability: >
+  Horizontally scale stateless API and streaming services behind load balancers;
+  shard playlist and user-library storage by user ID; cache catalog and search index reads independently.
+durability: >
+  Audio files in object storage with 99.999999999% durability;
+  user playlists and library replicated across 3 availability zones with automated snapshots.
+out_of_scope:
+  - Podcasts, audiobooks, and spoken-word content
+  - Creator analytics, royalty reporting, and artist dashboards
+  - Advertising, ad insertion, and sponsored content
+  - Offline downloads and device-local sync
+  - Music recommendation and personalization algorithms
+  - Social features and friend activity feeds
+  - Billing, subscriptions, and payment processing
+  - Live audio streaming and real-time broadcasts
+assumptions:
+  - Catalog content is licensed and platform-managed, not user-generated
+  - Clients support adaptive streaming protocols (HLS/DASH)
+  - Playback analytics and listen history are eventually consistent
+  - Network conditions support sustained 320 kbps audio streaming
+  - Copyright compliance and content licensing are handled externally
+  - User identity and authentication are provided by an external identity service

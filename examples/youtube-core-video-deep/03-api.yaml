@@ -1,0 +1,68 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+  - name: Video upload
+    requirement_ids:
+      - FR-001
+    endpoints:
+      - method: POST
+        path: /v1/videos
+        description: Initiate a video upload with title and description. Returns a presigned object-storage URL for direct file upload and a status URL for tracking transcoding progress.
+        request: CreateVideoRequest
+        response: CreateVideoResponse
+        status_codes:
+          - 202
+        async:
+          accepted_status: 202
+          status_path: /v1/videos/{video_id}
+
+  - name: Video library
+    requirement_ids:
+      - FR-002
+    endpoints:
+      - method: GET
+        path: /v1/videos
+        description: List the authenticated user's uploaded videos with processing status and metadata, ordered by most recent first.
+        response: VideoPage
+        status_codes:
+          - 200
+        pagination: cursor
+      - method: GET
+        path: /v1/videos/{video_id}
+        description: Retrieve a single video's metadata, processing status, and available renditions.
+        response: Video
+        status_codes:
+          - 200
+          - 404
+
+  - name: Video playback
+    requirement_ids:
+      - FR-003
+    endpoints:
+      - method: GET
+        path: /v1/videos/{video_id}/playback
+        description: Return an adaptive-bitrate master manifest URL served through the CDN for the requested video.
+        response: PlaybackResponse
+        status_codes:
+          - 200
+          - 404
+
+  - name: Video management
+    requirement_ids:
+      - FR-004
+    endpoints:
+      - method: PATCH
+        path: /v1/videos/{video_id}
+        description: Update a video's title or description metadata.
+        request: UpdateVideoRequest
+        response: Video
+        status_codes:
+          - 200
+          - 404
+      - method: DELETE
+        path: /v1/videos/{video_id}
+        description: Delete a video and all its transcoded renditions permanently.
+        response: Video
+        status_codes:
+          - 200
+          - 404

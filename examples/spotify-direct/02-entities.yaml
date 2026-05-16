@@ -1,0 +1,125 @@
+schema_version: "1.0"
+entities:
+    - name: User
+      description: Person or account that owns playlists and listening library.
+      id_field: user_id
+      fields:
+        - name: user_id
+          type: string
+          description: Stable user identifier.
+        - name: display_name
+          type: string
+          description: Display name chosen by the user.
+        - name: created_at
+          type: timestamp
+          description: ISO 8601 timestamp of account creation.
+        - name: last_active_at
+          type: timestamp
+          description: ISO 8601 timestamp of last activity.
+    - name: Track
+      description: A single musical recording with associated metadata and audio assets.
+      id_field: track_id
+      fields:
+        - name: track_id
+          type: string
+          description: Stable track identifier.
+        - name: title
+          type: string
+          description: Display title of the track.
+        - name: primary_artist_id
+          type: string
+          description: Reference to the primary artist.
+        - name: album_id
+          type: string
+          description: Reference to the containing album.
+        - name: duration_seconds
+          type: integer
+          description: Duration in seconds.
+        - name: audio_asset_ids
+          type: list<string>
+          description: Ordered list of ISRC or internal identifiers for available audio encodings.
+        - name: created_at
+          type: timestamp
+          description: ISO 8601 timestamp of catalog ingestion.
+    - name: Album
+      description: A collection of tracks released together.
+      id_field: album_id
+      fields:
+        - name: album_id
+          type: string
+          description: Stable album identifier.
+        - name: title
+          type: string
+          description: Display title of the album.
+        - name: primary_artist_id
+          type: string
+          description: Reference to the primary artist.
+        - name: track_ids
+          type: list<string>
+          description: Ordered list of track IDs in album sequence.
+        - name: release_date
+          type: date
+          description: Release date in ISO 8601 format.
+        - name: created_at
+          type: timestamp
+          description: ISO 8601 timestamp of catalog ingestion.
+    - name: Artist
+      description: A musical performer or group with a discography.
+      id_field: artist_id
+      fields:
+        - name: artist_id
+          type: string
+          description: Stable artist identifier.
+        - name: name
+          type: string
+          description: Display name of the artist.
+        - name: album_ids
+          type: list<string>
+          description: List of album IDs in the artist's discography.
+        - name: created_at
+          type: timestamp
+          description: ISO 8601 timestamp of catalog ingestion.
+    - name: Playlist
+      description: User-curated ordered collection of tracks.
+      id_field: playlist_id
+      fields:
+        - name: playlist_id
+          type: string
+          description: Stable playlist identifier.
+        - name: owner_user_id
+          type: string
+          description: Reference to the owning user.
+        - name: title
+          type: string
+          description: Display title of the playlist.
+        - name: track_entries
+          type: list<PlaylistTrackEntry>
+          description: Ordered list of track IDs with optional position annotations for reordering.
+        - name: created_at
+          type: timestamp
+          description: ISO 8601 timestamp of playlist creation.
+        - name: updated_at
+          type: timestamp
+          description: ISO 8601 timestamp of last modification.
+    - name: UserLibrary
+      description: A user's saved tracks, albums, and followed artists for quick access.
+      id_field: library_id
+      fields:
+        - name: library_id
+          type: string
+          description: Stable library identifier.
+        - name: user_id
+          type: string
+          description: Reference to the owning user.
+        - name: saved_track_ids
+          type: set<string>
+          description: Set of saved track IDs.
+        - name: saved_album_ids
+          type: set<string>
+          description: Set of saved album IDs.
+        - name: followed_artist_ids
+          type: set<string>
+          description: Set of followed artist IDs.
+        - name: updated_at
+          type: timestamp
+          description: ISO 8601 timestamp of last modification.

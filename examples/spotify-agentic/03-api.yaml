@@ -1,0 +1,153 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+  - name: Catalog search
+    requirement_ids:
+      - FR-001
+    endpoints:
+      - method: GET
+        path: /v1/search
+        description: Search the music catalog by track, album, artist, or genre with ranked results.
+        response: SearchResponse
+        status_codes:
+          - 200
+
+  - name: Audio streaming
+    requirement_ids:
+      - FR-002
+    endpoints:
+      - method: GET
+        path: /v1/tracks/{track_id}/stream
+        description: Request an audio stream for a track, returning a redirect to the CDN edge for adaptive bitrate delivery.
+        response: RedirectResponse
+        status_codes:
+          - 302
+          - 404
+      - method: GET
+        path: /v1/me/playback-state
+        description: Retrieve the user's current playback state and position to enable continuous playback across sessions.
+        response: PlaybackStateResponse
+        status_codes:
+          - 200
+      - method: PUT
+        path: /v1/me/playback-state
+        description: Update the user's playback state and position.
+        request: UpdatePlaybackStateRequest
+        response: PlaybackStateResponse
+        status_codes:
+          - 200
+
+  - name: Playlist management
+    requirement_ids:
+      - FR-003
+    endpoints:
+      - method: POST
+        path: /v1/playlists
+        description: Create a new personal playlist.
+        request: CreatePlaylistRequest
+        response: Playlist
+        status_codes:
+          - 201
+      - method: GET
+        path: /v1/me/playlists
+        description: List the user's personal playlists.
+        response: PlaylistPage
+        status_codes:
+          - 200
+      - method: GET
+        path: /v1/playlists/{playlist_id}
+        description: Retrieve a playlist's metadata.
+        response: Playlist
+        status_codes:
+          - 200
+          - 404
+      - method: PUT
+        path: /v1/playlists/{playlist_id}
+        description: Edit a playlist's name, description, or visibility.
+        request: UpdatePlaylistRequest
+        response: Playlist
+        status_codes:
+          - 200
+          - 404
+      - method: DELETE
+        path: /v1/playlists/{playlist_id}
+        description: Delete a personal playlist.
+        response: DeleteResponse
+        status_codes:
+          - 204
+          - 404
+      - method: GET
+        path: /v1/playlists/{playlist_id}/tracks
+        description: List the tracks in a playlist.
+        response: TrackPage
+        status_codes:
+          - 200
+          - 404
+      - method: POST
+        path: /v1/playlists/{playlist_id}/tracks
+        description: Add one or more tracks to a playlist.
+        request: AddTracksRequest
+        response: Playlist
+        status_codes:
+          - 201
+          - 404
+      - method: DELETE
+        path: /v1/playlists/{playlist_id}/tracks/{track_id}
+        description: Remove a track from a playlist.
+        response: DeleteResponse
+        status_codes:
+          - 204
+          - 404
+      - method: PUT
+        path: /v1/playlists/{playlist_id}/tracks/reorder
+        description: Reorder tracks within a playlist.
+        request: ReorderTracksRequest
+        response: Playlist
+        status_codes:
+          - 200
+          - 404
+
+  - name: User library
+    requirement_ids:
+      - FR-004
+    endpoints:
+      - method: POST
+        path: /v1/library/tracks/{track_id}
+        description: Add a track to the user's personal library.
+        response: Track
+        status_codes:
+          - 201
+          - 409
+      - method: DELETE
+        path: /v1/library/tracks/{track_id}
+        description: Remove a track from the user's personal library.
+        response: DeleteResponse
+        status_codes:
+          - 204
+          - 404
+      - method: GET
+        path: /v1/library/tracks
+        description: List tracks saved in the user's personal library.
+        response: TrackPage
+        status_codes:
+          - 200
+      - method: POST
+        path: /v1/playlists/{playlist_id}/follow
+        description: Follow a public playlist.
+        response: Playlist
+        status_codes:
+          - 201
+          - 404
+      - method: DELETE
+        path: /v1/playlists/{playlist_id}/follow
+        description: Unfollow a public playlist.
+        response: DeleteResponse
+        status_codes:
+          - 204
+          - 404
+      - method: GET
+        path: /v1/library/playlists
+        description: List public playlists the user follows.
+        response: PlaylistPage
+        status_codes:
+          - 200

@@ -6,9 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-05-16
+
 ### Removed
 
 - Obsolete workflow buildout design note.
+
+### Fixed
+
+- Align dark Excalidraw image exports with excalidraw_theme by using the resolved dark canvas background instead of excalirender dark-mode inversion.
+
+### Added
+
+- Tracked examples gallery with validated design workspaces, Mermaid renders, and dark-theme Excalidraw renders.
+
+### Changed
+
+- Benchmark evaluator is now gated behind dev builds and documented only as experimental maintainer tooling.
 
 ## [0.1.0] - 2026-05-16
 
@@ -39,5 +53,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Initial project scaffolding
 
-[Unreleased]: https://github.com/ariel-frischer/arc-agent/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ariel-frischer/arc-agent/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ariel-frischer/arc-agent/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ariel-frischer/arc-agent/compare/v0.0.1...v0.1.0

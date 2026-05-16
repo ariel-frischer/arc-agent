@@ -271,8 +271,9 @@ Formats:
 
 Use comma-separated formats to render multiple optional outputs in one command.
 Set `render_formats` in config to change what `arc-agent render <workspace>`
-writes by default. Set `excalidraw_theme: dark` in config, or pass
-`--excalidraw-theme dark`, to render dark Excalidraw scenes. Use `--json` to
+writes by default. Excalidraw renders use the dark theme by default; set
+`excalidraw_theme: light` in config, or pass `--excalidraw-theme light`, for
+light Excalidraw scenes. Use `--json` to
 emit the workspace, effective format, and rendered file list.
 
 When `mmdc` is on `PATH`, Excalidraw rendering reuses Mermaid's SVG node

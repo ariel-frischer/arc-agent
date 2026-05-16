@@ -1,0 +1,64 @@
+schema_version: "1.0"
+problem: Design a file storage service where users upload files, organize them in folders, sync metadata across devices, and share files via links.
+functional_requirements:
+  - id: FR-001
+    description: Users can upload files of any type up to 10 GB and organize them in a nested folder hierarchy.
+  - id: FR-002
+    description: Users can retrieve and download their files by navigating the folder structure.
+  - id: FR-003
+    description: Users can sync folder and file metadata (names, sizes, timestamps, paths) across multiple devices.
+  - id: FR-004
+    description: Users can generate shareable read-only links to grant access to specific files or folders.
+  - id: FR-005
+    description: Users can manage shared links by viewing, revoking, and setting optional expiration on them.
+non_functional_requirements:
+  - id: NFR-001
+    category: availability
+    description: The service must remain available for reads even during partial infrastructure failures.
+    measurable_target: 99.9% uptime for read operations per month.
+  - id: NFR-002
+    category: consistency
+    description: Uploads and share link mutations must be durable and immediately visible after acknowledgment.
+    measurable_target: Strong consistency on write acknowledgment; eventual consistency on metadata listing under 5 seconds.
+  - id: NFR-003
+    category: latency
+    description: Metadata operations (folder listing, file info, share link resolution) must feel interactive.
+    measurable_target: p95 under 200 ms.
+  - id: NFR-004
+    category: throughput
+    description: The system must handle a read-heavy workload with a high ratio of downloads to uploads.
+    measurable_target: Support 500 million metadata reads and 10 million uploads per day.
+  - id: NFR-005
+    category: durability
+    description: Uploaded file bytes must never be lost and metadata must survive infrastructure failures.
+    measurable_target: 99.999999999% (11 nines) durability for file blobs; point-in-time recovery for metadata within 30 days.
+cap_choice:
+  choice: AP for reads, CP for writes
+  rationale: Folder listing and metadata reads can tolerate brief staleness (seconds) to remain available during regional failures. Upload acknowledgments and share link mutations must be strongly consistent so users never lose confirmed data or encounter broken share links.
+latency_targets:
+  - operation: upload initiation (presigned URL acquisition)
+    target: p95 under 100 ms
+  - operation: folder metadata listing
+    target: p95 under 200 ms
+  - operation: download redirect (presigned URL resolution)
+    target: p95 under 100 ms
+  - operation: share link creation
+    target: p95 under 200 ms
+throughput: 500 million metadata reads per day; 10 million uploads per day; peak read-to-write ratio approximately 50:1.
+scalability: Horizontally scale stateless API services and metadata caches behind a load balancer; use object storage with built-in horizontal scaling for file blobs; partition metadata by user ID for database scaling.
+durability: File blobs stored in object storage with 11 nines durability and cross-region replication; metadata stored in a replicated relational database with automated backups and point-in-time recovery up to 30 days.
+out_of_scope:
+  - Collaborative real-time editing of files
+  - Enterprise administration, user provisioning, and SSO
+  - Malware and virus scanning of uploaded files
+  - Backup and restore user interface or self-service recovery flows
+  - Offline local sync agent with conflict resolution
+  - Version history and file revision tracking
+  - Billing, subscription management, and storage quota enforcement
+assumptions:
+  - Max file size is 10 GB per file.
+  - Average user stores fewer than 100,000 files.
+  - Share links are read-only and do not support write or edit permissions.
+  - Users authenticate through a separate identity service already in place (out of scope for this design).
+  - Metadata sync operates server-mediated; there is no peer-to-peer device sync.
+  - IP-based rate limiting is acceptable for abuse prevention on share links.

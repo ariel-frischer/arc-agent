@@ -5,6 +5,11 @@ Date prepared: 2026-05-15
 This runbook prepares comparable prompts for benchmarking `arc-agent` against
 public system-design and diagram skills.
 
+This is an experimental maintainer-only scorecard, not a production benchmark
+suite. It currently covers two fixed prompts and assumes outputs have already
+been generated or collected. Use it for rough regression signals and comparison
+notes, not as a product-facing quality claim.
+
 ## Repeatable Scorecard
 
 After generating or collecting benchmark outputs, write the deterministic
@@ -17,8 +22,12 @@ make benchmark
 Equivalent direct command:
 
 ```bash
-go run ./cmd/arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
+go run -tags dev ./cmd/arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
 ```
+
+The benchmark command is compiled only in dev builds. It is not present in
+normal production binaries and is not part of standard workflow generation,
+validation, rendering, or release builds.
 
 Omit `--no-mermaid` when `mmdc` from `@mermaid-js/mermaid-cli` is installed and
 you want public-skill `diagram.mmd` files parsed as part of the scorecard.

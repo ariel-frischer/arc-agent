@@ -1,8 +1,16 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.1:
+        date: 2026-05-16
         removed:
             - Obsolete workflow buildout design note.
+        fixed:
+            - Align dark Excalidraw image exports with excalidraw_theme by using the resolved dark canvas background instead of excalirender dark-mode inversion.
+        added:
+            - Tracked examples gallery with validated design workspaces, Mermaid renders, and dark-theme Excalidraw renders.
+        changed:
+            - Benchmark evaluator is now gated behind dev builds and documented only as experimental maintainer tooling.
     0.1.0:
         date: 2026-05-16
         added:
@@ -22,19 +30,19 @@ versions:
             - Release automation now validates changelog sync, quality gates, and GoReleaser dry-runs before publishing.
         internal:
             added:
-                - "Workflow internals: stage metadata, prompt contract regression coverage, fake-agent golden tests, run logs, retry metadata, and deterministic Hello Interview reference context."
-                - "Agent internals: provider-specific command adapters for OpenCode, Codex, and Claude Code, workspace-local validator exposure, and isolated temporary workspace execution."
-                - "Rendering internals: Mermaid-to-Excalidraw conversion improvements, optional mmdc SVG geometry use, excalirender image export paths, and dark-theme configuration plumbing."
-                - "Release internals: GitHub Actions CI/release workflow, GoReleaser v2 compatibility, changelog preflight checks, and private GitHub release setup."
+                - 'Workflow internals: stage metadata, prompt contract regression coverage, fake-agent golden tests, run logs, retry metadata, and deterministic Hello Interview reference context.'
+                - 'Agent internals: provider-specific command adapters for OpenCode, Codex, and Claude Code, workspace-local validator exposure, and isolated temporary workspace execution.'
+                - 'Rendering internals: Mermaid-to-Excalidraw conversion improvements, optional mmdc SVG geometry use, excalirender image export paths, and dark-theme configuration plumbing.'
+                - 'Release internals: GitHub Actions CI/release workflow, GoReleaser v2 compatibility, changelog preflight checks, and private GitHub release setup.'
             fixed:
-                - "Provider edge cases: stale flag state in tests, Codex relative workspace paths, inherited cwd behavior, stale configured command/model reuse, and Claude sandbox settings."
-                - "Direct runner edge cases: raw model id normalization, empty/length-capped response retries, HTTP timeout handling, API key persistence, and direct init prompt flow."
-                - "Terminal setup edge cases: raw-mode selector redraws, Ctrl+C/Ctrl+D handling, custom model input restoration, and cursor placement after selection."
-                - "Diagram/rendering edge cases: compact Excalidraw bounds, asymmetric Mermaid nodes, duplicate edge collapse, high-contrast node styling, and Markdown spacing."
+                - 'Provider edge cases: stale flag state in tests, Codex relative workspace paths, inherited cwd behavior, stale configured command/model reuse, and Claude sandbox settings.'
+                - 'Direct runner edge cases: raw model id normalization, empty/length-capped response retries, HTTP timeout handling, API key persistence, and direct init prompt flow.'
+                - 'Terminal setup edge cases: raw-mode selector redraws, Ctrl+C/Ctrl+D handling, custom model input restoration, and cursor placement after selection.'
+                - 'Diagram/rendering edge cases: compact Excalidraw bounds, asymmetric Mermaid nodes, duplicate edge collapse, high-contrast node styling, and Markdown spacing.'
             changed:
-                - "Prompt templates now include explicit instruction priority, source hierarchy, conflict handling, source-material boundaries, examples, self-checks, and private-reasoning guidance."
-                - "Validation reports now include artifact paths, fields, expected shapes, repair hints, and cross-reference diagnostics."
-                - "README and docs were reorganized around install, quickstart, usage, sandboxing, direct mode, benchmark notes, and skill installation."
+                - Prompt templates now include explicit instruction priority, source hierarchy, conflict handling, source-material boundaries, examples, self-checks, and private-reasoning guidance.
+                - Validation reports now include artifact paths, fields, expected shapes, repair hints, and cross-reference diagnostics.
+                - README and docs were reorganized around install, quickstart, usage, sandboxing, direct mode, benchmark notes, and skill installation.
     0.0.1:
         date: 2026-01-01
         added:

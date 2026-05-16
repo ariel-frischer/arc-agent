@@ -1,0 +1,122 @@
+schema_version: "1.0"
+deep_dives:
+  - id: DD-001
+    title: Seat inventory lock contention and hold expiry race conditions
+    addresses:
+      - NFR-002
+      - FR-003
+      - FR-004
+    summary: >
+      The Seat Inventory Service uses pessimistic row-level locks per event
+      partition to prevent overselling. During a major on-sale (10x burst),
+      tens of thousands of concurrent users target the same event, creating
+      lock contention on the seat rows. Each hold request locks selected seat
+      rows, validates availability, transitions them to held, and commits.
+      Under high contention, lock wait times inflate hold latency beyond the
+      p95 500ms target. Separately, the Hold Expiry Worker races with new hold
+      requests: a worker releasing an expired hold at the same moment a user
+      attempts to hold the same seat can cause a transient 409 conflict if the
+      worker's transaction interleaves. The architecture mitigates contention
+      by gating on-sale traffic through the virtual queue (releasing users at
+      a rate the DB can sustain), bounding row lock duration with short hold
+      timeouts, and using a per-event lock shard so one event's contention
+      does not spill to others. Lock wait time, hold request p99 latency, and
+      expiry-to-release lag are the key operational signals.
+    risks:
+      - Lock queue depth on a single hot event can exceed the DB connection pool, causing cascading timeouts across all events sharing the pool.
+      - The Hold Expiry Worker's read-modify-write cycle (scan expired holds, then update seat state) creates a window where a concurrent hold request reads stale available status and proceeds, then both the worker and the request attempt conflicting updates.
+      - If the virtual queue releases users faster than the Seat Inventory Store can process locks, lock wait times grow non-linearly and the p95 500ms hold latency target is missed.
+      - A long-running hold transaction (e.g., slow network between service and DB) holds row locks for extended time, blocking other users from those same seats even if the hold ultimately fails and rolls back.
+      - Partitioning by event_id concentrates all seats for a stadium-sized event (~100K seats) into a single DB partition; one slow query on that partition affects all seat operations for that event.
+    mitigations:
+      - "The virtual queue acts as the primary admission controller: tune the release rate so that in-flight hold requests stay below the DB's max_connections and the lock pool remains healthy."
+      - Use `SELECT ... FOR UPDATE NOWAIT` or `SKIP LOCKED` to fail fast on locked rows rather than blocking; the client receives an immediate 409 and can retry or select different seats.
+      - The Hold Expiry Worker uses batched, paginated scans with small page sizes (e.g., 100 holds per batch) and short lock timeouts so it does not block user-facing holds.
+      - Set a statement-level timeout on hold transactions (e.g., 200ms) so a slow transaction releases locks promptly; the client retries with idempotency.
+      - Monitor `pg_locks` and lock queue depth per event partition as real-time signals; auto-throttle the virtual queue release rate when lock contention exceeds a threshold.
+      - For the highest-demand events, pre-shard seat rows into multiple logical groups (e.g., by section) within the same event partition, reducing the lock surface for any single hold request.
+  - id: DD-002
+    title: Virtual queue burst absorption and reconnection mechanics
+    addresses:
+      - NFR-004
+      - NFR-003
+      - FR-003
+    summary: >
+      The virtual queue sits in front of the API tier during on-sale events to
+      absorb 10x traffic bursts (NFR-004). Users are assigned a queue position
+      and a signed queue token, then poll for their position. The queue releases
+      users into the API tier at a configurable rate that keeps the Seat
+      Inventory and Checkout services within their sustainable throughput. The
+      critical challenge is that the queue itself must accept and track up to
+      10M concurrent connections during a major on-sale, and it must handle
+      users who disconnect (close browser, lose network) and reconnect.
+      Abandoned positions must time out so the queue does not stall. The queue
+      also applies fair ordering: users who joined first are released first,
+      and the queue token carries a timestamp and cryptographic signature to
+      prevent position forgery. Key signals are queue depth, average wait time,
+      reconnection rate, and token validation failure rate.
+    risks:
+      - The queue service itself becomes the bottleneck if it cannot handle 10M concurrent WebSocket or long-poll connections; naive in-memory position tracking on a single node collapses under that connection count.
+      - A user who disconnects and reconnects loses their queue position, causing frustration and support tickets; but allowing unbounded reconnection allows queue-jumping attacks.
+      - Queue position polling (e.g., every 5 seconds) generates 2M req/s for 10M users, which can overwhelm the queue service if not designed for connection-light push semantics.
+      - Users who wait through the queue only to find the event sold out creates a poor experience; the queue must communicate inventory depletion in near-real time so users are not held for a sold-out event.
+      - Cryptographic token validation at queue entry and exit adds latency; if the signing key is rotated mid-on-sale, tokens issued with the old key are rejected and all queued users must rejoin.
+    mitigations:
+      - Use a horizontally scalable queue backend (e.g., Redis Cluster with partitioned sorted sets or a cloud-native queue service) that can scale out by adding shards as connection count grows.
+      - Issue a signed queue token (JWT-like) at initial entry that encodes position, timestamp, and a short validity window (e.g., 15 minutes). On reconnect, the token is revalidated and the user resumes their position if within the validity window and the seat has not been released.
+      - Use server-sent push (WebSocket or SSE) to update position and wait time, eliminating poll-based load. The queue gateway is a lightweight connection proxy that fans out to the backend shards.
+      - The queue subscribes to the Event Catalog Store for status transitions (sold_out, cancelled) and broadcasts a terminal message to all users waiting for that event, allowing them to exit the queue immediately.
+      - "Token signing keys are pre-provisioned with overlap: two active keys (current and previous) are both accepted during the rotation window so in-flight tokens remain valid. Metric token validation failures to detect rotation issues."
+      - Set a max queue depth per event; if the queue is full, return a 503 with Retry-After header immediately rather than accepting users into an unreasonably long wait.
+  - id: DD-003
+    title: Checkout saga idempotency and payment-seat reconciliation
+    addresses:
+      - FR-004
+      - NFR-005
+      - NFR-002
+    summary: >
+      The checkout flow is a saga: validate hold, charge payment provider,
+      transition seats from held to reserved, create reservation record, mark
+      hold as converted. Each step can fail, and the payment step is
+      particularly dangerous because the payment provider may succeed on their
+      side but the response is lost in transit (timeout, network partition).
+      Without idempotency, a client retry causes a second charge. The design
+      uses a client-supplied idempotency key (e.g., hold_id + timestamp
+      hash) on the POST /v1/reservations endpoint. The Checkout Service
+      deduplicates by key and returns the already-created reservation on
+      duplicate requests. The most critical edge case is when the payment
+      provider confirms the charge but the DB transaction that transitions
+      seats and creates the reservation fails. In this state, money moved but
+      the user has no reservation. An async reconciliation worker periodically
+      scans for such orphaned payments: reservations where payment_token
+      exists but seat state is still held, or where the payment was captured
+      in the provider's ledger but no reservation was created. The worker
+      completes the reservation or initiates a refund via the payment
+      provider's API. Key signals are checkout success rate, idempotency key
+      collision rate, payment-to-reservation conversion rate, and
+      reconciliation worker backlog depth.
+    risks:
+      - The idempotency key cache (e.g., Redis) loses data during a failure, causing duplicate charges on retry after the cache is restored.
+      - Payment provider idempotency uses a different key scheme (provider-side idempotency key), so the platform idempotency key alone does not prevent double charges if the same authorization is retried with different platform keys.
+      - The reconciliation worker may not discover an orphan fast enough (e.g., scan interval of 60 seconds), causing the user to contact support before the reservation is complete.
+      - If the seat transition transaction fails after the payment is captured, the seats remain in held state; the hold may expire before the reconciliation worker resolves the issue, releasing seats that were already paid for (causing overselling if they are re-sold).
+      - An aggressive retry storm from many clients after a brief Checkout Service outage creates a thundering herd on the payment provider and the Seat Inventory Store simultaneously.
+    mitigations:
+      - The idempotency key cache is backed by a Redis Cluster with replication and persistence (AOF), so a single-node Redis failure does not lose keys. Key TTL exceeds the longest expected retry window (e.g., 24 hours).
+      - The platform generates and sends a unique idempotency key to the payment provider as the idempotency_key parameter, so retries with the same platform key map to the same provider idempotency key. Store the provider idempotency key alongside the reservation.
+      - The reconciliation worker runs on a tight schedule (every 10 seconds during on-sale events) and uses the payment provider's transaction lookup API to cross-reference captured payments against created reservations. Alert if orphan age exceeds 30 seconds.
+      - On hold expiry, the Expiry Worker checks whether the hold has an associated in-flight payment (by cross-referencing the Hold Store with the reservation table). If it finds a held seat with a recent payment attempt, it defers expiry and escalates to the reconciliation worker.
+      - Implement client-side exponential backoff with jitter for checkout retries, and a server-side circuit breaker on the Checkout Service that rejects requests with a 503 when payment provider latency exceeds a threshold, preventing retry amplification.
+review:
+  risks:
+    - The seat inventory store is a single relational DB per event partition. If the DB node for a hot event fails during an on-sale, failover to a replica may lose uncommitted hold state, potentially causing overselling or double-booking of held seats. The virtual queue pauses release during failover to drain in-flight transactions.
+    - Payment provider availability is outside the platform's control. A prolonged payment provider outage blocks all checkouts. The design has no "reserve without payment" fallback mode; this is acceptable per assumptions but is a product risk that should be surfaced.
+    - The reconciliation worker relies on the payment provider's lookup API to find orphaned charges. If the provider's API is slow or rate-limited during an on-sale, the worker cannot keep up and the orphan detection interval grows.
+  gaps:
+    - The hold expiry and checkout paths both transition seat state (held to available vs. held to reserved). The design does not specify a write ordering or conflict resolution strategy if both paths attempt to transition the same seat simultaneously. Current mitigations (FOR UPDATE locks, short transactions) reduce the window but do not eliminate the theoretical race.
+    - No mechanism is defined for users to recover their seats if their hold expires during the checkout process (e.g., payment provider slow response). A "re-hold" grace period could reduce friction, but this is not in the design.
+    - The virtual queue does not differentiate between user roles or ticket quantities; a user buying 8 seats for a group waits the same as a user buying 1 seat. Priority queuing for multi-ticket buyers could improve yield for the event organizer but adds complexity.
+  assumptions:
+    - Payment provider guarantees idempotency for the same idempotency key within a reasonable window (e.g., 24 hours). If the provider enforces a shorter window, the platform's retry budget must be adjusted accordingly.
+    - Users who reach the front of the virtual queue complete their hold within the hold duration (5-10 min). If users systematically abandon the checkout at the queue exit, released queue slots go to the next user, which is acceptable.
+    - The reconciliation worker has the payment provider's refund capability; if a payment is captured but seats cannot be reserved, the platform can initiate a refund programmatically without manual intervention from a support agent.

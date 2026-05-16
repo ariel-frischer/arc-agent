@@ -19,8 +19,25 @@ func TestRenderExcalidrawImageUsesExcalirender(t *testing.T) {
 	if !strings.Contains(output, "format=png") {
 		t.Fatalf("output = %q", output)
 	}
-	if !strings.Contains(output, "dark=true") {
-		t.Fatalf("expected dark mode flag in output: %q", output)
+	if strings.Contains(output, "dark=true") {
+		t.Fatalf("did not expect excalirender dark mode flag in output: %q", output)
+	}
+	if !strings.Contains(output, "background=#18181b") {
+		t.Fatalf("expected dark background in output: %q", output)
+	}
+}
+
+func TestRenderExcalidrawImageLightThemeDoesNotForceDarkBackground(t *testing.T) {
+	dir := copyWorkspace(t, filepath.Join("testdata", "valid", "bitly"))
+	command := fakeExcalirender(t)
+
+	if err := RenderExcalidrawPNG(dir, ExcalidrawImageRenderOptions{Command: command, Theme: "light"}); err != nil {
+		t.Fatalf("rendering excalidraw png: %v", err)
+	}
+
+	output := readFile(t, filepath.Join(dir, ExcalidrawPNGFilename))
+	if strings.Contains(output, "background=#18181b") {
+		t.Fatalf("did not expect dark background in light output: %q", output)
 	}
 }
 
@@ -43,11 +60,16 @@ func fakeExcalirender(t *testing.T) string {
 	script := `#!/bin/sh
 out=""
 dark="false"
+background=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o)
       shift
       out="$1"
+      ;;
+    -b|--background)
+      shift
+      background="$1"
       ;;
     --dark)
       dark="true"
@@ -55,7 +77,7 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-printf 'format=%s dark=%s args=%s\n' "${out##*.}" "$dark" "$*" > "$out"
+printf 'format=%s dark=%s background=%s args=%s\n' "${out##*.}" "$dark" "$background" "$*" > "$out"
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("writing fake excalirender: %v", err)

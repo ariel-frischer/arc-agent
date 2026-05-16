@@ -1,0 +1,298 @@
+schema_version: "1.0"
+components:
+  - name: Virtual Queue Service
+    description: Absorbs on-sale traffic bursts by queueing incoming users before they reach the API tier.
+    responsibilities:
+      - Accept user position in queue during on-sale events and issue queue tokens.
+      - Throttle release of users into the API tier based on system capacity.
+      - Display estimated wait time and position to the user.
+      - Reject excess traffic with a clear retry-after signal when queue is full.
+    rationale: Satisfies NFR-004 throughput burst handling; prevents seat inventory and checkout services from being overwhelmed during major on-sale events.
+    operational_concerns:
+      - Queue capacity must be provisioned for 10x peak burst; auto-scale queue workers based on backlog depth.
+      - Users who abandon the queue lose their place; provide a session-rejoin mechanism with the queue token.
+      - Monitor queue depth and wait time as leading indicators of on-sale health.
+  - name: Auth Service
+    description: Validates user authentication tokens and identifies the calling user for all authenticated endpoints.
+    responsibilities:
+      - Authenticate user tokens presented on requests.
+      - Extract user_id from validated tokens for downstream services.
+      - Reject unauthenticated requests to hold, checkout, and reservation endpoints.
+    rationale: Assumption states users authenticate before purchasing; anonymous users can browse but not transact. This service enforces that boundary.
+    operational_concerns:
+      - Token validation must be fast (sub-ms) to avoid adding latency to p95 targets.
+      - Rotate signing keys regularly; cached public keys reduce validation latency.
+  - name: Event Search Service
+    description: Handles search and browse queries against the event catalog with filtering by keyword, date, location, and category.
+    responsibilities:
+      - Accept search requests with keyword, date range, location, and category filters.
+      - Query a search index for matching events and return paginated results.
+      - Feed search result pages into the CDN cache for popular queries.
+      - Fall back to read replicas if the search index is degraded.
+    rationale: Satisfies FR-001 search/browse with p95 under 200ms. A dedicated search index avoids expensive full-table scans on the primary event store.
+    operational_concerns:
+      - Rebuild index periodically from the event catalog source of truth; measure index freshness lag.
+      - Cache miss on an unpopular search must still complete within 200ms p95.
+      - Rate-limit expensive wildcard searches that could stress the index.
+  - name: Event Detail Service
+    description: Serves event detail pages including venue layout, seat sections, and pricing.
+    responsibilities:
+      - Assemble event details from event metadata, venue info, section maps, and price ranges.
+      - Cache assembled detail pages for fast retrieval.
+      - Invalidate cached details when event status, schedule, or pricing changes.
+    rationale: Satisfies FR-002 event details with p95 under 300ms. Denormalizing event+venue+section data avoids N+1 queries on every page load.
+    operational_concerns:
+      - Cache invalidation must be prompt when event status changes (e.g. sold out to cancelled).
+      - Stale detail pages showing incorrect availability confuse users; use short TTL (30-60s) for status-sensitive fields.
+  - name: Seat Inventory Service
+    description: Manages seat state transitions (available, held, reserved) and processes short-term timed hold requests.
+    responsibilities:
+      - Return seat availability for a given event, grouped by section with status and price.
+      - Place a timed hold on selected seats, atomically transitioning them from available to held.
+      - Enforce hold capacity per user to prevent inventory hoarding.
+      - Reject hold requests on seats that are already held or reserved.
+    rationale: Satisfies FR-002 seat browse and FR-003 hold placement. Strong consistency on seat state is required to prevent overselling (NFR-002).
+    operational_concerns:
+      - Row-level locks per event keep the critical section small; monitor lock contention during peak on-sales.
+      - Hold requests must complete within p95 500ms; long-held locks trigger the expiry worker.
+      - Rate-limit hold attempts per user per event to mitigate scalper behavior.
+  - name: Checkout Service
+    description: "Orchestrates the purchase flow: validates an active hold, charges the user via the payment provider, and creates a confirmed reservation."
+    responsibilities:
+      - Validate that the hold is active, belongs to the user, and has not expired.
+      - Charge the payment provider with the hold total and receive a confirmation token.
+      - Transition held seats to reserved and create a durable reservation record.
+      - Return the reservation ID and digital ticket details to the user.
+    rationale: Satisfies FR-004 checkout flow. Delegates actual money movement to a third-party payment provider as assumed in requirements.
+    operational_concerns:
+      - Payment provider calls may be slow (seconds); use idempotency keys to prevent double-charges on retry.
+      - If payment succeeds but seat transition fails, run an async reconciliation worker to refund or complete the reservation.
+      - Monitor checkout funnel drop-off to detect payment provider issues or hold expiry friction.
+  - name: Purchase History Service
+    description: Serves the authenticated user's past and upcoming reservations with digital ticket details.
+    responsibilities:
+      - Query reservation records scoped to the requesting user_id.
+      - Return paginated reservation history with ticket details and payment confirmation.
+      - Serve individual reservation detail by reservation_id.
+    rationale: Satisfies FR-005 purchase history with p95 under 500ms. A dedicated read path isolates history queries from the transactional checkout path.
+    operational_concerns:
+      - Reservation data is durably replicated so reads can be served from replicas without impacting write throughput.
+      - Cache user reservation list with short TTL to handle repeated page refreshes without taxing the DB.
+  - name: Hold Expiry Worker
+    description: Background process that detects expired seat holds and atomically releases them back to available inventory.
+    responsibilities:
+      - Poll or receive notifications for holds past their expires_at timestamp.
+      - Atomically transition expired held seats back to available status.
+      - Record the release event for audit and analytics.
+    rationale: Holds are short-lived (5-10 minutes per assumption); expired holds must release inventory promptly so other users can purchase those seats.
+    operational_concerns:
+      - Worker must process expiries within seconds to make hot seats available for the next user.
+      - Coordinate with Seat Inventory Service to avoid race conditions between hold expiry and a concurrent hold request on the same seat.
+      - Monitor expiry-to-release latency as a key metric for inventory freshness.
+data_stores:
+  - name: Event Catalog Store
+    type: search engine (Elasticsearch)
+    description: Indexed event metadata supporting full-text search with faceted filters by keyword, date, location, and category.
+  - name: Event Detail Cache
+    type: cache (Redis)
+    description: Denormalized event detail payloads (event + venue + sections + pricing) cached for fast page loads.
+  - name: Seat Inventory Store
+    type: relational database
+    description: Strongly consistent store for per-event seat state (available, held, reserved). Partitioned by event_id to isolate contention.
+  - name: Hold Store
+    type: key-value store (Redis with TTL)
+    description: Active seat hold records automatically evicted after the hold duration expires. Serves as fast lookup for hold validation during checkout.
+  - name: Reservation Store
+    type: relational database
+    description: Durable confirmed reservation records with payment tokens. Synchronously replicated across at least 2 availability zones for zero data loss.
+  - name: User Store
+    type: relational database
+    description: User account records including authentication credentials and profile data.
+request_flows:
+  - name: Search events
+    steps:
+      - Client sends GET /v1/events with query parameters to the load balancer.
+      - Load balancer forwards the request to the Event Search Service.
+      - Event Search Service queries the Event Catalog Store search index.
+      - Search results are returned to the client with a cursor for pagination.
+      - Popular search result pages are cached at the CDN edge for subsequent requests.
+  - name: View event details
+    steps:
+      - Client sends GET /v1/events/{event_id} to the load balancer.
+      - Load balancer forwards to Event Detail Service.
+      - Event Detail Service checks the Event Detail Cache; on cache hit, return immediately.
+      - On cache miss, Event Detail Service assembles data from Event Catalog Store and caches the result.
+      - Event detail payload is returned to the client.
+  - name: Browse seats
+    steps:
+      - Client sends GET /v1/events/{event_id}/seats to the load balancer.
+      - Load balancer forwards to Seat Inventory Service.
+      - Seat Inventory Service queries the Seat Inventory Store for the event, grouped by section.
+      - Seat availability with status and price is returned to the client.
+  - name: Place hold
+    steps:
+      - Client sends POST /v1/holds with seat selection to the load balancer (authenticated).
+      - Auth Service validates the user token and extracts user_id.
+      - Seat Inventory Service begins a transaction on the Seat Inventory Store partition for this event.
+      - Seat rows are locked and validated as available; transitioned to held status.
+      - Hold record is created in the Hold Store with TTL matching the hold duration.
+      - Transaction commits and the hold response (hold_id, expires_at) is returned to the client.
+      - On failure (seat already held/reserved), return 409 Conflict with seat identifiers.
+  - name: Complete checkout
+    steps:
+      - Client sends POST /v1/reservations with hold_id and payment details to the load balancer (authenticated).
+      - Auth Service validates the user token and extracts user_id.
+      - Checkout Service reads the hold from Hold Store and validates it is active and owned by this user.
+      - Checkout Service charges the payment provider; receives a confirmation token.
+      - "Checkout Service begins a transaction: seat state transitions from held to reserved in Seat Inventory Store."
+      - Reservation record is created in Reservation Store with confirmed_at timestamp.
+      - Hold is marked as converted in Hold Store.
+      - Transaction commits; reservation ID and ticket details are returned to the client.
+      - If payment fails, hold remains active; return 400 with an error message allowing the user to retry.
+      - If seat transition fails after payment succeeds, an async reconciliation worker resolves the inconsistency.
+  - name: Release expired hold
+    steps:
+      - Hold Expiry Worker detects holds past their expires_at timestamp.
+      - Worker calls Seat Inventory Service to atomically transition held seats back to available.
+      - Hold Store entry is deleted or marked expired.
+      - Release event is logged for audit and analytics.
+  - name: View purchase history
+    steps:
+      - Client sends GET /v1/users/{user_id}/reservations to the load balancer (authenticated).
+      - Auth Service validates the user token and matches user_id.
+      - Purchase History Service queries the Reservation Store read replica for this user.
+      - Paginated reservation list is returned to the client.
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: Search queries run directly against a primary relational database with LIKE scans and no dedicated index.
+      tradeoffs:
+        - Works at low volume but degrades rapidly as event catalog grows.
+        - Full-text LIKE queries cannot meet p95 under 200ms beyond a few thousand events.
+        - Heavy search traffic contends with transactional writes on the primary database.
+    good:
+      summary: Event catalog is indexed in Elasticsearch with faceted filters; search service queries the index, leaving the primary DB for writes.
+      tradeoffs:
+        - Search latency is consistently under 200ms p95 for most queries.
+        - Stale results may appear until the index syncs from the source of truth (acceptable per eventual consistency choice).
+        - Requires operating a search cluster with its own operational overhead.
+    great:
+      summary: Popular search result pages are cached at the CDN edge; Elasticsearch handles long-tail and niche queries. Incremental index updates reduce rebuild windows.
+      tradeoffs:
+        - CDN serves the vast majority of search traffic with sub-50ms latency and near-zero origin load.
+        - Cache invalidation on event data changes requires targeted purge or short TTL.
+        - Added CDN cost and invalidation complexity; worthwhile for the search volume (100M/day).
+  - requirement_id: FR-002
+    bad:
+      summary: Every event detail page load queries the relational DB with N+1 joins across event, venue, section, and pricing tables.
+      tradeoffs:
+        - Simple to implement but each page load executes 5+ queries.
+        - Cannot meet p95 under 300ms under load; DB connection pool becomes the bottleneck.
+        - No isolation from event catalog writes, so write spikes degrade read performance.
+    good:
+      summary: Event detail data is materialized into a Redis cache. On data change, the cache is regenerated. Cache hits serve sub-ms reads.
+      tradeoffs:
+        - Most page loads are cache hits and easily meet the 300ms target.
+        - Cache staleness window exists between data change and cache regeneration; acceptable for event metadata that changes infrequently per assumptions.
+        - Cold cache (new event, cache restart) causes a slow initial load while data is assembled.
+    great:
+      summary: Event detail pages are cached at the CDN edge with a short TTL (60s) and targeted invalidation on status/schedule changes. Redis acts as the L2 cache behind the CDN.
+      tradeoffs:
+        - CDN offloads 99% of event detail traffic from origin, achieving sub-100ms loads globally.
+        - Invalidation requires tracking which events changed and purging CDN paths; adds deployment complexity.
+        - Operational cost of CDN + cache layer is justified by event detail traffic volume.
+  - requirement_id: FR-003
+    bad:
+      summary: Hold requests update seat rows directly using optimistic locking (version column) with no dedicated hold store or TTL enforcement.
+      tradeoffs:
+        - High write contention under load causes frequent retries and user-facing errors.
+        - No automatic hold expiry; an abandoned checkout leaves seats unavailable indefinitely.
+        - Optimistic locking retries cannot meet p95 under 500ms during on-sale bursts.
+    good:
+      summary: Seat Inventory Service uses pessimistic row-level locks per event partition in a relational DB. Holds are recorded in Redis with TTL for automatic expiry.
+      tradeoffs:
+        - Row locks prevent double-holding; hold duration is enforced by Redis TTL with a background expiry worker.
+        - Lock contention is isolated per event; a popular event's hold traffic does not affect other events.
+        - Redis hold entries enable fast hold validation during checkout without querying the seat table.
+        - The relational DB remains the source of truth for seat state; Redis is a cache of active holds.
+    great:
+      summary: Partitioned seat inventory with a virtual queue gate on-sale hold requests. Idempotent hold tokens prevent duplicate holds on retry. Hold capacity limits per user prevent hoarding.
+      tradeoffs:
+        - Virtual queue absorbs the initial on-sale spike, releasing users gradually so the Seat Inventory Service operates within capacity.
+        - "Idempotent hold tokens: retrying a failed hold request is safe and does not tie up multiple seats."
+        - Partial-hold semantics (some seats available, some not) require client-side handling and clear error messages.
+        - Added queue and idempotency logic increases implementation complexity but is necessary for major on-sale events (10x burst).
+  - requirement_id: FR-004
+    bad:
+      summary: Checkout directly marks seats as reserved without payment confirmation; reservation is created optimistically and reconciled later.
+      tradeoffs:
+        - Risk of confirmed reservations for unpaid seats; reconciliation is complex and error-prone.
+        - No idempotency; network retry can create duplicate reservations for the same seats.
+        - Payment failures discovered after reservation creation require manual refund processes.
+    good:
+      summary: "Two-phase checkout: validate hold and payment first, then atomically transition seat status and create reservation in a single transaction."
+      tradeoffs:
+        - Payment call is the latency bottleneck (p95 under 2s target accounts for this).
+        - Idempotency key on the checkout request prevents duplicate charges on retry.
+        - Transaction covers seat state + reservation record, ensuring atomicity.
+        - If the payment succeeds but the transaction fails (rare), an async reconciliation worker handles the edge case.
+    great:
+      summary: Orchestrated checkout saga with idempotency keys, async reconciliation for edge failures, and reservation read-after-write consistency via the Reservation Store.
+      tradeoffs:
+        - Saga orchestrator coordinates hold validation, payment charge, seat reservation, and hold conversion with compensating actions on failure.
+        - Idempotency keys ensure exactly-once semantics for checkout even under retry storms.
+        - Reconciliation worker periodically checks for orphaned reservations (payment captured but seat not reserved) and resolves them.
+        - Added orchestration layer increases system complexity but provides resilience guarantees consistent with zero-data-loss durability (NFR-005).
+  - requirement_id: FR-005
+    bad:
+      summary: Purchase history queries the primary Reservation Store directly, sharing the same database connection pool as checkout writes.
+      tradeoffs:
+        - History queries contend with transactional checkout traffic, slowing both paths.
+        - No caching; repeated page loads by the same user hit the database each time.
+        - Cannot meet p95 under 500ms when the primary DB is under checkout write load.
+    good:
+      summary: Reservation Store uses read replicas; purchase history queries are served from replicas, isolating them from checkout write traffic.
+      tradeoffs:
+        - Read replica lag may cause briefly stale history (seconds); acceptable since users expect recent purchases to appear nearly immediately.
+        - Repeated page loads still hit the read replica; moderate load is manageable for 500K checkouts/day.
+        - Easy to implement; most relational databases support read replicas natively.
+    great:
+      summary: A materialized reservation view optimized for user-centric lookups is maintained in a read-optimized store (secondary index or dedicated cache). History queries never touch the transactional DB.
+      tradeoffs:
+        - Materialized view updates on each confirmed reservation; update latency is sub-second.
+        - Query latency is consistently under 50ms regardless of checkout write volume.
+        - Operational cost of maintaining an additional store; justified by clean read/write separation and consistent p95 under 500ms.
+summary: A layered ticketing architecture that separates read-heavy event discovery (AP, eventually consistent) from strongly consistent seat inventory and checkout (CP). The read path uses CDN edge caching, a search index, and a detail cache to serve 100M daily searches with low latency. The write path uses a virtual queue to absorb on-sale bursts, a partitioned relational store for seat inventory with pessimistic locking, Redis-backed timed holds with automatic expiry, and a checkout saga with idempotency and reconciliation for zero-data-loss reservations. The design prioritizes strong consistency on the seat inventory and checkout paths to prevent overselling, while accepting eventual consistency on event catalog reads.
+key_decisions:
+  - decision: AP for event discovery reads, CP for seat inventory and checkout writes.
+    rationale: Event catalog staleness (seconds) has low user impact, so we optimize for availability on the read path. Seat overselling is unacceptable, so we choose consistency over availability on the write path.
+    tradeoffs:
+      - Search results may briefly show a sold-out event as available or vice versa.
+      - Seat inventory and checkout writes may be rejected during a partition to maintain consistency; the virtual queue absorbs traffic during such events.
+  - decision: Partition seat inventory by event_id in the relational DB.
+    rationale: Lock contention is per-event; partitioning by event isolates hot events from cold ones and allows independent scaling. Venue capacity is bounded per assumption (~100K seats max), so a single partition can hold one event's seats.
+    tradeoffs:
+      - Cross-event queries (e.g. "available seats across all events at this venue") are inefficient and span partitions.
+      - Partition rebalancing is needed when events are added or removed; manageable with consistent hashing.
+  - decision: Short-lived holds backed by Redis TTL with a background expiry worker.
+    rationale: Holds must auto-release within 5-10 minutes per assumptions. Redis TTL provides built-in expiry, and the expiry worker ensures the seat inventory store is updated promptly when a hold expires.
+    tradeoffs:
+      - Redis is the source of truth for hold liveness; if Redis loses data, holds survive until the worker detects expiry via the DB created_at timestamp.
+      - The expiry worker must keep up with hold volume; can be scaled by sharding hold IDs.
+  - decision: Virtual queue for on-sale traffic bursts.
+    rationale: 10x traffic bursts (NFR-004) would overwhelm the seat inventory and checkout services. A virtual queue absorbs the spike and releases users at a rate the backend can sustain.
+    tradeoffs:
+      - Users wait in a queue during high-demand on-sales; estimated wait time must be displayed clearly.
+      - Queue position is lost if the user closes their browser; a queue token with session affinity mitigates this.
+      - Queue infrastructure must itself scale to accept 10M concurrent connections. Use a horizontally scalable queue service (e.g. Redis-backed or cloud-native queue).
+  - decision: Delegate payment processing to a third-party provider.
+    rationale: Requirement assumption states payment gateway integration is out of scope. The platform receives an opaque confirmation token and does not handle sensitive financial data.
+    tradeoffs:
+      - Checkout latency depends on the payment provider's response time (p95 under 2s budget includes this).
+      - Retry logic must use idempotency keys to prevent double-charging if the provider responds after a timeout.
+      - Provider outages block checkout; a circuit breaker prevents cascading failures and returns a clear error to the user.
+  - decision: Materialized event detail assembly with CDN + Redis cache layers.
+    rationale: Event metadata changes infrequently (per assumptions) but is read heavily. Caching at two levels minimizes origin load and keeps detail page latency well under 300ms p95.
+    tradeoffs:
+      - Cache invalidation must handle event status transitions (on_sale to sold_out) promptly; short TTL (60s) on CDN and write-through cache updates reduce staleness.
+      - The two-layer cache adds deployment complexity but is justified by the read volume (100M searches/day driving millions of detail views).

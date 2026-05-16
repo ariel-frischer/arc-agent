@@ -1,0 +1,96 @@
+schema_version: "1.0"
+entities:
+  - name: User
+    description: Account that owns files, folders, and share links.
+    id_field: user_id
+    fields:
+      - name: user_id
+        type: string
+        description: Stable user identifier.
+      - name: email
+        type: string
+        description: User contact address.
+      - name: created_at
+        type: timestamp
+        description: Account creation timestamp.
+  - name: File
+    description: Uploaded file with metadata and an object-storage reference.
+    id_field: file_id
+    fields:
+      - name: file_id
+        type: string
+        description: Stable file identifier.
+      - name: user_id
+        type: string
+        description: Owner user identifier.
+      - name: folder_id
+        type: string
+        description: Parent folder identifier; null for files at the root level.
+      - name: name
+        type: string
+        description: Display name including extension.
+      - name: size_bytes
+        type: integer
+        description: File size in bytes.
+      - name: content_type
+        type: string
+        description: MIME type of the file content.
+      - name: storage_key
+        type: string
+        description: Object storage key for retrieving the file blob.
+      - name: created_at
+        type: timestamp
+        description: Upload timestamp.
+      - name: updated_at
+        type: timestamp
+        description: Last metadata modification timestamp.
+  - name: Folder
+    description: Directory node in the user's folder hierarchy.
+    id_field: folder_id
+    fields:
+      - name: folder_id
+        type: string
+        description: Stable folder identifier.
+      - name: user_id
+        type: string
+        description: Owner user identifier.
+      - name: parent_folder_id
+        type: string
+        description: Parent folder identifier; null for root-level folders.
+      - name: name
+        type: string
+        description: Display name of the folder.
+      - name: created_at
+        type: timestamp
+        description: Creation timestamp.
+      - name: updated_at
+        type: timestamp
+        description: Last modification timestamp.
+  - name: ShareLink
+    description: Read-only shareable link granting access to a file or folder.
+    id_field: share_link_id
+    fields:
+      - name: share_link_id
+        type: string
+        description: Stable share link identifier.
+      - name: user_id
+        type: string
+        description: Creator user identifier.
+      - name: target_type
+        type: string
+        description: Type of the shared resource (file or folder).
+      - name: target_id
+        type: string
+        description: Identifier of the shared file or folder.
+      - name: token
+        type: string
+        description: Unique URL-safe token for the share link.
+      - name: expires_at
+        type: timestamp
+        description: Optional expiration timestamp; null for non-expiring links.
+      - name: is_active
+        type: boolean
+        description: Whether the share link is currently active; false when revoked.
+      - name: created_at
+        type: timestamp
+        description: Creation timestamp.

@@ -1,0 +1,92 @@
+schema_version: "1.0"
+entities:
+  - name: User
+    description: Listener account that owns playlists and library content.
+    id_field: user_id
+    fields:
+      - name: user_id
+        type: string
+        description: Stable unique identifier for the user.
+      - name: display_name
+        type: string
+        description: Public-facing name shown in the application.
+
+  - name: Artist
+    description: Music creator or group that produces albums and tracks.
+    id_field: artist_id
+    fields:
+      - name: artist_id
+        type: string
+        description: Stable unique identifier for the artist.
+      - name: name
+        type: string
+        description: Display name of the artist or band.
+
+  - name: Album
+    description: Curated collection of tracks released together.
+    id_field: album_id
+    fields:
+      - name: album_id
+        type: string
+        description: Stable unique identifier for the album.
+      - name: title
+        type: string
+        description: Album title.
+      - name: primary_artist_id
+        type: string
+        description: Primary artist responsible for the album.
+      - name: release_date
+        type: string
+        description: Original release date in ISO 8601 format.
+      - name: cover_art_url
+        type: string
+        description: URL to the album cover image asset.
+
+  - name: Track
+    description: Single audio recording that can be streamed, searched, and added to playlists.
+    id_field: track_id
+    fields:
+      - name: track_id
+        type: string
+        description: Stable unique identifier for the track.
+      - name: title
+        type: string
+        description: Track title.
+      - name: duration_ms
+        type: integer
+        description: Length of the track in milliseconds.
+      - name: album_id
+        type: string
+        description: Parent album this track belongs to.
+      - name: artist_ids
+        type: list of string
+        description: Artists credited on this track, in billing order.
+      - name: genre
+        type: string
+        description: Primary genre classification used for catalog filtering.
+      - name: audio_file_url
+        type: string
+        description: Reference to the encoded audio asset in object storage.
+
+  - name: Playlist
+    description: User-created, ordered collection of tracks that can be public or private.
+    id_field: playlist_id
+    fields:
+      - name: playlist_id
+        type: string
+        description: Stable unique identifier for the playlist.
+      - name: owner_user_id
+        type: string
+        description: User who created and owns this playlist.
+      - name: name
+        type: string
+        description: Playlist title chosen by the owner.
+      - name: description
+        type: string
+        description: Optional summary or context for the playlist.
+      - name: is_public
+        type: boolean
+        description: Whether the playlist is discoverable and followable by other users.
+      - name: track_count
+        type: integer
+        description: Number of tracks currently in the playlist.
