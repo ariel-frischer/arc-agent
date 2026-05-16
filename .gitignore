@@ -38,6 +38,8 @@ designs/*
 benchmark/
 benchmarks/
 .worktrees/
+.autospec/
+specs/
 
 # OS
 .DS_Store
@@ -45,11 +47,6 @@ Thumbs.db
 
 # Claude Code
 .claude/
-!.claude/
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/polish/
-!.claude/skills/polish/SKILL.md
 
 # Agent Skills (npx skills add)
 .agents/
