@@ -173,7 +173,7 @@ agent_web: allow
 render_formats:
   - markdown
   - mermaid
-excalidraw_theme: light
+excalidraw_theme: dark
 new_render_excalidraw: false
 ```
 

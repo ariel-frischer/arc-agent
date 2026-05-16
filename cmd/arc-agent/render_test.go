@@ -94,7 +94,7 @@ func TestRenderCommandUsesConfiguredExcalidrawTheme(t *testing.T) {
 	}
 
 	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"theme": "dark"`)
-	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"viewBackgroundColor": "#1e1e2e"`)
+	assertFileContains(t, filepath.Join(dir, arcagent.ExcalidrawFilename), `"viewBackgroundColor": "#18181b"`)
 }
 
 func TestRenderCommandExcalidrawThemeFlagOverridesConfig(t *testing.T) {

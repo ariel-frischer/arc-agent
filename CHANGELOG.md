@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Obsolete workflow buildout design note.
 
+### Fixed
+
+- Align dark Excalidraw image exports with excalidraw_theme by using the resolved dark canvas background instead of excalirender dark-mode inversion.
+
 ## [0.1.0] - 2026-05-16
 
 ### Added

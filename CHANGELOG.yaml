@@ -3,6 +3,8 @@ versions:
     unreleased:
         removed:
             - Obsolete workflow buildout design note.
+        fixed:
+            - Align dark Excalidraw image exports with excalidraw_theme by using the resolved dark canvas background instead of excalirender dark-mode inversion.
     0.1.0:
         date: 2026-05-16
         added:

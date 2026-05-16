@@ -156,7 +156,7 @@ func TestRenderExcalidrawSupportsDarkTheme(t *testing.T) {
 
 	document := string(got)
 	assertContains(t, document, `"theme": "dark"`)
-	assertContains(t, document, `"viewBackgroundColor": "#1e1e2e"`)
+	assertContains(t, document, `"viewBackgroundColor": "#18181b"`)
 	assertContains(t, document, `"strokeColor": "#e5e5e5"`)
 }
 

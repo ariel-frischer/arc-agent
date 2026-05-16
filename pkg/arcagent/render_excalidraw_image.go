@@ -59,10 +59,12 @@ func runExcalirender(input string, output string, options ExcalidrawImageRenderO
 	if scale <= 0 {
 		scale = DefaultExcalidrawExportScale
 	}
-	args := []string{input, "-o", output, "-s", strconv.Itoa(scale)}
-	if strings.EqualFold(strings.TrimSpace(options.Theme), "dark") || strings.TrimSpace(options.Theme) == "" {
-		args = append(args, "--dark")
+	theme := normalizeExcalidrawTheme(options.Theme)
+	args := []string{"-o", output, "-s", strconv.Itoa(scale)}
+	if theme.name == "dark" {
+		args = append(args, "--background", theme.background)
 	}
+	args = append(args, input)
 	cmd := exec.Command(command, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
