@@ -69,6 +69,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Provider runs now set PWD to the normalized workspace directory so OpenCode resolves the generated workspace as cwd instead of inheriting the caller repository root.
 - OpenCode workspace-scoped runs now execute from an isolated temporary copy of the design workspace and copy only the generated artifact back, preventing parent repo and sibling design discovery.
 - Collapse repeated same-direction Mermaid edges into one Excalidraw connector with merged labels.
+- Claude workspace-sandbox runs now suppress user settings, global MCP discovery, slash commands, and broad tool exposure while keeping artifact generation functional.
+- Workspace-isolated agent runs now expose a local arc-agent validator on PATH so providers can validate artifacts without reading the caller repository.
 
 ### Changed
 
@@ -99,6 +101,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Clarify README prerequisites for provider CLIs, direct mode API keys, Mermaid CLI validation/rendering, and excalirender image export.
 - Agent CLI workflows now default to permissive workspace-scoped runs: provider sessions execute from isolated --out workspace copies, Codex keeps workspace-write sandbox with non-interactive/network config, OpenCode denies external directories, and Claude bypass mode is used only inside the isolated workspace.
 - Claude provider runs now pass per-run sandbox settings for workspace-scoped non-interactive execution, aligning arc-agent's Claude automation with Claude Code's settings-based sandbox model.
+- Diagram prompts now rely on the parent arc-agent process for Mermaid validation/rendering instead of asking providers to install or discover mmdc inside the sandbox.
 
 ## [0.0.1] - 2026-01-01
 

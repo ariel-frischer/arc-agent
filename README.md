@@ -141,10 +141,12 @@ temporary copy of `--out`; only the expected stage artifact is copied back.
 |---|---|
 | OpenCode | Uses `--dir <isolated-out>` plus per-run `OPENCODE_CONFIG_CONTENT` that denies external directories and scopes file tools to the workspace. |
 | Codex | Uses `-C <isolated-out> --sandbox workspace-write --skip-git-repo-check --ephemeral` with non-interactive approval config and sandbox network enabled when web is allowed. |
-| Claude Code | Uses `--permission-mode bypassPermissions`, per-run sandbox `--settings`, and `--no-session-persistence` inside the isolated workspace. Claude sandboxing requires macOS Seatbelt or Linux/WSL2 `bubblewrap` + `socat`. |
+| Claude Code | Uses `--permission-mode bypassPermissions`, per-run sandbox `--settings`, `--setting-sources project,local`, strict empty MCP config, disabled slash commands, a small built-in tool list, and `--no-session-persistence` inside the isolated workspace. Claude sandboxing requires macOS Seatbelt or Linux/WSL2 `bubblewrap` + `socat`. |
 
 Use `--agent-context-scope cwd` only when the provider should see the caller
-repository. See [Agent Sandboxing](docs/agent-sandboxing.md) for details.
+repository. The isolated workspace includes a workspace-local `arc-agent`
+helper on `PATH` so agents can validate artifacts without reading the caller
+repo. See [Agent Sandboxing](docs/agent-sandboxing.md) for details.
 
 Direct mode bypasses provider CLI sessions and calls OpenCode Go's
 structured-output API:

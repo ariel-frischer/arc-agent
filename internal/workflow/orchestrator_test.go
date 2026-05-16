@@ -118,6 +118,11 @@ func TestPrepareWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(opts.WorkDir, arcagent.ManifestFilename)); err != nil {
 		t.Fatalf("manifest was not copied into isolated workspace: %v", err)
 	}
+	if info, err := os.Stat(filepath.Join(opts.WorkDir, "arc-agent")); err != nil {
+		t.Fatalf("arc-agent command was not installed into isolated workspace: %v", err)
+	} else if info.Mode()&0o111 == 0 {
+		t.Fatalf("arc-agent command should be executable, mode = %s", info.Mode())
+	}
 	if _, err := os.Stat(filepath.Join(opts.WorkDir, ".arc-agent")); !os.IsNotExist(err) {
 		t.Fatalf("internal log directory should not be copied, stat err = %v", err)
 	}

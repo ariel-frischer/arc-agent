@@ -320,7 +320,7 @@ func TestRenderStagePromptsPreserveCoreContracts(t *testing.T) {
 				"`intent` is required and must use `purpose` and `constraints`",
 				"`mermaid` is required and must be a YAML block scalar containing Mermaid",
 				"Use `flowchart LR` for the single left-to-right primary flow",
-				"Before finishing, write the Mermaid block to a temporary `.mmd` file and run",
+				"parent `arc-agent` process performs deterministic",
 			},
 		},
 	}
@@ -459,7 +459,7 @@ func TestRenderRepairPromptsPreserveCoreContracts(t *testing.T) {
 			want: []string{
 				"Generate 06-diagram.yaml with schema_version, title, intent, description, mermaid",
 				"The Mermaid block must start with %%{init:",
-				"Before finishing, write the Mermaid block to a temporary .mmd file and run mmdc",
+				"Do not install Mermaid CLI, npm packages, or search outside the workspace",
 			},
 		},
 	}
@@ -500,7 +500,7 @@ func TestRenderRepairPromptsPreserveCoreContracts(t *testing.T) {
 	}
 }
 
-func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
+func TestRenderDiagramPromptKeepsMermaidValidationInParentProcess(t *testing.T) {
 	prompt, err := RenderStagePrompt(mustStage(t, StageDiagram), PromptOptions{
 		Workspace:   filepath.Join("..", "..", "pkg", "arcagent", "testdata", "valid", "bitly"),
 		UserPrompt:  "Design a URL shortener like Bitly",
@@ -511,9 +511,10 @@ func TestRenderDiagramPromptRequiresMermaidValidation(t *testing.T) {
 		t.Fatalf("rendering diagram prompt: %v", err)
 	}
 
-	assertContains(t, prompt, "mmdc -q -i")
 	assertContains(t, prompt, "arc-agent validate 06-diagram.yaml")
-	assertContains(t, prompt, "Fix all Mermaid parse errors")
+	assertContains(t, prompt, "not install Mermaid CLI")
+	assertContains(t, prompt, "search outside the workspace")
+	assertContains(t, prompt, "parent `arc-agent` process performs deterministic")
 	assertContains(t, prompt, "Use exactly these top-level keys: `schema_version`, `title`, `intent`")
 	assertContains(t, prompt, "`title` is required")
 	assertContains(t, prompt, "`description` is required")

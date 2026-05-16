@@ -72,9 +72,10 @@ Produce YAML matching the diagram contract:
   design component names from `04-high-level-design.yaml`. Do not include data
   stores, queues, caches, or Mermaid node labels unless they are also listed as
   high-level design components.
-- Before finishing, write the Mermaid block to a temporary `.mmd` file and run
-  `mmdc -q -i <temp>.mmd -o <temp>.svg`. Fix all Mermaid parse errors before
-  finishing.
+- Before finishing, run the validation command from the instruction above. Do
+  not install Mermaid CLI, npm packages, or search outside the workspace for
+  rendering tools; the parent `arc-agent` process performs deterministic
+  Mermaid validation and rendering after the artifact is written.
 - Also verify that the YAML has only allowed top-level keys and the Mermaid node
   IDs obey the character restrictions above.
 

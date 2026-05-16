@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -150,8 +151,23 @@ func TestProviderBuildCommandUsesWorkspaceSandboxForFullWorkspaceContext(t *test
 			if name == NameClaude && !strings.Contains(joined, "--settings") {
 				t.Fatalf("claude command missing sandbox settings: %q", joined)
 			}
+			if name == NameClaude && !strings.Contains(joined, "--setting-sources project,local") {
+				t.Fatalf("claude command should avoid user settings in workspace sandbox: %q", joined)
+			}
 			if name == NameClaude && !strings.Contains(joined, `"failIfUnavailable":true`) {
 				t.Fatalf("claude command missing fail-closed sandbox config: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, "--strict-mcp-config") {
+				t.Fatalf("claude command should ignore global MCP config: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, `--mcp-config {"mcpServers":{}}`) {
+				t.Fatalf("claude command should use an empty MCP config: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, "--disable-slash-commands") {
+				t.Fatalf("claude command should disable slash commands and skills: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, "--tools Bash,Read,Write,Edit,Glob,Grep") {
+				t.Fatalf("claude command should restrict built-in tools: %q", joined)
 			}
 		})
 	}
@@ -208,6 +224,9 @@ func TestProviderBuildCommandWorkspaceContextSetsGitCeiling(t *testing.T) {
 			}
 			if !slices.Contains(cmd.Env, "PWD="+workDir) {
 				t.Fatalf("env missing PWD=%q: %#v", workDir, cmd.Env)
+			}
+			if !envContainsPrefix(cmd.Env, "PATH="+workDir+string(os.PathListSeparator)) {
+				t.Fatalf("env missing workspace PATH prefix %q: %#v", workDir, cmd.Env)
 			}
 		})
 	}

@@ -61,8 +61,12 @@ stage artifact back. OpenCode also receives per-run permissions through
 workspaces. Codex uses `--sandbox workspace-write`, non-interactive approval
 config, sandbox network access when web is allowed, `--skip-git-repo-check`,
 and `--ephemeral` for workspace-scoped runs. Claude uses `--permission-mode
-bypassPermissions`, per-run sandbox `--settings`, and
-`--no-session-persistence` inside the isolated workspace.
+bypassPermissions`, per-run sandbox `--settings`, `--setting-sources
+project,local`, strict empty MCP config, disabled slash commands, a small
+built-in tool list, and `--no-session-persistence` inside the isolated
+workspace. Each isolated workspace includes a workspace-local `arc-agent`
+helper on `PATH` so prompts can validate artifacts without reading the caller
+repository.
 See [Agent Sandboxing](agent-sandboxing.md) for the provider-by-provider
 support matrix and fallback behavior.
 

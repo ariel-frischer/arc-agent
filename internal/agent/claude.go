@@ -52,7 +52,15 @@ func (c Claude) BuildCommand(ctx context.Context, prompt string, opts RunOptions
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, "--settings", settings, "--no-session-persistence")
+		args = append(args,
+			"--settings", settings,
+			"--setting-sources", "project,local",
+			"--no-session-persistence",
+			"--strict-mcp-config",
+			"--mcp-config", `{"mcpServers":{}}`,
+			"--disable-slash-commands",
+			"--tools", "Bash,Read,Write,Edit,Glob,Grep",
+		)
 	}
 
 	cmd := exec.CommandContext(ctx, c.commandName(opts), args...)

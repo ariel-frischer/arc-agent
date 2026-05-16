@@ -212,6 +212,7 @@ func applyContextScopeEnv(cmd *exec.Cmd, workDir string, scope ContextScope) {
 	if EffectiveContextScope(scope) != ContextScopeWorkspace || workDir == "" {
 		return
 	}
+	cmd.Env = prependEnvPath(cmd.Env, workDir)
 	cmd.Env = setEnvValue(cmd.Env, "GIT_CEILING_DIRECTORIES", filepath.Dir(workDir))
 }
 
@@ -227,6 +228,20 @@ func setEnvValue(env []string, key string, value string) []string {
 		}
 	}
 	return append(env, prefix+value)
+}
+
+func prependEnvPath(env []string, dir string) []string {
+	if env == nil {
+		env = os.Environ()
+	}
+	prefix := "PATH="
+	for i, item := range env {
+		if strings.HasPrefix(item, prefix) {
+			env[i] = prefix + dir + string(os.PathListSeparator) + strings.TrimPrefix(item, prefix)
+			return env
+		}
+	}
+	return append(env, prefix+dir)
 }
 
 func normalizedWorkDir(workDir string) (string, error) {

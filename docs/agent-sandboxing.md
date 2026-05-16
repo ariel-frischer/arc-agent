@@ -21,7 +21,7 @@ artifact back to the real `--out` directory after a successful provider run.
 |---|---|---|
 | OpenCode | Permission rules, not a hard OS sandbox | Runs with `--dir <isolated-out-dir>` and injects per-run `OPENCODE_CONFIG_CONTENT`. External directories are denied, and read/list/grep/edit rules are scoped to the isolated workspace. |
 | Codex | Native CLI sandbox | Runs with `-C <isolated-out-dir> --sandbox workspace-write --skip-git-repo-check --ephemeral`. `arc-agent` also sets non-interactive approval config and enables sandbox network access only when web access is allowed. |
-| Claude Code | OS-level sandbox for Bash commands plus permission modes | Runs from the isolated workspace copy with `--permission-mode bypassPermissions`, per-run `--settings` JSON that enables Claude sandboxing, and `--no-session-persistence`. Bash subprocesses are OS-sandboxed; built-in Read/Edit/Write tools still use Claude's permission system, so temp workspace isolation keeps sibling design directories absent from normal discovery. |
+| Claude Code | OS-level sandbox for Bash commands plus permission modes | Runs from the isolated workspace copy with `--permission-mode bypassPermissions`, per-run `--settings` JSON that enables Claude sandboxing, `--setting-sources project,local`, strict empty MCP config, disabled slash commands, a small built-in tool list, and `--no-session-persistence`. Bash subprocesses are OS-sandboxed; built-in Read/Edit/Write tools still use Claude's permission system, so temp workspace isolation keeps sibling design directories absent from normal discovery. |
 
 ## Permission Profiles
 
@@ -77,6 +77,15 @@ The temp workspace gives all three providers the same practical boundary:
 For Claude, this matters because the sandbox covers Bash subprocesses, while
 Claude's built-in file tools are governed separately.
 
+Each isolated workspace also gets a copy of the current `arc-agent` executable
+at `<isolated-out-dir>/arc-agent`, and that directory is prepended to `PATH`.
+This lets provider prompts run `arc-agent validate <artifact>` without granting
+read access to the caller repository, GOPATH, or sibling design directories.
+Agent prompts do not install Mermaid CLI or search outside the workspace for
+rendering tools; after the stage artifact is copied back, the parent
+`arc-agent` process performs deterministic Mermaid validation and rendering
+from the host environment.
+
 ## Claude Requirements
 
 Claude sandboxing requires host support:
@@ -103,6 +112,10 @@ non-interactive session:
   }
 }
 ```
+
+`arc-agent` also disables user setting sources and global MCP discovery for
+workspace-scoped Claude runs. This prevents unrelated user hooks, MCP servers,
+skills, and slash commands from appearing in the stage session.
 
 ## What Gets Copied Back
 

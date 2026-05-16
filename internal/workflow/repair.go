@@ -117,7 +117,7 @@ Do not use diagram, ASCII art, connections, or prose diagrams.
 Node IDs must use only letters, numbers, and underscores. Put display text in brackets, like RedirectService[Redirect Service].
 Edge labels must be plain text. Do not put raw paths like /{code}, braces, pipes, slashes, or angle brackets in edge labels.
 Every filled classDef or style must set an explicit high-contrast color so node text is readable on the fill. Use dark text on light fills or white text on dark fills.
-Before finishing, write the Mermaid block to a temporary .mmd file and run mmdc -q -i <temp>.mmd -o <temp>.svg. Fix all Mermaid parse errors before finishing.
+Before finishing, run the validation command from the prompt. Do not install Mermaid CLI, npm packages, or search outside the workspace for rendering tools; the parent arc-agent process performs deterministic Mermaid validation and rendering after the artifact is written.
 referenced_components must only list component names from 04-high-level-design.yaml, not data stores or Mermaid-only node labels.
 notes, if present, must be a list of strings.`
 }

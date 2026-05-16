@@ -168,6 +168,10 @@ func prepareWorkspaceIsolation(providerName agent.Name, opts *agent.RunOptions) 
 		isolation.cleanup()
 		return nil, err
 	}
+	if err := installWorkspaceArcAgentCommand(isolation.runWorkspace); err != nil {
+		isolation.cleanup()
+		return nil, err
+	}
 
 	opts.WorkDir = isolation.runWorkspace
 	policy := opts.AccessPolicy
@@ -210,6 +214,21 @@ func copyWorkspaceRootFiles(sourceWorkspace string, runWorkspace string) error {
 		if err := copyFile(filepath.Join(sourceWorkspace, name), filepath.Join(runWorkspace, name)); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func installWorkspaceArcAgentCommand(workspace string) error {
+	executable, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolving current executable for isolated workspace: %w", err)
+	}
+	destination := filepath.Join(workspace, "arc-agent")
+	if err := copyFile(executable, destination); err != nil {
+		return fmt.Errorf("installing isolated arc-agent command: %w", err)
+	}
+	if err := os.Chmod(destination, 0o755); err != nil {
+		return fmt.Errorf("marking isolated arc-agent command executable: %w", err)
 	}
 	return nil
 }
