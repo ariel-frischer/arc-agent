@@ -111,13 +111,12 @@ func TestNewCommandUsesConfiguredRunner(t *testing.T) {
 	}
 
 	resetNewOptions()
+	newOptions.dryRun = true
 	var output bytes.Buffer
-	cmd := newCmd
+	cmd := &cobra.Command{}
 	cmd.SetOut(&output)
-	cmd.SetArgs([]string{"Design search", "--dry-run"})
 
-	err := cmd.Execute()
-	if err != nil {
+	if err := runNew(cmd, []string{"Design search"}); err != nil {
 		t.Fatalf("new dry-run: %v", err)
 	}
 	if !strings.Contains(output.String(), "runner: direct") {

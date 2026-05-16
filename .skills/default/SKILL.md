@@ -21,6 +21,7 @@ arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 arc-agent inspect designs/bitly
 arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
+arc-agent init
 arc-agent agent doctor
 ```
 
@@ -50,10 +51,13 @@ arc-agent new "Design a notification system" --render-excalidraw
 arc-agent new "Design a notification system" --dry-run --json
 ```
 
-Default runner is `agent` with OpenCode:
+Default runner is `auto`: it uses OpenCode Go direct mode when a saved API key
+and supported model are available, otherwise it falls back to the configured
+agent provider.
 
 ```bash
-opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
+arc-agent init
+arc-agent new "Design a notification system"
 ```
 
 Select another provider with `--agent opencode|codex|claude`. Codex uses
@@ -65,8 +69,8 @@ Use direct mode to bypass provider CLI sessions and call OpenCode Go structured
 output:
 
 ```bash
-OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
+arc-agent config set opencode_go_api_key ...
+arc-agent new "Design a URL shortener like Bitly" --direct
 ```
 
 Direct mode writes canonical YAML from strict JSON schema responses, then uses

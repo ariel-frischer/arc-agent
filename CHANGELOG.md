@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Agent Skills SKILL.md with arc-agent workflow, validation, rendering, runner, and config guidance.
 - GitHub-style curl installer and npx skills install commands for the future public arc-agent mirror.
 - Direct mode documentation covering supported OpenCode Go models, auth behavior, and Codex/Claude structured-output research.
+- Add top-level arc-agent init for first-run runner/provider setup, OpenCode Go key capture, color-coded checks, and recommended defaults.
 
 ### Fixed
 
@@ -72,6 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Collapse repeated same-direction Mermaid edges into one Excalidraw connector with merged labels.
 - Claude workspace-sandbox runs now suppress user settings, global MCP discovery, slash commands, and broad tool exposure while keeping artifact generation functional.
 - Workspace-isolated agent runs now expose a local arc-agent validator on PATH so providers can validate artifacts without reading the caller repository.
+- Direct init setup no longer prompts for an agent provider when the direct runner is selected.
 
 ### Changed
 

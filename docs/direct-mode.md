@@ -35,7 +35,13 @@ or `--agentic` when you intentionally want provider CLI behavior.
 ## Authentication
 
 Direct mode requires an OpenCode Go API key. The simplest setup is to run a
-direct workflow once and paste the key when prompted:
+first-time init and choose `direct` when prompted:
+
+```bash
+arc-agent init
+```
+
+You can also run a direct workflow once and paste the key when prompted:
 
 ```bash
 arc-agent new "Design a chat system" --direct

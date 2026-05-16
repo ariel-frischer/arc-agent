@@ -36,6 +36,14 @@ Core install gives you the `arc-agent` binary. Add only the tools for the path y
 
 See [Usage Guide: Prerequisites](docs/usage.md#prerequisites) for install commands, checks, and per-tool use cases.
 
+Run first-time setup to choose a recommended runner, configure the fallback
+agent, save an OpenCode Go key for direct mode when selected, and check local
+dependencies:
+
+```bash
+arc-agent init
+```
+
 ## Quickstart
 
 **1. Install the skill** so your coding agent knows how to use arc-agent:
@@ -101,6 +109,7 @@ arc-agent status <workspace>     Alias for inspect
 arc-agent validate <path>        Validate a workspace, YAML artifact, or diagram.mmd
 arc-agent render <workspace>     Render deterministic outputs from validated YAML
 arc-agent benchmark evaluate     Evaluate fixed benchmark outputs into a scorecard
+arc-agent init                   Initialize user config and run setup checks
 arc-agent agent doctor           Check provider and render dependency availability
 arc-agent agent run "prompt"     Run one low-level non-interactive provider session
 arc-agent version                Show version info
@@ -164,9 +173,10 @@ user-level settings. `opencode_go_api_key` is stored separately in
 `~/.config/arc-agent/secrets.yaml`.
 
 ```yaml
+runner: auto
 agent: opencode
 agent_command: opencode
-model: opencode/minimax-m2.5-free
+model: kimi-k2.6
 repair_model:
 max_steps: 50
 max_retries: 2

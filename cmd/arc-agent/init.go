@@ -95,7 +95,7 @@ func selectedInitSettings(cmd *cobra.Command, reader *bufio.Reader) (initSetting
 	agentName := strings.TrimSpace(initOptions.agent)
 	if agentName == "" {
 		agentName = string(agent.NameOpenCode)
-		if !initOptions.yes && runner == "agent" {
+		if !initOptions.yes && runner != workflow.DirectRunnerName {
 			agentName, err = promptChoice(cmd.OutOrStdout(), reader, "Agent provider", agentName, []string{"opencode", "codex", "claude"})
 			if err != nil {
 				return initSettings{}, err
@@ -193,25 +193,25 @@ func writeInitConfig(path string, settings initSettings) error {
 
 func recommendedInitConfig(settings initSettings) *config.Config {
 	return &config.Config{
-		Runner:                  settings.Runner,
-		Agent:                   settings.Agent,
-		AgentCommand:            settings.Agent,
-		Model:                   settings.Model,
-		MaxSteps:                50,
-		MaxRetries:              2,
-		Timeout:                 30 * time.Minute,
-		OutputDir:               "designs",
-		AgentOutput:             config.BoolPtr(true),
-		AgentPermissions:        string(agent.PermissionProfileFull),
-		AgentReadScope:          string(agent.AccessScopeAll),
-		AgentWriteScope:         string(agent.AccessScopeAll),
-		AgentContextScope:       string(agent.ContextScopeWorkspace),
-		AgentBash:               string(agent.PermissionAllow),
-		AgentWeb:                string(agent.PermissionAllow),
-		RenderFormats:           []string{"markdown", "mermaid"},
-		ExcalidrawTheme:         "dark",
-		ExcalidrawExporter:      "excalirender",
-		ExcalidrawExportScale:   2,
+		Runner:                settings.Runner,
+		Agent:                 settings.Agent,
+		AgentCommand:          settings.Agent,
+		Model:                 settings.Model,
+		MaxSteps:              50,
+		MaxRetries:            2,
+		Timeout:               30 * time.Minute,
+		OutputDir:             "designs",
+		AgentOutput:           config.BoolPtr(true),
+		AgentPermissions:      string(agent.PermissionProfileFull),
+		AgentReadScope:        string(agent.AccessScopeAll),
+		AgentWriteScope:       string(agent.AccessScopeAll),
+		AgentContextScope:     string(agent.ContextScopeWorkspace),
+		AgentBash:             string(agent.PermissionAllow),
+		AgentWeb:              string(agent.PermissionAllow),
+		RenderFormats:         []string{"markdown", "mermaid"},
+		ExcalidrawTheme:       "dark",
+		ExcalidrawExporter:    "excalirender",
+		ExcalidrawExportScale: 2,
 	}
 }
 
