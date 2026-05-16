@@ -89,6 +89,15 @@ func TestInitCommandUsesInteractiveSelectorForChoices(t *testing.T) {
 	initInteractiveTerminal = func(*cobra.Command) bool { return true }
 	t.Cleanup(func() { initInteractiveTerminal = previousTerminal })
 
+	rawModeEnabled := false
+	rawModeRestored := false
+	previousRawMode := initRawTerminal
+	initRawTerminal = func(*cobra.Command) (func(), error) {
+		rawModeEnabled = true
+		return func() { rawModeRestored = true }, nil
+	}
+	t.Cleanup(func() { initRawTerminal = previousRawMode })
+
 	previousNoColor := color.NoColor
 	color.NoColor = false
 	t.Cleanup(func() { color.NoColor = previousNoColor })
@@ -119,6 +128,33 @@ func TestInitCommandUsesInteractiveSelectorForChoices(t *testing.T) {
 	}
 	if strings.Contains(output.String(), "(auto/direct/agent):") {
 		t.Fatalf("output %q used typed choice prompt", output.String())
+	}
+	if !rawModeEnabled {
+		t.Fatal("raw terminal mode was not enabled for selector")
+	}
+	if !rawModeRestored {
+		t.Fatal("raw terminal mode was not restored after selector")
+	}
+}
+
+func TestInitSelectorRendersChoicesOnSeparateLinesWithSelectedIndicator(t *testing.T) {
+	previousNoColor := color.NoColor
+	color.NoColor = true
+	t.Cleanup(func() { color.NoColor = previousNoColor })
+
+	var output bytes.Buffer
+	if err := renderInitSelector(&output, "Runner", 1, []string{"auto", "direct", "agent"}); err != nil {
+		t.Fatalf("rendering selector: %v", err)
+	}
+
+	got := output.String()
+	if !strings.Contains(got, "Runner\n") {
+		t.Fatalf("output %q missing label line", got)
+	}
+	for _, line := range []string{"    auto\n", "  > direct\n", "    agent\n"} {
+		if !strings.Contains(got, line) {
+			t.Fatalf("output %q missing selector line %q", got, line)
+		}
 	}
 }
 

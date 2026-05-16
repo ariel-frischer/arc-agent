@@ -17,6 +17,7 @@ import (
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/internal/workflow"
+	"golang.org/x/term"
 )
 
 var initCmd = &cobra.Command{
@@ -45,6 +46,18 @@ var initInteractiveTerminal = func(cmd *cobra.Command) bool {
 		return false
 	}
 	return isatty.IsTerminal(stdin.Fd()) && isatty.IsTerminal(stdout.Fd())
+}
+
+var initRawTerminal = func(cmd *cobra.Command) (func(), error) {
+	stdin, ok := cmd.InOrStdin().(*os.File)
+	if !ok {
+		return func() {}, nil
+	}
+	oldState, err := term.MakeRaw(int(stdin.Fd()))
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = term.Restore(int(stdin.Fd()), oldState) }, nil
 }
 
 func init() {
@@ -147,6 +160,11 @@ func initChoice(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fall
 	}
 	out := cmd.OutOrStdout()
 	if initInteractiveTerminal(cmd) {
+		restore, err := initRawTerminal(cmd)
+		if err != nil {
+			return "", fmt.Errorf("enabling raw terminal mode: %w", err)
+		}
+		defer restore()
 		return promptSelector(out, reader, label, fallback, allowed)
 	}
 	return promptChoice(out, reader, label, fallback, allowed)
@@ -195,12 +213,12 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 			return allowed[selected], nil
 		case 'j':
 			selected = (selected + 1) % len(allowed)
-			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
 				return "", err
 			}
 		case 'k':
 			selected = (selected + len(allowed) - 1) % len(allowed)
-			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
 				return "", err
 			}
 		case '\x1b':
@@ -214,7 +232,7 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 			case "up":
 				selected = (selected + len(allowed) - 1) % len(allowed)
 			}
-			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
 				return "", err
 			}
 		}
@@ -222,21 +240,28 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 }
 
 func renderInitSelector(out io.Writer, label string, selected int, allowed []string) error {
-	if _, err := fmt.Fprintf(out, "\r%s ", initColor("36;1", label)); err != nil {
+	if _, err := fmt.Fprintf(out, "%s\n", initColor("36;1", label)); err != nil {
 		return err
 	}
 	for i, option := range allowed {
 		var text string
 		if i == selected {
-			text = initColor("32;1", "> "+option)
+			text = initColor("32;1", "  > "+option)
 		} else {
-			text = "  " + option
+			text = "    " + option
 		}
-		if _, err := fmt.Fprintf(out, "%s ", text); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\n", text); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func redrawInitSelector(out io.Writer, label string, selected int, allowed []string) error {
+	if _, err := fmt.Fprintf(out, "\x1b[%dA\r\x1b[J", len(allowed)+1); err != nil {
+		return err
+	}
+	return renderInitSelector(out, label, selected, allowed)
 }
 
 func readInitArrow(reader *bufio.Reader) (string, error) {

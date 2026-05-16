@@ -75,6 +75,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Claude workspace-sandbox runs now suppress user settings, global MCP discovery, slash commands, and broad tool exposure while keeping artifact generation functional.
 - Workspace-isolated agent runs now expose a local arc-agent validator on PATH so providers can validate artifacts without reading the caller repository.
 - Direct init setup no longer prompts for an agent provider when the direct runner is selected.
+- arc-agent init TTY selectors now use raw terminal mode and render multiline choices with a selected-item indicator, preventing arrow escape sequences from echoing.
 
 ### Changed
 
