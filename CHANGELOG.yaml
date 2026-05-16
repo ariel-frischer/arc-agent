@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased: {}
+    unreleased:
+        fixed:
+            - GitHub release workflow now rewrites and verifies release bodies from chlog output after GoReleaser publishing.
     0.1.1:
         date: 2026-05-16
         removed:

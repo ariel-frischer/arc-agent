@@ -61,14 +61,16 @@ jobs:
       - name: Extract release notes
         run: |
           if [ -n "${{ inputs.tag }}" ]; then
-            VERSION="${{ inputs.tag }}"
+            TAG="${{ inputs.tag }}"
           else
-            VERSION="${GITHUB_REF#refs/tags/}"
+            TAG="${GITHUB_REF_NAME}"
           fi
-          VERSION="${VERSION#v}"
+          VERSION="${TAG#v}"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
           echo "Extracting notes for version: $VERSION"
           mkdir -p .release
           chlog extract "$VERSION" > .release/notes.md
+          test -s .release/notes.md
           cat .release/notes.md
 
       - name: Run GoReleaser
@@ -78,6 +80,17 @@ jobs:
           args: release --clean --release-notes=.release/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish chlog release notes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "$RELEASE_TAG" --notes-file .release/notes.md
+          body="$(gh release view "$RELEASE_TAG" --json body --jq .body)"
+          if [ -z "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
+            echo "GitHub release body is empty after publishing chlog notes" >&2
+            exit 1
+          fi
 
   notify:
     name: Post-Release

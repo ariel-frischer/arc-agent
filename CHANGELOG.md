@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub release workflow now rewrites and verifies release bodies from chlog output after GoReleaser publishing.
+
 ## [0.1.1] - 2026-05-16
 
 ### Removed
