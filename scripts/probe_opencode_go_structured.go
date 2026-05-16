@@ -167,7 +167,7 @@ func main() {
 		fatalf("set OPENCODE_GO_API_KEY, OPENCODE_ZEN_API_KEY, or OPENCODE_API_KEY")
 	}
 
-	var out io.Writer = io.Discard
+	out := io.Discard
 	var file *os.File
 	if strings.TrimSpace(*outPath) != "" {
 		var err error
@@ -175,7 +175,9 @@ func main() {
 		if err != nil {
 			fatalf("open output: %v", err)
 		}
-		defer file.Close()
+		defer func() {
+			_ = file.Close()
+		}()
 		out = file
 	}
 
@@ -308,7 +310,9 @@ func postChat(
 	if err != nil {
 		return "", 0, nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	responseData, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -359,7 +363,9 @@ func postMessages(
 	if err != nil {
 		return "", 0, nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	responseData, err := io.ReadAll(resp.Body)
 	if err != nil {

@@ -197,7 +197,9 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	if err != nil {
 		return directTransportError(err)
 	}
-	defer response.Body.Close()
+	defer func() {
+		_ = response.Body.Close()
+	}()
 	responseBody, err := io.ReadAll(response.Body)
 	if err != nil {
 		return fmt.Errorf("reading direct response: %w", err)
@@ -355,7 +357,9 @@ func appendDirectLog(path string, status string, body []byte) {
 	if err != nil {
 		return
 	}
-	defer file.Close()
+	defer func() {
+		_ = file.Close()
+	}()
 	_, _ = fmt.Fprintf(file, "direct response: %s\n%s\n", status, body)
 }
 

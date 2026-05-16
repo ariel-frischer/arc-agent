@@ -448,18 +448,6 @@ func graphElementCenter(elements []excalidrawElement) float64 {
 	return bounds.minX + bounds.width()/2
 }
 
-func assertDistinctFloatValues(t *testing.T, values []float64, minimumGap float64) {
-	t.Helper()
-
-	for i, value := range values {
-		for _, other := range values[i+1:] {
-			if absFloat(value-other) < minimumGap {
-				t.Fatalf("values are too close: %v", values)
-			}
-		}
-	}
-}
-
 func requireExternalMermaidTest(t *testing.T) {
 	t.Helper()
 

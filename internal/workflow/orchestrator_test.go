@@ -105,11 +105,10 @@ func TestPrepareWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("preparing isolation: %v", err)
 	}
-	defer isolation.cleanup()
-
 	if isolation == nil {
 		t.Fatal("expected isolation")
 	}
+	defer isolation.cleanup()
 	if opts.WorkDir == workspace {
 		t.Fatalf("WorkDir was not isolated: %s", opts.WorkDir)
 	}
