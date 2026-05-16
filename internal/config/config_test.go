@@ -18,6 +18,44 @@ func TestLoadMissing(t *testing.T) {
 	}
 }
 
+func TestSaveAndLoadSecrets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secrets.yaml")
+	orig := &Secrets{OpenCodeGoAPIKey: "secret-key"}
+
+	if err := SaveSecrets(orig, path); err != nil {
+		t.Fatalf("SaveSecrets() error = %v", err)
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat secrets: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("secrets mode = %v, want 0600", got)
+	}
+
+	got, err := LoadSecrets(path)
+	if err != nil {
+		t.Fatalf("LoadSecrets() error = %v", err)
+	}
+	if got.OpenCodeGoAPIKey != orig.OpenCodeGoAPIKey {
+		t.Fatalf("OpenCodeGoAPIKey = %q, want %q", got.OpenCodeGoAPIKey, orig.OpenCodeGoAPIKey)
+	}
+}
+
+func TestLoadSecretsMissing(t *testing.T) {
+	got, err := LoadSecrets(filepath.Join(t.TempDir(), "secrets.yaml"))
+	if err != nil {
+		t.Fatalf("LoadSecrets() error = %v", err)
+	}
+	if got == nil {
+		t.Fatal("LoadSecrets() returned nil for missing file")
+	}
+	if got.OpenCodeGoAPIKey != "" {
+		t.Fatalf("OpenCodeGoAPIKey = %q, want empty", got.OpenCodeGoAPIKey)
+	}
+}
+
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{

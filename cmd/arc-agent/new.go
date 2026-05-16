@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -192,9 +195,49 @@ func runNew(cmd *cobra.Command, args []string) error {
 	}
 	runOptions := workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()}
 	if plan.Runner == workflow.DirectRunnerName {
-		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{})
+		apiKey, err := ensureDirectRunnerAPIKey(cmd, plan.Workspace)
+		if err != nil {
+			return err
+		}
+		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{APIKey: apiKey})
 	}
 	return workflow.Run(ctx, plan, runOptions)
+}
+
+func ensureDirectRunnerAPIKey(cmd *cobra.Command, workDir string) (string, error) {
+	apiKey, err := workflow.DirectRunnerAPIKey("", workDir)
+	if err == nil {
+		return apiKey, nil
+	}
+	if !errors.Is(err, workflow.ErrDirectAPIKeyMissing) {
+		return "", err
+	}
+
+	if _, writeErr := fmt.Fprint(cmd.OutOrStdout(), "OpenCode Go API key not found. Paste API key: "); writeErr != nil {
+		return "", writeErr
+	}
+	line, readErr := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+	if readErr != nil {
+		return "", fmt.Errorf("reading OpenCode Go API key: %w", readErr)
+	}
+	apiKey = strings.TrimSpace(line)
+	if apiKey == "" {
+		return "", fmt.Errorf("OpenCode Go API key cannot be empty")
+	}
+
+	secretsPath := config.DefaultSecretsPath()
+	secrets, err := config.LoadSecrets(secretsPath)
+	if err != nil {
+		return "", err
+	}
+	secrets.OpenCodeGoAPIKey = apiKey
+	if err := config.SaveSecrets(secrets, secretsPath); err != nil {
+		return "", err
+	}
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "Saved OpenCode Go API key to %s\n", secretsPath); err != nil {
+		return "", err
+	}
+	return apiKey, nil
 }
 
 func commandFlagChanged(cmd *cobra.Command, name string) bool {

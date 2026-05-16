@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
@@ -118,6 +119,8 @@ func TestDirectRunnerNormalizesProviderPrefixedModelForAPI(t *testing.T) {
 }
 
 func TestDirectRunnerLoadsAPIKeyFromDotEnv(t *testing.T) {
+	clearDirectAPIKeyEnv(t)
+	t.Chdir(t.TempDir())
 	dir := t.TempDir()
 	envPath := filepath.Join(dir, ".env")
 	if err := os.WriteFile(envPath, []byte("OPENCODE_GO_API_KEY=dotenv-key\n"), 0o600); err != nil {
@@ -131,6 +134,54 @@ func TestDirectRunnerLoadsAPIKeyFromDotEnv(t *testing.T) {
 	if key != "dotenv-key" {
 		t.Fatalf("key = %q, want dotenv-key", key)
 	}
+}
+
+func TestDirectRunnerLoadsAPIKeyFromSecretsYAML(t *testing.T) {
+	clearDirectAPIKeyEnv(t)
+	t.Chdir(t.TempDir())
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	if err := config.SaveSecrets(&config.Secrets{OpenCodeGoAPIKey: "saved-key"}, config.DefaultSecretsPath()); err != nil {
+		t.Fatalf("saving secrets: %v", err)
+	}
+
+	key, err := DirectRunnerAPIKey("", t.TempDir())
+	if err != nil {
+		t.Fatalf("loading API key: %v", err)
+	}
+	if key != "saved-key" {
+		t.Fatalf("key = %q, want saved-key", key)
+	}
+}
+
+func TestDirectRunnerDotEnvWinsOverSecretsYAML(t *testing.T) {
+	clearDirectAPIKeyEnv(t)
+	t.Chdir(t.TempDir())
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	if err := config.SaveSecrets(&config.Secrets{OpenCodeGoAPIKey: "saved-key"}, config.DefaultSecretsPath()); err != nil {
+		t.Fatalf("saving secrets: %v", err)
+	}
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, ".env")
+	if err := os.WriteFile(envPath, []byte("OPENCODE_GO_API_KEY=dotenv-key\n"), 0o600); err != nil {
+		t.Fatalf("writing .env: %v", err)
+	}
+
+	key, err := DirectRunnerAPIKey("", dir)
+	if err != nil {
+		t.Fatalf("loading API key: %v", err)
+	}
+	if key != "dotenv-key" {
+		t.Fatalf("key = %q, want dotenv-key", key)
+	}
+}
+
+func clearDirectAPIKeyEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("OPENCODE_GO_API_KEY", "")
+	t.Setenv("OPENCODE_ZEN_API_KEY", "")
+	t.Setenv("OPENCODE_API_KEY", "")
 }
 
 func TestDirectResponseContentReturnsRetryableErrorForLengthFinish(t *testing.T) {

@@ -19,6 +19,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
+	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 	"gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
 )
 
@@ -30,6 +31,8 @@ const (
 	defaultDirectTemperature = 0
 	defaultDirectTimeout     = 5 * time.Minute
 )
+
+var ErrDirectAPIKeyMissing = errors.New("direct runner API key missing")
 
 type DirectRunnerOptions struct {
 	APIKey     string
@@ -113,7 +116,14 @@ func DirectRunnerAPIKey(explicit string, workDir string) (string, error) {
 			return key, nil
 		}
 	}
-	return "", fmt.Errorf("set OPENCODE_GO_API_KEY, OPENCODE_ZEN_API_KEY, or OPENCODE_API_KEY")
+	secrets, err := config.LoadSecrets(config.DefaultSecretsPath())
+	if err != nil {
+		return "", err
+	}
+	if key := strings.TrimSpace(secrets.OpenCodeGoAPIKey); key != "" {
+		return key, nil
+	}
+	return "", fmt.Errorf("%w: set OPENCODE_GO_API_KEY, OPENCODE_ZEN_API_KEY, OPENCODE_API_KEY, or save opencode_go_api_key in %s", ErrDirectAPIKeyMissing, config.DefaultSecretsPath())
 }
 
 func directAPIKeyFromDotEnv(path string) (string, error) {

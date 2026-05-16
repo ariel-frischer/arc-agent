@@ -50,7 +50,10 @@ agent runner. It currently supports OpenCode Go chat-completions models known to
 honor strict schema output. Prefer the default `kimi-k2.6`; fall back
 to `--runner agent` for models that reject `response_format` or do not reliably
 fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
-`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
+`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or
+`~/.config/arc-agent/secrets.yaml`. If none is found during a direct run,
+`arc-agent` prompts for the key, saves it as `opencode_go_api_key` in the
+separate `secrets.yaml` file, and reports where it was saved.
 
 Workflow generation maps permission profiles onto provider flags. OpenCode also
 receives per-run permissions through `OPENCODE_CONFIG_CONTENT`; it does not

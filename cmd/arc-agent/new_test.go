@@ -142,6 +142,75 @@ func TestNewCommandDirectShorthandSelectsDefaultDirectModel(t *testing.T) {
 	}
 }
 
+func TestEnsureDirectRunnerAPIKeyPromptsAndSavesSecretsYAML(t *testing.T) {
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("OPENCODE_GO_API_KEY", "")
+	t.Setenv("OPENCODE_ZEN_API_KEY", "")
+	t.Setenv("OPENCODE_API_KEY", "")
+	t.Chdir(t.TempDir())
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader("pasted-key\n"))
+
+	key, err := ensureDirectRunnerAPIKey(cmd, t.TempDir())
+	if err != nil {
+		t.Fatalf("ensureDirectRunnerAPIKey() error = %v", err)
+	}
+	if key != "pasted-key" {
+		t.Fatalf("key = %q, want pasted-key", key)
+	}
+	secretsPath := filepath.Join(configDir, "arc-agent", "secrets.yaml")
+	data, err := os.ReadFile(secretsPath)
+	if err != nil {
+		t.Fatalf("reading secrets: %v", err)
+	}
+	if !strings.Contains(string(data), "opencode_go_api_key: pasted-key") {
+		t.Fatalf("secrets content = %q, want saved key", data)
+	}
+	info, err := os.Stat(secretsPath)
+	if err != nil {
+		t.Fatalf("stat secrets: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("secrets mode = %v, want 0600", got)
+	}
+	if !strings.Contains(output.String(), "Saved OpenCode Go API key to "+secretsPath) {
+		t.Fatalf("output %q missing saved path %q", output.String(), secretsPath)
+	}
+}
+
+func TestEnsureDirectRunnerAPIKeyUsesSavedSecretsYAMLWithoutPrompt(t *testing.T) {
+	configDir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+	t.Setenv("OPENCODE_GO_API_KEY", "")
+	t.Setenv("OPENCODE_ZEN_API_KEY", "")
+	t.Setenv("OPENCODE_API_KEY", "")
+	t.Chdir(t.TempDir())
+	secretsPath := filepath.Join(configDir, "arc-agent", "secrets.yaml")
+	if err := config.SaveSecrets(&config.Secrets{OpenCodeGoAPIKey: "saved-key"}, secretsPath); err != nil {
+		t.Fatalf("saving secrets: %v", err)
+	}
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader(""))
+
+	key, err := ensureDirectRunnerAPIKey(cmd, t.TempDir())
+	if err != nil {
+		t.Fatalf("ensureDirectRunnerAPIKey() error = %v", err)
+	}
+	if key != "saved-key" {
+		t.Fatalf("key = %q, want saved-key", key)
+	}
+	if output.String() != "" {
+		t.Fatalf("output = %q, want no prompt", output.String())
+	}
+}
+
 func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{

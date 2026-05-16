@@ -77,7 +77,7 @@ OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --dire
 arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
 ```
 
-Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`.
+Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. If no key is found during a direct run, `arc-agent` prompts once, saves the pasted key as `opencode_go_api_key` in `secrets.yaml`, and reports the saved path.
 
 ## Design Workflow
 

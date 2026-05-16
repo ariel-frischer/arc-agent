@@ -68,6 +68,11 @@ func DefaultPath() string {
 	return filepath.Join(DefaultDir(), "config.yaml")
 }
 
+// DefaultSecretsPath returns ~/.config/arc-agent/secrets.yaml.
+func DefaultSecretsPath() string {
+	return filepath.Join(DefaultDir(), "secrets.yaml")
+}
+
 // Path returns the effective config path using CLI override, env override, then default.
 func Path(override string) string {
 	if path := strings.TrimSpace(override); path != "" {
@@ -108,6 +113,13 @@ type Config struct {
 	ExcalidrawExporter      string            `yaml:"excalidraw_exporter,omitempty"`
 	ExcalidrawExportCommand string            `yaml:"excalidraw_export_command,omitempty"`
 	ExcalidrawExportScale   int               `yaml:"excalidraw_export_scale,omitempty"`
+}
+
+// Secrets holds user-level sensitive values for arc-agent.
+// Keep this separate from Config so normal defaults can be shared without
+// leaking credentials.
+type Secrets struct {
+	OpenCodeGoAPIKey string `yaml:"opencode_go_api_key,omitempty"`
 }
 
 type configYAML struct {
@@ -277,6 +289,39 @@ func Save(cfg *Config, path string) error {
 	}
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf("writing config %s: %w", path, err)
+	}
+	return nil
+}
+
+// LoadSecrets reads secrets from path. Returns empty secrets if the file is missing.
+func LoadSecrets(path string) (*Secrets, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return &Secrets{}, nil
+		}
+		return nil, fmt.Errorf("reading secrets: %w", err)
+	}
+
+	var secrets Secrets
+	if err := yaml.Unmarshal(data, &secrets); err != nil {
+		return nil, fmt.Errorf("parsing secrets %s: %w", path, err)
+	}
+	return &secrets, nil
+}
+
+// SaveSecrets writes secrets to path, creating parent directories as needed.
+func SaveSecrets(secrets *Secrets, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("creating secrets directory: %w", err)
+	}
+
+	data, err := yaml.Marshal(secrets)
+	if err != nil {
+		return fmt.Errorf("marshaling secrets: %w", err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return fmt.Errorf("writing secrets %s: %w", path, err)
 	}
 	return nil
 }
