@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased: {}
+    unreleased:
+        removed:
+            - Obsolete workflow buildout design note.
     0.1.0:
         date: 2026-05-16
         added:

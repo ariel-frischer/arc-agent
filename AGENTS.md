@@ -63,7 +63,7 @@ internal/workflow/prompts/  Stage prompt templates
 pkg/arcagent/               Public library: artifacts, validation, rendering
 pkg/arcagent/testdata/      Fixture workspaces and invalid cases
 
-docs/                       Design notes and workflow buildout docs
+docs/                       Usage, artifact, runner, and developer docs
 designs/                    Generated or sample design workspaces
 scripts/                    Release and maintenance scripts
 assets/                     Demo media
@@ -139,8 +139,8 @@ syntax where applicable.
 
 ## Agent Workflow
 
-- Check existing docs before changing behavior: `README.md`,
-  `docs/workflow-buildout.md`, and relevant tests.
+- Check existing docs before changing behavior: `README.md`, relevant
+  `docs/**/*.md` files, and relevant tests.
 - Do not use `git stash`, `git reset --hard`, broad checkout, or broad staging.
 - Multiple agents often work in this repository at the same time. Treat
   unrelated local changes as another agent's work. Do not rebase, stash, reset,
