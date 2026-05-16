@@ -12,7 +12,6 @@ func TestRootCommandIncludesWorkflowAndAgentCommands(t *testing.T) {
 		"new":          {args: []string{"new"}},
 		"validate":     {args: []string{"validate"}},
 		"render":       {args: []string{"render"}},
-		"benchmark":    {args: []string{"benchmark"}},
 	}
 
 	for name, tt := range tests {
@@ -25,6 +24,16 @@ func TestRootCommandIncludesWorkflowAndAgentCommands(t *testing.T) {
 				t.Fatalf("expected command for %v", tt.args)
 			}
 		})
+	}
+}
+
+func TestRootCommandExcludesDevOnlyBenchmarkByDefault(t *testing.T) {
+	if devBuild {
+		t.Skip("benchmark is expected in dev builds")
+	}
+	cmd, _, err := rootCmd.Find([]string{"benchmark"})
+	if err == nil && cmd != rootCmd {
+		t.Fatal("benchmark command should require a dev build tag")
 	}
 }
 

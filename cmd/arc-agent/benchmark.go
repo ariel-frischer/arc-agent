@@ -1,3 +1,5 @@
+//go:build dev
+
 package main
 
 import (
@@ -24,7 +26,7 @@ var benchmarkOptions = struct {
 
 var benchmarkCmd = &cobra.Command{
 	Use:   "benchmark",
-	Short: "Evaluate repeatable system-design benchmark outputs",
+	Short: "Experimental fixed-output scorecard for maintainers",
 }
 
 func init() {
@@ -34,7 +36,7 @@ func init() {
 func newBenchmarkEvaluateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "evaluate",
-		Short: "Write a deterministic scorecard for fixed benchmark outputs",
+		Short: "Write an experimental scorecard for fixed benchmark outputs",
 		Args:  cobra.NoArgs,
 		RunE:  runBenchmarkEvaluate,
 	}

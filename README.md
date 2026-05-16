@@ -12,6 +12,12 @@
 
 `arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage through a non-interactive agent session or direct structured-output runner, validates the output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
 
+The staged workflow is inspired by Hello Interview's [System Design in a Hurry](https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction) guide, especially its focus on practical requirements navigation, trade-offs, and clear communication.
+
+![Example arc-agent Excalidraw architecture diagram](examples/spotify-direct/diagram.excalidraw.png)
+
+_Generated design workspace output: validated YAML, `DESIGN.md`, Mermaid, and Excalidraw._
+
 </div>
 
 ## Install
@@ -68,18 +74,28 @@ arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
 ```
 
+Runner modes:
+
+- `direct` is recommended for speed and repeatability. It calls OpenCode Go with
+  strict structured outputs, then runs the same validation, repair, and render
+  flow.
+- `agent` runs a provider CLI such as OpenCode, Codex, or Claude Code in an
+  isolated workspace. Use it when you want provider-specific agent behavior,
+  local subscription auth, or broader tool use.
+- `auto` is the default: it uses `direct` when an OpenCode Go key and compatible
+  model are configured, then falls back to `agent`.
+
 Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`, and `DESIGN.md`.
 
 ## Features
 
 - **Staged design workflow** — Requirements, entities, API, high-level design, optional deep dives, and diagrams run as separate focused stages.
-- **Structured YAML artifacts** — Stage outputs can be validated, diffed, rendered, benchmarked, and consumed by other tools.
+- **Structured YAML artifacts** — Stage outputs can be validated, diffed, rendered, and consumed by other tools.
 - **Deterministic validation** — The CLI checks schemas, cross-artifact references, manifest state, and Mermaid syntax instead of trusting agent self-reports.
 - **Repair and resume** — Invalid stages get concrete validation errors and retry attempts; interrupted workspaces resume from the first pending or invalid stage.
 - **Multiple runners** — Use OpenCode, Codex, Claude Code, or direct OpenCode Go structured-output mode.
 - **Rendered outputs** — Generate `DESIGN.md`, `diagram.mmd`, optional SVG/PNG images, editable Excalidraw files, and Excalidraw image exports.
 - **Scoped agent permissions** — Restrict provider reads, writes, bash, web access, and context discovery around generated workspaces.
-- **Benchmarking** — Evaluate fixed system-design outputs into a repeatable scorecard.
 - **Go library** — Import deterministic artifact, validation, rendering, and inspection helpers from `pkg/arcagent`.
 - **AI Agent Skill** — `.skills/default/SKILL.md` documents commands, runner choices, artifact expectations, and validation flow.
 
@@ -107,7 +123,6 @@ arc-agent inspect <workspace>    Summarize manifest state, validation failures, 
 arc-agent status <workspace>     Alias for inspect
 arc-agent validate <path>        Validate a workspace, YAML artifact, or diagram.mmd
 arc-agent render <workspace>     Render deterministic outputs from validated YAML
-arc-agent benchmark evaluate     Evaluate fixed benchmark outputs into a scorecard
 arc-agent init                   Initialize user config and run setup checks
 arc-agent agent doctor           Check provider and render dependency availability
 arc-agent agent run "prompt"     Run one low-level non-interactive provider session
@@ -183,28 +198,26 @@ Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`, `OPENCOD
 
 ## Examples
 
-Browse tracked generated workspaces in [examples/](examples/). Each example
-includes the validated YAML artifacts, `DESIGN.md`, Mermaid source and PNG/SVG
-renders, and dark-theme Excalidraw source plus PNG/SVG renders.
+Browse tracked generated workspaces in [examples/](examples/). Each example includes the validated YAML artifacts, `DESIGN.md`, Mermaid source and PNG/SVG renders, and dark-theme Excalidraw source plus PNG/SVG renders.
 
 ```bash
 # Default auto workflow: direct with an OpenCode Go key, otherwise agentic OpenCode
-arc-agent new "Design a URL shortener like Bitly"
+arc-agent new "Design a URL shortener like Bitly: create short links, resolve redirects, and basic click analytics. Exclude billing, team management, abuse ML, and branded campaign tools."
 
 # Explicit output directory
-arc-agent new "Design a notification system" --out designs/notifications
+arc-agent new "Design a multi-channel notification system: event ingestion, user preferences, and delivery fanout for email, push, and SMS. Exclude marketing campaign authoring, analytics dashboards, and in-app inbox UI." --out designs/notifications
 
 # Codex-backed dry run
-arc-agent new "Design a file storage service" --agent codex --dry-run
+arc-agent new "Design a file storage service like Dropbox: file upload, folder sync metadata, and sharing links. Exclude collaborative editing, enterprise admin, malware scanning, and backup restore UI." --agent codex --dry-run
 
 # Explicit schema-first direct runner
-arc-agent new "Design a chat system" --direct
+arc-agent new "Design a chat messaging system: one-to-one messages, group conversations, and read receipts. Exclude voice/video calls, end-to-end encryption key management, bots, and payments." --direct
 
 # Explicit agentic provider runner
-arc-agent new "Design a chat system" --agentic --agent codex
+arc-agent new "Design a ride-hailing dispatch system: rider trip requests, driver matching, and live trip state updates. Exclude payments, driver onboarding, pricing optimization, and fraud detection." --agentic --agent codex
 
 # Include deep-dive artifacts and Excalidraw output
-arc-agent new "Design a video platform" --deep-dives --render-excalidraw
+arc-agent new "Design YouTube core video platform: video upload, transcoding, and playback delivery through CDN caches. Exclude recommendations, comments, live streaming, monetization, and creator analytics." --deep-dives --render-excalidraw
 
 # Inspect, validate, and render an existing workspace
 arc-agent inspect designs/bitly
@@ -255,56 +268,8 @@ arc-agent ships a [SKILL.md](.skills/default/SKILL.md) following the [Agent Skil
 npx skills add ariel-frischer/arc-agent
 ```
 
-<details>
-<summary><strong>Manual install</strong></summary>
-
-**Claude Code** — Skills live in `~/.claude/skills/` (global) or `.claude/skills/` (project-local).
-
-```bash
-# Global — available in all projects
-mkdir -p ~/.claude/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o ~/.claude/skills/arc-agent/SKILL.md
-
-# Project-local — checked into this repo only
-mkdir -p .claude/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o .claude/skills/arc-agent/SKILL.md
-```
-
-Then use `/arc-agent` in conversations.
-
-**OpenCode** — reads skills from `~/.claude/skills/` (global) or `.opencode/skills/` (project-local).
-
-```bash
-# Global
-mkdir -p ~/.claude/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o ~/.claude/skills/arc-agent/SKILL.md
-
-# Project-local
-mkdir -p .opencode/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o .opencode/skills/arc-agent/SKILL.md
-```
-
-**Codex CLI** — reads skills from `~/.codex/skills/` (global) or `.codex/skills/` (project-local).
-
-```bash
-# Global
-mkdir -p ~/.codex/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o ~/.codex/skills/arc-agent/SKILL.md
-
-# Project-local
-mkdir -p .codex/skills/arc-agent
-curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/.skills/default/SKILL.md \
-  -o .codex/skills/arc-agent/SKILL.md
-```
-
-Or pass directly: `codex --instructions .skills/default/SKILL.md`
-
-</details>
+Manual install paths for Claude Code, OpenCode, and Codex CLI are documented in
+[Agent Skill Installation](docs/agent-skills.md).
 
 ## Alternate Installation Methods
 
@@ -340,7 +305,6 @@ make build          # Build binary
 make test           # Run tests
 make lint           # Run linters
 make format         # Format code
-make benchmark      # Evaluate fixed benchmark outputs
 ```
 
 CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry run on GitHub Actions. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
@@ -352,11 +316,10 @@ CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry ru
 | [docs/usage.md](docs/usage.md) | CLI users | Install checks, generation, resume, validation, rendering, troubleshooting. |
 | [docs/artifacts.md](docs/artifacts.md) | CLI users and library consumers | Workspace files, YAML contracts, validation rules, rendered outputs. |
 | [docs/direct-mode.md](docs/direct-mode.md) | CLI users and contributors | OpenCode Go direct runner behavior, supported models, auth, and Codex/Claude structured-output research. |
+| [docs/agent-skills.md](docs/agent-skills.md) | Coding-agent users | Skill install paths for Claude Code, OpenCode, and Codex CLI. |
 | [docs/agent-sandboxing.md](docs/agent-sandboxing.md) | CLI users and contributors | Provider sandbox behavior, permission profiles, context scope, and temp workspace rationale. |
 | [docs/system-design-command-cookbook.md](docs/system-design-command-cookbook.md) | CLI users and evaluators | Ready-to-run system design prompts for common architecture exercises. |
 | [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
-| [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md) | Maintainers | Benchmark prompts, run workflow, and scoring notes. |
-| [docs/internal/system-design-benchmark-comparison.md](docs/internal/system-design-benchmark-comparison.md) | Maintainers | Benchmark rubric, model/workflow rankings, score matrix, and findings. |
 | [docs/internal/system-design-skills-comparison.md](docs/internal/system-design-skills-comparison.md) | Maintainers | Reference skill shortlist, near misses, and takeaways for arc-agent prompt strategy. |
 | [docs/internal/agentic-stage-flexibility-evaluation.md](docs/internal/agentic-stage-flexibility-evaluation.md) | Maintainers | Stage flexibility evaluation notes, run summary, and cross-artifact editing observations. |
 

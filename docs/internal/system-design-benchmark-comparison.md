@@ -2,6 +2,10 @@
 
 Date scored: 2026-05-15
 
+This comparison is based on an experimental maintainer-only fixed-output
+scorecard. The benchmark command is compiled only in dev builds and is not part
+of production binaries or normal workflow runs.
+
 This report compares `arc-agent` against three installed public skills using the
 two benchmark prompts:
 
