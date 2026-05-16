@@ -207,16 +207,16 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 		}
 		switch b {
 		case '\r':
-			_, _ = fmt.Fprint(out, "\r\n")
+			_, _ = fmt.Fprint(out, acceptInitSelectorCursor(selected, allowed))
 			return allowed[selected], nil
 		case '\n':
-			_, _ = fmt.Fprint(out, "\r\n")
+			_, _ = fmt.Fprint(out, acceptInitSelectorCursor(selected, allowed))
 			return allowed[selected], nil
 		case '\x03':
-			_, _ = fmt.Fprint(out, "\r\n")
+			_, _ = fmt.Fprint(out, acceptInitSelectorCursor(selected, allowed))
 			return "", fmt.Errorf("init interrupted")
 		case '\x04':
-			_, _ = fmt.Fprint(out, "\r\n")
+			_, _ = fmt.Fprint(out, acceptInitSelectorCursor(selected, allowed))
 			return "", fmt.Errorf("init interrupted")
 		case 'j':
 			previous := selected
@@ -293,6 +293,10 @@ func moveInitSelectorCursorToSelection(out io.Writer, selected int, allowed []st
 		return err
 	}
 	return nil
+}
+
+func acceptInitSelectorCursor(selected int, allowed []string) string {
+	return fmt.Sprintf("\x1b[%dB\r\n", len(allowed)-selected)
 }
 
 func initSelectorLineCount(allowed []string) int {

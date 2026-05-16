@@ -279,6 +279,18 @@ func TestInitSelectorLeavesCursorOnSelectedIndicator(t *testing.T) {
 	}
 }
 
+func TestInitSelectorEnterMovesCursorBelowMenu(t *testing.T) {
+	var output bytes.Buffer
+	_, err := promptSelector(&output, bufio.NewReader(strings.NewReader("\r")), "Runner", "auto", []string{"auto", "direct", "agent"})
+	if err != nil {
+		t.Fatalf("promptSelector: %v", err)
+	}
+
+	if !strings.HasSuffix(output.String(), "\x1b[3B\r\n") {
+		t.Fatalf("output %q should move cursor below menu before returning", output.String())
+	}
+}
+
 func visibleInitSelectorScreen(rendered string, allowed []string) string {
 	lines := strings.Split(rendered, "\r\n")
 	count := initSelectorLineCount(allowed)
