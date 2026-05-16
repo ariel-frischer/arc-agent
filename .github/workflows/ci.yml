@@ -11,6 +11,16 @@ permissions:
   contents: read
 
 jobs:
+  public-main-guard:
+    name: Public Main Guard
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject private workflow files
+        run: make check-public-main
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
