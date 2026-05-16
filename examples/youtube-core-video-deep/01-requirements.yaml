@@ -1,0 +1,78 @@
+schema_version: "1.0"
+problem: Design a YouTube core video platform that lets users upload video files, the system transcode them into multiple resolutions, and users play back videos on demand delivered through CDN caches globally.
+
+functional_requirements:
+  - id: FR-001
+    description: Users can upload video files with title and description metadata.
+  - id: FR-002
+    description: Users can view a list of their uploaded videos, each showing its processing status and metadata.
+  - id: FR-003
+    description: Users can play back any public video on demand at adaptive bitrates across devices.
+  - id: FR-004
+    description: Users can update metadata or delete their uploaded videos.
+
+non_functional_requirements:
+  - id: NFR-001
+    category: latency
+    description: Video playback must start quickly from the moment a user taps play regardless of region.
+    measurable_target: p95 time-to-first-frame under 500 ms globally.
+  - id: NFR-002
+    category: availability
+    description: The playback path must remain available even when the upload or metadata services are degraded.
+    measurable_target: 99.95% uptime for the playback serving path per year.
+  - id: NFR-003
+    category: durability
+    description: Uploaded video files must never be lost once the system confirms receipt to the user.
+    measurable_target: 99.999999999% (11 nines) annual durability on source video data.
+  - id: NFR-004
+    category: scalability
+    description: The system must handle a heavy read-to-write imbalance, with playback dominating traffic by orders of magnitude over uploads.
+    measurable_target: Support at least 100:1 playback-to-upload QPS ratio without degrading upload throughput.
+  - id: NFR-005
+    category: capacity
+    description: Upload ingestion and transcoding pipeline must keep pace with peak arrival rates.
+    measurable_target: Process at least 500 hours of uploaded video per minute at peak.
+
+cap_choice:
+  choice: AP for playback reads / CP for upload writes.
+  rationale: Playback is the critical high-volume path that must remain available globally even under network partitions; stale or absent CDN cache entries degrade gracefully to origin fetch. Upload writes require strong consistency so that a user who completes an upload immediately sees the video in their library and the transcoding pipeline does not miss or duplicate work.
+
+latency_targets:
+  - operation: time-to-first-frame for playback
+    target: p95 under 500 ms
+  - operation: upload finalization acknowledgment
+    target: p95 under 200 ms
+  - operation: video list and metadata read
+    target: p95 under 100 ms
+  - operation: metadata update or delete
+    target: p95 under 200 ms
+  - operation: search for public videos
+    target: p95 under 300 ms
+
+throughput: 50 000 uploads per hour at peak; 5 000 000 playback starts per hour at peak.
+
+scalability: Horizontally scale stateless API servers behind a load balancer; partition video metadata by video ID across database shards; distribute CDN edge caches globally in major POPs; scale transcoding workers independently from the serving tier using a job queue.
+
+durability: Store source video files in geo-redundant object storage with 11-nines annual durability; replicate video metadata across at least three availability zones with write-ahead logs; maintain at least one cold backup of all metadata in a separate region.
+
+out_of_scope:
+  - Video recommendations and personalized feeds.
+  - Comments, likes, and social engagement features.
+  - Live streaming ingestion and delivery.
+  - Monetization, ads, and billing systems.
+  - Creator analytics, dashboards, and revenue reports.
+  - User authentication and identity management (assume external IdP).
+  - Content moderation, copyright detection, and takedown automation.
+  - Admin tooling and operational dashboards.
+
+assumptions:
+  - Average source video size is 500 MB; range is 10 MB to 50 GB.
+  - Peak upload rate is 3× the average hourly rate.
+  - Playback is heavily read-dominant with roughly 100:1 read-to-write QPS.
+  - Videos are public by default; private and unlisted visibility are not in scope.
+  - Transcoding is asynchronous and can lag behind uploads by up to several minutes at peak.
+  - A commercial CDN provider with global edge presence is available for integration.
+  - Users authenticate through an external identity provider; signed-in state is passed as a trusted token.
+  - Global user base with 80 % of traffic originating from the top 5 geographic regions.
+  - 'Transcoding outputs a fixed set of resolutions: 144p, 240p, 360p, 480p, 720p, 1080p, 1440p, 2160p.'
+  - Playback clients use adaptive bitrate streaming (e.g., HLS or MPEG-DASH).

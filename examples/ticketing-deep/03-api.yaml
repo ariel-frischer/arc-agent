@@ -1,0 +1,74 @@
+schema_version: "1.0"
+interface_style: REST
+endpoint_groups:
+  - name: Event discovery
+    requirement_ids:
+      - FR-001
+      - FR-002
+    endpoints:
+      - method: GET
+        path: /v1/events
+        description: Search and browse events by keyword, date, location, and category.
+        request: SearchEventsRequest
+        response: EventPage
+        pagination: cursor
+        status_codes:
+          - 200
+      - method: GET
+        path: /v1/events/{event_id}
+        description: Get event details including venue, date, section map, and pricing.
+        response: Event
+        status_codes:
+          - 200
+          - 404
+  - name: Seat inventory
+    requirement_ids:
+      - FR-002
+      - FR-003
+    endpoints:
+      - method: GET
+        path: /v1/events/{event_id}/seats
+        description: Browse seat availability for an event, grouped by section with status and price.
+        response: SeatPage
+        pagination: cursor
+        status_codes:
+          - 200
+      - method: POST
+        path: /v1/holds
+        description: Place a short-term timed hold on selected seats during the checkout flow.
+        request: CreateHoldRequest
+        response: SeatHold
+        status_codes:
+          - 201
+          - 409
+  - name: Checkout and reservations
+    requirement_ids:
+      - FR-004
+    endpoints:
+      - method: POST
+        path: /v1/reservations
+        description: Complete purchase for held seats and create a confirmed reservation.
+        request: CreateReservationRequest
+        response: Reservation
+        status_codes:
+          - 201
+          - 400
+          - 409
+  - name: Purchase history
+    requirement_ids:
+      - FR-005
+    endpoints:
+      - method: GET
+        path: /v1/users/{user_id}/reservations
+        description: List purchase history and digital ticket details for the authenticated user.
+        response: ReservationPage
+        pagination: cursor
+        status_codes:
+          - 200
+      - method: GET
+        path: /v1/reservations/{reservation_id}
+        description: Get details of a specific reservation including tickets and payment confirmation.
+        response: Reservation
+        status_codes:
+          - 200
+          - 404

@@ -1,0 +1,66 @@
+---
+title: "File Storage Service Architecture"
+---
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  Client[Client]
+  PublicVisitor[Public Visitor]
+
+  UploadService[Upload Service]
+  MetadataService[Metadata Service]
+  SyncService[Sync Service]
+  ShareService[Share Service]
+
+  ObjectStorage[(Object Storage)]
+  CDN[CDN]
+  MetadataCache[(Metadata Cache)]
+  ShareTokenCache[(Share Token Cache)]
+  MetadataDB[(Metadata DB)]
+  UploadEventQueue[Upload Event Queue]
+  UploadReconWorker[Upload Reconciliation Worker]
+  ShareGCWorker[Share GC Worker]
+
+  Client -->|1 Upload init| UploadService
+  Client -->|2 Browse / Download| MetadataService
+  Client -->|3 Sync changes| SyncService
+  Client -->|4 Create share| ShareService
+  Client -->|5 Revoke share| ShareService
+  PublicVisitor -->|4 Access shared| ShareService
+
+  Client -->|Upload bytes| ObjectStorage
+  Client -->|Download bytes| ObjectStorage
+  Client -->|Download bytes| CDN
+
+  UploadService -->|Writes pending upload| MetadataDB
+
+  MetadataService -->|Read-through| MetadataCache
+  MetadataCache -->|Fallback on miss| MetadataDB
+  MetadataService -->|Presigned download URL| ObjectStorage
+  MetadataService -->|CDN redirect| CDN
+  MetadataService -->|Invalidate on mutation| MetadataCache
+
+  SyncService -->|Read change log| MetadataDB
+  SyncService -.->|WebSocket push| Client
+
+  ShareService -->|Token cache| ShareTokenCache
+  ShareTokenCache -->|Fallback on miss| MetadataDB
+  ShareService -->|CRUD shares| MetadataDB
+  ShareService -->|Invalidate on revoke| ShareTokenCache
+
+  ObjectStorage -.->|Upload completion event| UploadEventQueue
+  UploadEventQueue -.->|Consume| UploadReconWorker
+  UploadReconWorker -.->|Finalize file metadata| MetadataDB
+
+  ShareGCWorker -.->|Purge expired / revoked| MetadataDB
+
+  classDef client fill:#1e293b,stroke:#475569,color:#f1f5f9
+  classDef service fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+  classDef storage fill:#fef3c7,stroke:#d97706,color:#0f172a
+  classDef async fill:#1f2937,stroke:#111827,color:#ffffff
+  classDef cdn fill:#ddd6fe,stroke:#7c3aed,color:#0f172a
+
+  class Client,PublicVisitor client
+  class UploadService,MetadataService,SyncService,ShareService service
+  class MetadataCache,ShareTokenCache,MetadataDB,ObjectStorage storage
+  class UploadEventQueue,UploadReconWorker,ShareGCWorker async
+  class CDN cdn

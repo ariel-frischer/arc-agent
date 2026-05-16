@@ -1,0 +1,73 @@
+schema_version: "1.0"
+problem: Design a global music streaming service supporting catalog search, audio playback delivery, and playlist management for millions of concurrent users.
+functional_requirements:
+    - id: FR-001
+      description: Users can search the music catalog by text queries for tracks, albums, and artists with ranked relevance results.
+    - id: FR-002
+      description: Users can stream audio tracks with adaptive bitrate selection and near-instant playback start.
+    - id: FR-003
+      description: Users can create, edit, and manage personal playlists including adding, removing, and reordering tracks.
+    - id: FR-004
+      description: Users can browse and view detailed metadata for tracks, albums, artists, and their own listening library.
+    - id: FR-005
+      description: Users can receive real-time updates to playback state and playlist changes across connected devices.
+non_functional_requirements:
+    - id: NFR-001
+      category: availability
+      description: Playback and search must remain available during single-region or single-AZ failures.
+      measurable_target: 99.99% uptime for playback and search; graceful degradation to cached/stale catalog data during outages.
+    - id: NFR-002
+      category: consistency
+      description: Playlist mutations must be strongly consistent to prevent duplicate tracks or lost edits.
+      measurable_target: 'Read-after-write consistency for playlist edits: subsequent reads within 1 second reflect the mutation globally.'
+    - id: NFR-003
+      category: latency
+      description: Audio streaming latency must support uninterrupted playback with adaptive buffering.
+      measurable_target: Time to first byte under 200 ms p95; rebuffering ratio under 0.1% of listening sessions.
+    - id: NFR-004
+      category: throughput
+      description: The system must handle peak concurrent streaming and search load during global evening hours.
+      measurable_target: Support 50 million daily active users with 10 million concurrent streams at peak; 100,000 search queries per second at peak.
+    - id: NFR-005
+      category: durability
+      description: User-generated playlists and audio assets must not be lost.
+      measurable_target: Zero unrecoverable loss of audio assets; playlist data RPO under 5 seconds with point-in-time recovery capability.
+cap_choice:
+    choice: AP for reads, CP for writes
+    rationale: Catalog search, playback metadata, and playlist reads can tolerate brief staleness for availability during partitions. Playlist mutations (add/remove/reorder tracks) and user library modifications require strong consistency to prevent data loss and duplicate entries. Playback itself (audio bytes) is served from CDN/object storage which is inherently AP.
+latency_targets:
+    - operation: Catalog search query
+      target: p95 under 150 ms
+    - operation: Playback start (time to first byte)
+      target: p95 under 200 ms
+    - operation: Playlist read (load full playlist)
+      target: p95 under 100 ms
+    - operation: Playlist mutation (add/remove/reorder)
+      target: p95 under 300 ms
+    - operation: Browse metadata (album/artist page)
+      target: p95 under 100 ms
+throughput: 50 million daily active users; 10 million concurrent audio streams at peak; 100,000 search queries per second at peak; 1 million playlist mutations per day with burst to 500 per second during peak editing hours.
+scalability: Horizontally scale stateless API services and search index shards. Use CDN and regional object storage for audio delivery. Cache hot catalog metadata and playlists in distributed cache clusters. Partition user data and playlists by user ID for database sharding.
+durability: 'Audio assets: 99.999999999% (11 nines) durability in object storage with cross-region replication. Playlist and user library data: 99.99% durability with synchronous replication to at least 2 zones. Metadata changes are durably logged before acknowledgment.'
+out_of_scope:
+    - Podcasts and audiobooks
+    - Creator analytics and artist dashboards
+    - Advertising insertion and ad targeting
+    - Offline downloads and local sync
+    - Social features (following friends, activity feeds, sharing)
+    - Recommendation and personalization algorithms (treated as external input to catalog)
+    - Music upload and content ingestion pipeline (assumed pre-existing)
+    - Billing, subscriptions, and payment processing
+    - Digital rights management (DRM) implementation details
+    - Live audio streaming and radio
+assumptions:
+    - Users have stable internet connectivity for streaming; offline downloads are out of scope.
+    - Catalog metadata (tracks, albums, artists) is primarily read-heavy with infrequent writes from a content ingestion pipeline.
+    - 'Playback is the dominant workload: 90%+ of API calls are reads (search, browse, stream metadata) vs writes (playlist edits, likes).'
+    - Audio files are immutable after ingestion; updates require re-uploading a new asset.
+    - User authentication and identity are handled by an external identity provider; this design focuses on the streaming domain.
+    - Search queries are short text strings (artist, track, album names) with optional filters.
+    - Playlists are owned by a single user; collaborative editing is not required.
+    - Geographic distribution is global; users connect from multiple continents.
+    - Peak traffic occurs during evening hours in major timezones, creating burst patterns.
+    - Audio encoding and transcoding are handled before ingestion; the system serves pre-encoded files.

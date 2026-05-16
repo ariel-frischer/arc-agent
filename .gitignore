@@ -32,6 +32,7 @@ go.work
 # Temporary files
 *.tmp
 *.svg
+!examples/**/*.svg
 
 # Generated design workspaces
 designs/*

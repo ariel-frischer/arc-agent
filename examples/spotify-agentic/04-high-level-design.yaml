@@ -1,0 +1,299 @@
+schema_version: "1.0"
+components:
+  - name: Search API
+    description: Public REST endpoint for catalog search queries.
+    responsibilities:
+      - Receive and validate search queries from clients.
+      - Route queries to the Search Service.
+      - Return ranked search results to clients.
+    rationale: Isolates search traffic from other API operations and allows independent scaling of read-heavy search workloads.
+    operational_concerns:
+      - Rate-limit abusive queries to protect the Search Service.
+      - Cache popular queries at the edge to reduce backend load.
+      - Monitor p95 latency against the 150 ms target.
+
+  - name: Streaming API
+    description: Public REST endpoint for audio streaming requests and playback state management.
+    responsibilities:
+      - Authenticate streaming requests and validate entitlements.
+      - Lookup track metadata and generate CDN edge URLs or adaptive streaming manifests.
+      - Read and write user playback state for cross-session continuity.
+    rationale: Keeps application servers on the metadata and control path while offloading bulk audio delivery to the CDN.
+    operational_concerns:
+      - Monitor time-to-first-byte against the 100 ms p95 target.
+      - Circuit-break on CDN failures with fallback to alternate origins.
+      - Rate-limit manifest requests to prevent abuse.
+
+  - name: Playlist API
+    description: Public REST endpoint for playlist create, edit, reorder, and delete operations.
+    responsibilities:
+      - Validate playlist mutation requests.
+      - Execute transactional writes to the Playlist Store.
+      - Invalidate playlist caches after successful mutations.
+    rationale: Centralizes playlist business logic and enforces strong consistency for user-generated data.
+    operational_concerns:
+      - Enforce idempotency keys to prevent duplicate mutations on retries.
+      - Monitor write latency against the 300 ms p95 target.
+      - Alert on replication lag for read-after-write guarantees.
+
+  - name: Library API
+    description: Public REST endpoint for adding, removing, and listing saved tracks and followed playlists.
+    responsibilities:
+      - Validate library add and remove requests.
+      - Enforce unique constraints to prevent duplicate saves.
+      - Serve paginated library and followed-playlist reads.
+    rationale: Isolates user-library data operations from playlist and catalog traffic for independent scaling.
+    operational_concerns:
+      - Monitor read latency against the 100 ms p95 target.
+      - Use database-level unique constraints for idempotency.
+      - Scale read replicas independently from write masters.
+
+  - name: Catalog Service
+    description: Internal service that manages canonical metadata for artists, albums, and tracks.
+    responsibilities:
+      - Serve catalog metadata lookups by ID.
+      - Emit change events when catalog data is updated.
+      - Enforce data integrity between artists, albums, and tracks.
+    rationale: Provides a single source of truth for catalog data and decouples metadata consumers from the underlying database.
+    operational_concerns:
+      - Replicate catalog reads across availability zones.
+      - Monitor consistency between the Catalog Database and the Search Index.
+      - Backfill the Search Index after bulk catalog updates.
+
+  - name: Search Service
+    description: Internal service that executes full-text queries against the Search Index.
+    responsibilities:
+      - Tokenize and execute search queries.
+      - Apply ranking and filtering rules to results.
+      - Handle typo tolerance and fuzzy matching at scale.
+    rationale: Offloads complex query execution from the API layer and allows the search index to scale independently.
+    operational_concerns:
+      - Monitor query latency and index lag.
+      - Shard the index by catalog partition to handle peak 500k QPS.
+      - Implement graceful degradation to cached top results during index rebalancing.
+
+  - name: Playback State Service
+    description: Internal service that tracks user playback position and device state.
+    responsibilities:
+      - Store and retrieve the latest playback position per user.
+      - Support cross-device resume with minimal latency.
+      - Expire stale state entries to control storage growth.
+    rationale: Separates ephemeral session data from durable playlist and library stores, allowing a lower-durability, higher-speed storage choice.
+    operational_concerns:
+      - Use TTLs to auto-expire inactive playback sessions.
+      - Replicate state across zones for 99.99% availability.
+      - Monitor storage capacity and eviction rates.
+
+  - name: CDN
+    description: Distributed edge network that delivers encoded audio files and album artwork directly to clients.
+    responsibilities:
+      - Serve audio segments and manifests from edge locations.
+      - Handle adaptive bitrate selection based on client requests.
+      - Absorb traffic spikes for popular releases.
+    rationale: Offloads bulk data transfer from the application tier and reduces latency by placing content close to users.
+    operational_concerns:
+      - Monitor cache hit ratio and origin offload.
+      - Purge or update cached manifests when audio encodings change.
+      - Track egress costs and optimize via tiered caching.
+
+data_stores:
+  - name: Catalog Database
+    type: relational database
+    description: Stores canonical metadata for artists, albums, and tracks. Serves as the source of truth for catalog content.
+
+  - name: Search Index
+    type: inverted index
+    description: Read-optimized index for full-text catalog search, built asynchronously from the Catalog Database.
+
+  - name: Playlist Store
+    type: relational database
+    description: Stores playlist metadata and track orderings, sharded by owner_user_id for horizontal scaling.
+
+  - name: Library Store
+    type: relational database
+    description: Stores user-saved tracks and followed playlists, sharded by user_id for horizontal scaling.
+
+  - name: Object Storage
+    type: object storage
+    description: Durable store for encoded audio files and album artwork assets with 99.999999999% durability.
+
+  - name: Playback State Store
+    type: key-value store
+    description: Fast, replicated key-value store for ephemeral user playback position and session state.
+
+  - name: Cache
+    type: distributed cache
+    description: In-memory cache for hot catalog metadata, playlist summaries, and search results to reduce database and index load.
+
+request_flows:
+  - name: Search catalog
+    steps:
+      - Client calls the Search API with a query.
+      - Search API forwards the query to the Search Service.
+      - Search Service queries the Search Index for ranked matches.
+      - Search Service fetches metadata from the Catalog Service or Cache.
+      - Results are returned to the client.
+
+  - name: Stream audio
+    steps:
+      - Client requests a stream from the Streaming API.
+      - Streaming API validates the user entitlement.
+      - Streaming API looks up track metadata from the Catalog Service or Cache.
+      - Streaming API returns a CDN edge URL or adaptive streaming manifest.
+      - Client fetches audio directly from the CDN.
+      - Client updates playback state through the Streaming API, which writes to the Playback State Store.
+
+  - name: Create playlist
+    steps:
+      - Client sends a POST request to the Playlist API.
+      - Playlist API validates the request.
+      - Playlist API writes the new playlist transactionally to the Playlist Store.
+      - Playlist API invalidates the Cache for the user's playlist list.
+      - Response is returned to the client.
+
+  - name: Add track to library
+    steps:
+      - Client sends a POST request to the Library API.
+      - Library API validates that the track exists via the Catalog Service.
+      - Library API writes to the Library Store with an idempotency key.
+      - Response is returned to the client.
+
+  - name: Update playback state
+    steps:
+      - Client sends a PUT request to the Streaming API.
+      - Streaming API writes the state to the Playback State Store.
+      - Response is returned to the client.
+
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: Full-text search queries hit the primary Catalog Database with LIKE scans or basic indexing, and ranking is computed at request time over all records.
+      tradeoffs:
+        - Simple to implement but latency grows linearly with catalog size.
+        - Database becomes a CPU and I/O bottleneck under peak 500k QPS.
+        - No support for fuzzy matching or relevance tuning.
+    good:
+      summary: Dedicated Search Service backed by an inverted index. The Catalog Service emits change events that update the Search Index asynchronously.
+      tradeoffs:
+        - Introduces operational complexity for index management and event pipeline.
+        - Brief index lag means new catalog content may take seconds to appear in search.
+        - Requires monitoring for index divergence from the source of truth.
+    great:
+      summary: Sharded Search Index with replicas and hot-query caching. Typo tolerance and fuzzy matching. Async reindex and backfill support. Graceful stale-read fallback during rebalancing.
+      tradeoffs:
+        - Higher operational cost for index sharding, replication, and rebalancing.
+        - Cache invalidation must be explicit to prevent stale popular queries.
+        - Requires a reliable change-data-capture stream to keep the index synchronized.
+
+  - requirement_id: FR-002
+    bad:
+      summary: Application servers read audio files from Object Storage and stream bytes directly to clients.
+      tradeoffs:
+        - Simple flow but app servers become bandwidth and CPU bottlenecks.
+        - Latency is unpredictable under load and fails the 100 ms p95 target.
+        - Cannot support 2 million concurrent streams without massive app server over-provisioning.
+    good:
+      summary: Streaming API authenticates the user, looks up track metadata, and returns a CDN edge URL or adaptive streaming manifest. Clients connect directly to the CDN. Playback state is stored in a fast key-value store for cross-session continuity.
+      tradeoffs:
+        - Requires CDN integration and manifest generation logic.
+        - Cache invalidation must be managed when audio encodings are updated.
+        - Playback analytics are out of band and eventually consistent.
+    great:
+      summary: Multi-CDN with geographic routing and cache pre-warming for popular content. Multiple bitrate encodings in Object Storage with edge manifest generation. Async playback analytics published to a message queue for eventually-consistent listen history. Origin failover on CDN errors.
+      tradeoffs:
+        - Multi-CDN adds operational complexity for routing and cost optimization.
+        - Pre-warming and multiple encodings increase storage and compute costs.
+        - Requires monitoring and circuit-breaking across independent CDN providers.
+
+  - requirement_id: FR-003
+    bad:
+      summary: All clients write to a single monolithic playlist database table. Concurrent edits overwrite each other, and reordering requires full-row updates.
+      tradeoffs:
+        - Simple schema but the database becomes a write hotspot.
+        - Lost updates and conflicting states violate the strong consistency NFR.
+        - Reordering large playlists is expensive and error-prone.
+    good:
+      summary: Playlist API uses a relational Playlist Store sharded by owner_user_id. Database transactions enforce atomic add, remove, and reorder operations. Read replicas serve GET requests. Cache stores hot playlist metadata.
+      tradeoffs:
+        - Sharding adds complexity for cross-user public playlist discovery.
+        - Read replicas may lag, so read-after-write requires routing to the primary.
+        - Cache invalidation must run after every mutation.
+    great:
+      summary: Optimistic locking or MVCC prevents lost updates. Write-ahead event log for mutations enables replay and point-in-time recovery. Idempotency keys make retries safe. Async cache invalidation pipeline. Reconciliation job verifies consistency between Cache and Playlist Store.
+      tradeoffs:
+        - Event log and reconciliation add storage and compute overhead.
+        - Optimistic locking can fail under high contention, requiring client retries.
+        - Operational cost of running reconciliation jobs and managing the event pipeline.
+
+  - requirement_id: FR-004
+    bad:
+      summary: Single unsharded table for all user library entries. Queries scan large volumes of unrelated rows, and concurrent additions risk duplicate saves or lost updates.
+      tradeoffs:
+        - Simple schema but queries slow down as the table grows.
+        - No isolation between users, so one hot user affects all others.
+        - Duplicate saves violate user expectations and waste storage.
+    good:
+      summary: Library API uses a relational Library Store sharded by user_id. Unique constraints on user_id and track_id enforce idempotency. Read replicas scale list queries. Cache for frequently accessed library summaries.
+      tradeoffs:
+        - Sharding limits cross-user aggregation queries.
+        - Read replicas introduce brief staleness for library listings.
+        - Cache invalidation must follow every add or remove operation.
+    great:
+      summary: Event-sourced writes append to a durable log, and read-optimized materialized views serve queries. Cross-device sync via the Playback State Service. Idempotency keys and deduplication prevent duplicates. Async fanout updates caches and derived indexes.
+      tradeoffs:
+        - Materialized views and event sourcing add system complexity.
+        - Event log storage grows quickly and requires compaction and archiving.
+        - Operational overhead for maintaining derived views and consistency checks.
+
+summary: >
+  The architecture separates read-heavy, latency-sensitive workloads (search and streaming)
+  from strongly consistent, write-heavy user data (playlists and library). Public APIs route
+  search to a dedicated Search Service backed by an inverted index, streaming to a metadata
+  API that offloads bytes to a CDN, and playlist and library operations to sharded relational
+  stores. Playback state is isolated in a fast key-value store for cross-device continuity.
+  Caches and read replicas absorb catalog and user-data reads, while asynchronous pipelines
+  keep the search index and analytics eventually consistent. This design satisfies the 2M
+  concurrent stream and 500k search QPS targets while preserving strong consistency for
+  user mutations.
+
+key_decisions:
+  - decision: AP for reads and CP for writes.
+    rationale: >
+      Search, catalog metadata, and streaming lookups tolerate brief staleness to maximize
+      availability under load. Playlist mutations and library additions require strong
+      consistency to prevent lost updates and conflicting states.
+    tradeoffs:
+      - Read replicas and caches may lag behind the source of truth by milliseconds.
+      - Strongly consistent writes require routing to the primary shard, adding a small latency penalty.
+
+  - decision: CDN offload for audio delivery.
+    rationale: >
+      Keeping application servers on the metadata and control path avoids making them a
+      bandwidth bottleneck for millions of concurrent streams.
+    tradeoffs:
+      - CDN cache invalidation must be explicit when audio encodings are updated.
+      - Multi-CDN adds operational complexity for origin failover and cost optimization.
+
+  - decision: Sharded relational stores for user data.
+    rationale: >
+      Playlists and library data are scoped to individual users, making user_id a natural
+      shard key that enables horizontal scaling and limits blast radius.
+    tradeoffs:
+      - Cross-user queries such as public playlist discovery require secondary indexes or aggregation services.
+      - Rebalancing shards during user growth adds operational overhead.
+
+  - decision: Async search index updates from catalog changes.
+    rationale: >
+      Search is read-optimized and can tolerate brief staleness, so decoupling the index
+      from the primary database prevents write latency from being affected by indexing overhead.
+    tradeoffs:
+      - New catalog content may take seconds to appear in search results.
+      - Requires a reliable change-data-capture or event pipeline to keep the index synchronized.
+
+  - decision: Dedicated Playback State Store.
+    rationale: >
+      Playback state is ephemeral, high-velocity data with different access patterns and
+      durability requirements than playlists or library data.
+    tradeoffs:
+      - Lower durability guarantees for playback position compared to playlists.
+      - Requires separate replication and failover planning.

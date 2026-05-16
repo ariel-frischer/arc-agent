@@ -1,0 +1,134 @@
+schema_version: "1.0"
+entities:
+  - name: User
+    description: Authenticated user who can browse events, hold seats, and complete purchases.
+    id_field: user_id
+    fields:
+      - name: user_id
+        type: string
+        description: Stable user identifier.
+      - name: email
+        type: string
+        description: User email address used for login and confirmation.
+      - name: display_name
+        type: string
+        description: User-facing display name.
+  - name: Event
+    description: A scheduled performance or show at a venue with date, category, and pricing.
+    id_field: event_id
+    fields:
+      - name: event_id
+        type: string
+        description: Stable event identifier.
+      - name: title
+        type: string
+        description: Event name displayed in search and detail pages.
+      - name: description
+        type: string
+        description: Short text describing the event.
+      - name: venue_id
+        type: string
+        description: Foreign key to the venue where the event takes place.
+      - name: event_date
+        type: datetime
+        description: Scheduled date and time of the event.
+      - name: category
+        type: string
+        description: Event category for search filtering (e.g. concert, sports, theater).
+      - name: status
+        type: string
+        description: Event lifecycle state (scheduled, on_sale, sold_out, cancelled).
+  - name: Venue
+    description: Physical location with a seat map and capacity where events are held.
+    id_field: venue_id
+    fields:
+      - name: venue_id
+        type: string
+        description: Stable venue identifier.
+      - name: name
+        type: string
+        description: Venue display name.
+      - name: city
+        type: string
+        description: City where the venue is located.
+      - name: capacity
+        type: integer
+        description: Maximum number of seats in the venue.
+  - name: Seat
+    description: Individual ticketed location within a venue for a specific event.
+    id_field: seat_id
+    fields:
+      - name: seat_id
+        type: string
+        description: Stable seat identifier scoped to the event.
+      - name: event_id
+        type: string
+        description: Foreign key to the event this seat belongs to.
+      - name: section
+        type: string
+        description: Venue section label (e.g. Floor, Balcony, Mezzanine).
+      - name: row
+        type: string
+        description: Row label within the section.
+      - name: number
+        type: string
+        description: Seat number within the row.
+      - name: price
+        type: float
+        description: Ticket price for this seat.
+      - name: status
+        type: string
+        description: Inventory state (available, held, reserved).
+  - name: SeatHold
+    description: Short-lived timed hold placed on one or more seats during the checkout flow.
+    id_field: hold_id
+    fields:
+      - name: hold_id
+        type: string
+        description: Stable hold identifier.
+      - name: user_id
+        type: string
+        description: Foreign key to the user who placed the hold.
+      - name: event_id
+        type: string
+        description: Foreign key to the event.
+      - name: seat_ids
+        type: list<string>
+        description: List of seat identifiers included in this hold.
+      - name: status
+        type: string
+        description: Hold state (active, expired, released, converted).
+      - name: expires_at
+        type: datetime
+        description: Timestamp after which the hold automatically releases the seats.
+      - name: created_at
+        type: datetime
+        description: Timestamp when the hold was created.
+  - name: Reservation
+    description: Confirmed purchase record for held seats with payment confirmation.
+    id_field: reservation_id
+    fields:
+      - name: reservation_id
+        type: string
+        description: Stable reservation identifier.
+      - name: user_id
+        type: string
+        description: Foreign key to the purchasing user.
+      - name: event_id
+        type: string
+        description: Foreign key to the event.
+      - name: seat_ids
+        type: list<string>
+        description: List of seat identifiers included in this reservation.
+      - name: status
+        type: string
+        description: Reservation state (confirmed, cancelled, refunded).
+      - name: total_amount
+        type: float
+        description: Total charged amount for all seats in this reservation.
+      - name: payment_token
+        type: string
+        description: Opaque confirmation token from the payment provider.
+      - name: confirmed_at
+        type: datetime
+        description: Timestamp when the reservation was confirmed.

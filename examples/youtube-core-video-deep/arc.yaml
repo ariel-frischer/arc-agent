@@ -1,0 +1,74 @@
+prompt: 'Design YouTube core video platform: video upload, transcoding, and playback delivery through CDN caches. Exclude recommendations, comments, live streaming, monetization, and creator analytics.'
+slug: design-youtube-core-video-platform-video-upload-transcoding
+created: 2026-05-16T19:00:52.115762912Z
+tool_version: dev
+agent:
+    preset: opencode
+    name: opencode
+    command: opencode
+    model: opencode-go/deepseek-v4-pro
+    max_steps: 50
+stages:
+    - name: manifest
+      status: complete
+      artifact: arc.yaml
+      validation_result:
+        status: pass
+    - name: requirements
+      status: complete
+      artifact: 01-requirements.yaml
+      dependencies:
+        - manifest
+      validation_result:
+        status: pass
+        artifact: 01-requirements.yaml
+    - name: entities
+      status: complete
+      artifact: 02-entities.yaml
+      dependencies:
+        - requirements
+      validation_result:
+        status: pass
+        artifact: 02-entities.yaml
+    - name: api
+      status: complete
+      artifact: 03-api.yaml
+      dependencies:
+        - requirements
+        - entities
+      validation_result:
+        status: pass
+        artifact: 03-api.yaml
+    - name: high-level-design
+      status: complete
+      artifact: 04-high-level-design.yaml
+      dependencies:
+        - requirements
+        - entities
+        - api
+      validation_result:
+        status: pass
+        artifact: 04-high-level-design.yaml
+    - name: deep-dives
+      status: complete
+      artifact: 05-deep-dives.yaml
+      dependencies:
+        - requirements
+        - entities
+        - api
+        - high-level-design
+      validation_result:
+        status: pass
+        artifact: 05-deep-dives.yaml
+    - name: diagram
+      status: complete
+      artifact: 06-diagram.yaml
+      dependencies:
+        - requirements
+        - entities
+        - api
+        - high-level-design
+        - deep-dives
+      validation_result:
+        status: pass
+        artifact: 06-diagram.yaml

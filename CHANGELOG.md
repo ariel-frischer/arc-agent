@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Align dark Excalidraw image exports with excalidraw_theme by using the resolved dark canvas background instead of excalirender dark-mode inversion.
 
+### Added
+
+- Tracked examples gallery with validated design workspaces, Mermaid renders, and dark-theme Excalidraw renders.
+
 ## [0.1.0] - 2026-05-16
 
 ### Added

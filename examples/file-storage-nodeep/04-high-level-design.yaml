@@ -1,0 +1,334 @@
+schema_version: "1.0"
+components:
+  - name: Upload Service
+    description: Handles upload initiation by generating presigned URLs to object storage for direct client-to-storage transfer. Tracks in-progress uploads and exposes status endpoints. Never touches file bytes.
+    responsibilities:
+      - Validate upload requests against max file size (10 GB), content type, and user authentication.
+      - Generate time-limited presigned upload URLs scoped to a deterministic object storage key per file.
+      - Track upload state in a durable store and expose a polling endpoint for client completion status.
+      - Orchestrate multipart upload sessions by issuing presigned URLs per part for large files.
+    rationale: Keeps application servers on the control path only. A 10 GB file would saturate app server bandwidth if proxied directly; presigned URLs let object storage absorb the transfer load and provide 11 nines durability (NFR-005). Decouples upload throughput from app server capacity.
+    operational_concerns:
+      - Rate-limit upload initiation requests per user to prevent abuse.
+      - Monitor presigned URL generation latency against p95 100 ms target.
+      - Track in-progress upload state for recovery when clients disconnect mid-upload.
+
+  - name: Metadata Service
+    description: Serves file and folder metadata including hierarchy navigation, listing with cursor pagination, file info, and download redirect resolution. Read-heavy service using cache-first reads with a relational database as source of truth.
+    responsibilities:
+      - "Handle file and folder CRUD: create folders, list files and folders within a parent, get file/folder metadata."
+      - Resolve file storage_key to generate time-limited presigned download URLs and issue HTTP 302 redirects to clients.
+      - Maintain folder hierarchy through parent_folder_id references with conflict detection (409 on duplicate names).
+      - Invalidate metadata cache entries on mutations to satisfy the 5-second eventual-consistency window (NFR-002).
+    rationale: Centralizes metadata logic for interactive folder browsing (FR-001, FR-002). Cache-first reads handle the 50:1 read-to-write ratio (NFR-004) and target p95 200 ms latency (NFR-003) without overloading the primary database.
+    operational_concerns:
+      - Cache invalidation on folder/file mutations must complete within the 5-second staleness window.
+      - Scale replicas horizontally; trigger auto-scaling when p95 read latency exceeds 200 ms.
+      - Detect and alert on cache-hit ratio drops below threshold.
+
+  - name: Sync Service
+    description: Provides cursor-based incremental change tracking so clients can synchronize folder and file metadata across devices without recomputing the full folder tree.
+    responsibilities:
+      - Serve paginated change log entries (create, update, delete) for files and folders scoped to the requesting user since a client-provided cursor.
+      - Append change log entries atomically on every file and folder mutation in the Metadata Service.
+      - Support push notification (WebSocket/SSE) for near-real-time sync to connected devices.
+    rationale: A dedicated change log avoids O(total files) full-tree scans on every device poll (FR-003). Cursor-based pagination gives clients incremental deltas to apply locally, reducing bandwidth and server load compared to full-tree recomputation.
+    operational_concerns:
+      - Change log table grows unbounded; implement TTL-based trimming with a configurable retention window.
+      - WebSocket connection state is ephemeral; handle reconnect with cursor replay.
+      - Monitor sync query latency against p95 200 ms target; drain slow connections.
+
+  - name: Share Service
+    description: "Manages the full lifecycle of share links: creation with optional expiration, token-based shared-content resolution, owner listing, revocation, and abuse prevention."
+    responsibilities:
+      - Create share links with unique URL-safe tokens and optional expiration timestamps (FR-004).
+      - Resolve share tokens for unauthenticated shared-content access, validating is_active and expires_at (FR-004).
+      - List all share links owned by an authenticated user with cursor pagination (FR-005).
+      - Revoke share links by setting is_active to false and invalidating cache entries (FR-005).
+      - Enforce IP-based rate limiting on shared-content access endpoints to prevent abuse.
+    rationale: Isolating share logic from file metadata keeps sharing concerns self-contained. A dedicated ShareLink table enables O(1) token lookup, efficient owner listing, and independent caching/invalidation — all required by FR-004 and FR-005.
+    operational_concerns:
+      - Cache invalidation on revocation is security-critical; monitor invalidation success rate.
+      - Rate-limit public share access by IP; alert on abuse spikes.
+      - Monitor token resolution latency against p95 200 ms target.
+
+  - name: Upload Reconciliation Worker
+    description: Consumes object storage upload-completion event notifications and finalizes file metadata in the database, ensuring uploads are never orphaned when clients disconnect before notifying the server.
+    responsibilities:
+      - Listen for object storage event notifications (S3/GCS) on blob write completion.
+      - Match completed blobs to pending upload records by storage_key and user_id.
+      - Idempotently create or update File metadata rows in the Metadata DB.
+      - Emit upload-completion metrics for observability.
+    rationale: Object storage event notifications provide a durable reconciliation path satisfying NFR-002 (uploads must be durable and immediately visible after acknowledgment) even when the client callback path fails or the client crashes mid-upload.
+    operational_concerns:
+      - Events are at-least-once; enforce idempotency via (user_id, storage_key) composite key.
+      - Monitor event-processing lag to catch queue backpressure.
+      - Handle event schema changes from the storage provider.
+
+  - name: Share GC Worker
+    description: Periodic background worker that purges expired and revoked share links from the ShareLink table and associated metadata to prevent unbounded storage growth.
+    responsibilities:
+      - Scan for share links where expires_at is in the past or is_active is false beyond a grace period.
+      - Delete or soft-archive eligible records in batches to limit DB contention.
+      - Emit cleanup-volume metrics for capacity planning.
+    rationale: Without GC, the ShareLink table grows without bound as users create and revoke links over years. Periodic cleanup prevents storage bloat and keeps token-lookup indexes efficient (FR-005).
+    operational_concerns:
+      - Schedule cleanup in low-traffic windows to minimize contention on the Metadata DB.
+      - Alert if cleanup batch size or duration grows unexpectedly.
+      - Ensure grace period is long enough to avoid deleting links still referenced in pending access logs.
+
+data_stores:
+  - name: Metadata DB
+    type: relational database
+    description: User-partitioned relational database storing Users, Files, Folders, ShareLinks, change log entries, and upload state. Source of truth for all metadata. Configured with automated backups and 30-day point-in-time recovery.
+
+  - name: Metadata Cache
+    type: in-memory cache (Redis)
+    description: Read-through cache for hot folder listings and file metadata. Invalidated on write to stay within the 5-second eventual-consistency window. Absorbs the bulk of the 50:1 read-to-write ratio.
+
+  - name: Share Token Cache
+    type: in-memory cache (Redis)
+    description: Cache for active share token resolution mapping token to target file/folder metadata. Invalidated on revocation to immediately block access. Reduces DB load for high-traffic shared links.
+
+  - name: Object Storage
+    type: object storage (S3-compatible)
+    description: Durable blob store for uploaded file bytes with 11 nines durability and cross-region replication. Supports presigned URLs for direct client upload and download.
+
+  - name: CDN
+    type: content delivery network
+    description: Edge cache for hot file downloads. Serves presigned-URL content from edge locations to reduce origin load and improve download latency for frequently accessed files.
+
+  - name: Upload Event Queue
+    type: message queue
+    description: Queue carrying object storage upload-completion events consumed by the Upload Reconciliation Worker. Decouples storage notifications from metadata finalization.
+
+request_flows:
+  - name: Upload a file
+    steps:
+      - Client calls Upload Service (POST /v1/files/upload) with file name, size, content type, and parent folder ID.
+      - Upload Service validates the request, generates a storage_key, and writes a pending upload record to the Metadata DB.
+      - Upload Service returns a 202 with a presigned upload URL to Object Storage and a status polling path.
+      - Client uploads file bytes directly to Object Storage via the presigned URL.
+      - Object Storage emits an upload-completion event to the Upload Event Queue.
+      - Upload Reconciliation Worker consumes the event, matches the blob to the pending upload record, and creates or finalizes the File row in the Metadata DB.
+      - Client polls the status endpoint; once finalized, receives the complete File metadata response.
+
+  - name: List folder contents
+    steps:
+      - Client calls Metadata Service (GET /v1/folders or GET /v1/files) with folder_id and pagination cursor.
+      - Metadata Service checks the Metadata Cache for the requested folder listing.
+      - On cache hit, returns the cached list with cursor pagination.
+      - On cache miss, queries the Metadata DB for files and subfolders where folder_id matches, populates the cache, and returns the paginated response.
+      - For the root level, folder_id is null; query matches files and folders with null parent.
+
+  - name: Download a file
+    steps:
+      - Client calls Metadata Service (GET /v1/files/{file_id}/download).
+      - Metadata Service looks up the File record in the Metadata Cache or Metadata DB to retrieve the storage_key.
+      - Metadata Service generates a time-limited presigned download URL scoped to the storage_key in Object Storage.
+      - Metadata Service returns HTTP 302 redirect to the presigned URL (or to the CDN edge URL for hot files).
+      - Client follows the redirect and downloads file bytes directly from Object Storage or CDN.
+
+  - name: Sync metadata changes
+    steps:
+      - Client calls Sync Service (GET /v1/sync/changes) with a cursor (last known change timestamp or sequence number).
+      - Sync Service queries the change log in the Metadata DB for entries with timestamp greater than the cursor, scoped to the authenticated user.
+      - Sync Service returns a paginated list of change entries (type, entity ID, new values) and a new cursor.
+      - For connected clients using push, Sync Service sends change events via WebSocket as mutations occur, with the cursor as the acknowledged position.
+
+  - name: Create a share link
+    steps:
+      - Client calls Share Service (POST /v1/shares) with target_type, target_id, and optional expires_at.
+      - Share Service validates that the target file or folder exists and belongs to the authenticated user via the Metadata DB.
+      - Share Service generates a unique URL-safe token and inserts a ShareLink row with is_active=true into the Metadata DB.
+      - Share Service populates the Share Token Cache with the token-to-target mapping.
+      - Share Service returns a 201 with the ShareLink details including the shareable URL.
+
+  - name: Access shared content
+    steps:
+      - Unauthenticated user opens a share URL, which hits the Share Service (GET /v1/shared/{token}).
+      - Share Service applies IP-based rate limiting; if exceeded, returns 429.
+      - Share Service looks up the token in the Share Token Cache.
+      - On cache hit, validates is_active and expires_at; on miss, queries the Metadata DB and populates the cache.
+      - If the link is revoked or expired, returns 410 Gone.
+      - If valid, retrieves target file/folder metadata from the Metadata Service and returns SharedAccessResponse including a presigned download URL for files or folder contents for folders.
+
+  - name: Revoke a share link
+    steps:
+      - Client calls Share Service (DELETE /v1/shares/{share_link_id}).
+      - Share Service verifies that the authenticated user owns the share link via the Metadata DB.
+      - Share Service updates the ShareLink row setting is_active=false in the Metadata DB.
+      - Share Service invalidates the corresponding entry in the Share Token Cache.
+      - Share Service returns the updated ShareLink with is_active=false.
+
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: A monolithic app server accepts file uploads via HTTP POST, buffers the entire 10 GB file in memory, and writes it as a BLOB into the primary database or local disk. Folder hierarchy is managed in a single table with recursive parent queries.
+      tradeoffs:
+        - App server memory and connections are saturated by 10 GB uploads, limiting concurrency to a handful of uploads.
+        - Database BLOB storage is expensive per GB, does not scale horizontally, and makes backups impractically large.
+        - File bytes and metadata share the same DB, so upload load degrades folder listing and sync performance.
+        - "No resumability: a dropped connection at 9 GB means restarting from zero."
+    good:
+      summary: An Upload Service generates presigned upload URLs to object storage. Clients upload file bytes directly to object storage. After the upload completes, the client notifies the service, which records file metadata in a user-partitioned relational database. Folder hierarchy is stored in the same database with indexed parent references.
+      tradeoffs:
+        - Two-phase protocol (initiate then notify) adds a client-side handshake; the client must call back after the upload or the blob is orphaned.
+        - Presigned URL generation and DB metadata write add latency, but both remain under p95 100 ms and p95 200 ms respectively.
+        - Single-part presigned uploads still require a continuous connection for the full 10 GB; interrupted uploads need a full retry.
+        - Object storage cost is manageable but must be monitored per user.
+    great:
+      summary: Upload Service supports multipart/resumable uploads by issuing presigned URLs per part. Object storage emits event notifications on blob completion, which the Upload Reconciliation Worker consumes to finalize metadata — removing the client-callback dependency. Upload state is tracked in a durable store so failed parts can be retried in isolation. Folder hierarchy writes invalidate the Metadata Cache.
+      tradeoffs:
+        - Multipart orchestration adds significant client-library complexity (chunking, part retry, abort handling).
+        - Object storage event notifications introduce an at-least-once async path requiring idempotent reconciliation logic.
+        - Upload state store (Redis or DB table) is an additional stateful dependency to monitor.
+        - "The reconciliation worker adds operational overhead: queue depth alerting, DLQ handling, and event schema evolution."
+
+  - requirement_id: FR-002
+    bad:
+      summary: Every download request causes the app server to read the file from local disk or DB, buffer it in memory, and stream bytes to the client. Folder listing queries the DB directly on every request without any caching.
+      tradeoffs:
+        - Streaming 10 GB files consumes app server bandwidth and keeps a connection open for minutes; a handful of concurrent downloads saturate the server.
+        - Database is hit on every folder listing, and under 500M reads/day it becomes the bottleneck, blowing past p95 200 ms latency.
+        - "No geographic distribution: users far from the single origin experience high download latency."
+    good:
+      summary: The Metadata Service resolves file metadata from the cache or DB, generates a time-limited presigned download URL to object storage, and redirects the client with HTTP 302. Folder listings are served from a read-through Redis cache (Metadata Cache) with the DB as source of truth. Cache is invalidated on folder/file mutations.
+      tradeoffs:
+        - Presigned download URLs expire (typical TTL 5–15 minutes), requiring a fresh redirect request for long download sessions.
+        - Cold cache on infrequently accessed folders causes a DB hit, adding p95 latency up to the DB query time.
+        - Cache invalidation on folder mutations temporarily causes stale listings within the 5-second eventual-consistency window (NFR-002).
+    great:
+      summary: A CDN fronts file downloads, serving presigned-URL content from edge locations for hot files and reducing origin load. The Metadata Service uses regional read replicas of the Metadata DB for low-latency folder browsing. Hot folder trees are pre-warmed in the Metadata Cache. Cold folders fall back to read replicas instead of the write-primary.
+      tradeoffs:
+        - CDN adds per-GB egress cost and requires TTL management so revoked-share content is not cached indefinitely.
+        - "Regional read replicas increase operational complexity: replication lag monitoring, failover procedures, and cross-region DB costs."
+        - Cache pre-warming is a heuristics-driven operational task (identify popular users, schedule warmups) that can fail silently.
+
+  - requirement_id: FR-003
+    bad:
+      summary: Clients poll the server by requesting the full folder tree on every sync interval. The server recomputes the tree by scanning the Files and Folders tables for the requesting user, joins them into a hierarchy, and returns the complete structure. Clients diff locally against their last known state.
+      tradeoffs:
+        - Full-tree computation is O(total files) per user per poll; for a user with 100K files this is a heavy query.
+        - Polling from thousands of devices per user creates massive redundant read load on the database.
+        - No incremental change tracking forces the client to compare every entry, wasting client CPU and bandwidth.
+    good:
+      summary: A change log table in the Metadata DB records every file and folder mutation (create, update, delete) with a monotonically increasing timestamp. The Sync Service exposes GET /v1/sync/changes with a cursor. Clients poll with their last-seen cursor and receive only the delta. The change log is written atomically with the data mutation.
+      tradeoffs:
+        - Change log table grows with every mutation across all users; needs periodic trimming (e.g., TTL-based cleanup).
+        - "Cursor management shifts complexity to the client: clients must persist their cursor and handle cursor resets."
+        - Polling still creates background load proportional to device count per user, even if per-poll cost is now delta-sized.
+    great:
+      summary: The Sync Service supports WebSocket push notifications so connected clients receive changes in near-real-time without polling. The change log is partitioned by user_id for efficient querying and trimming. Regional read replicas serve sync queries to offload the write-primary. Clients fall back to cursor-based polling when the WebSocket connection drops.
+      tradeoffs:
+        - WebSocket connection management (millions of concurrent connections, reconnection, backpressure) is a major operational commitment requiring a connection-aware load balancer and heartbeat monitoring.
+        - Push delivery is best-effort; clients must still reconcile via cursor polling on reconnect, so the fallback path must be tested.
+        - Connection state is ephemeral; server restarts drop all connections, causing a thundering-herd polling spike.
+
+  - requirement_id: FR-004
+    bad:
+      summary: Share link data is stored as inline JSON fields on File and Folder records. Token resolution requires scanning both tables for a matching token string. Share URL access queries the DB on every request. No cache, no rate limiting.
+      tradeoffs:
+        - Token lookup is O(total files + folders) on every shared access, becoming prohibitively slow at scale.
+        - Inline JSON makes revocation and expiration enforcement fragile — application code must parse, update, and re-serialize without conflicts.
+        - No way to efficiently list all share links owned by a user (FR-005 requires a full-table scan).
+        - Public share access has no abuse protection; a single shared link can be hammered to overload the database.
+    good:
+      summary: A dedicated ShareLink table with an indexed token column enables O(1) token lookup. The Share Service creates, resolves, lists, and revokes share links via this table. Shared content access checks is_active and expires_at before returning metadata and a presigned download URL.
+      tradeoffs:
+        - Separate table requires a join or a second query when resolving the target file/folder metadata.
+        - Token uniqueness must be enforced at insert time; collisions on randomly generated tokens are unlikely but must be handled.
+        - Every shared access hits the DB for the first request; no caching means high-traffic shared links create read spikes.
+    great:
+      summary: A Share Token Cache (Redis) stores token-to-target mappings for active share links. Token resolution checks the cache first, falling back to the DB on miss. Revocation actively invalidates cache entries. The CDN can serve shared file content at edge with short TTLs for popular links. IP-based rate limiting on GET /v1/shared/{token} prevents abuse.
+      tradeoffs:
+        - Cache invalidation on revocation is a security-critical path; a failed invalidation means a revoked link remains accessible until cache TTL expires.
+        - "CDN caching of shared content requires careful TTL tuning: too long and revoked content is served; too short and the CDN provides no benefit."
+        - Rate limiting by IP can be circumvented with distributed clients; it is a first line of defense, not a complete solution.
+
+  - requirement_id: FR-005
+    bad:
+      summary: Share link management (viewing, revoking, setting expiration) operates on inline JSON fields within File and Folder records. Revocation requires finding and mutating the correct record's JSON blob. Listing all shares requires scanning both tables and parsing the JSON. Expiration is enforced only in application logic with no DB-level constraint.
+      tradeoffs:
+        - "Revocation is fragile: concurrent updates to the same File/Folder record can overwrite the share JSON, losing the revocation."
+        - Listing shares for a user is a full-table scan operation that becomes slower as the user's file count grows.
+        - "No audit trail: who created or revoked a share link and when is not recorded."
+    good:
+      summary: The ShareLink table supports all management operations natively. Revocation is a single UPDATE setting is_active=false. Listing is a SELECT with user_id filter and cursor pagination. Expiration is enforced in queries (WHERE is_active = true AND (expires_at IS NULL OR expires_at > now())). A unique index on token ensures lookup performance.
+      tradeoffs:
+        - Revoked and expired links remain in the table indefinitely, consuming storage and slowing index scans over time.
+        - No automatic cleanup means operators must manually purge old records or tolerate gradual table growth.
+        - The is_active flag is a soft delete; hard-deleting records risks losing the ability to audit past share activity.
+    great:
+      summary: The Share GC Worker periodically purges expired and revoked links after a configurable grace period. An audit log table captures all share management events (create, revoke, expire, access) for compliance and debugging. Revocation triggers immediate cache invalidation in the Share Token Cache. The share listing endpoint returns paginated results from the cleaned table.
+      tradeoffs:
+        - Background GC job adds scheduling, monitoring, and failure-alerting overhead.
+        - Audit log table grows with every share event; needs its own retention and archiving strategy.
+        - Grace period between revocation and purge must be long enough to avoid races with in-flight access attempts.
+        - Immediate cache invalidation on revocation tightens the operational dependency on the cache being available and consistent.
+
+summary: >
+  The architecture separates concerns into three paths: file bytes flow directly between clients and object storage via presigned URLs, bypassing application servers entirely. A
+  user-partitioned relational database is the source of truth for all metadata (files, folders, share links, change log). A Metadata Service with read-through Redis cache
+  handles the 50:1 read-heavy folder browsing and download redirect workload. A Sync Service exposes a cursor-based change log for cross-device metadata synchronization.
+  A Share Service with dedicated table and token cache manages share link lifecycle: creation, token resolution, listing, revocation, and expiration. Two async workers
+  close durability gaps: the Upload Reconciliation Worker consumes object storage events to finalize upload metadata, and the Share GC Worker purges expired and revoked
+  links. A CDN accelerates hot file downloads. The design prioritizes AP for metadata reads (cache-first, 5-second staleness) and CP for writes (strong acknowledgment on
+  uploads and share mutations), matching the stated cap_choice.
+
+key_decisions:
+  - decision: File bytes never traverse application servers; clients upload and download directly to object storage via presigned URLs.
+    rationale: >
+      Files up to 10 GB would saturate app server bandwidth and memory. Object storage provides 11 nines durability (NFR-005) with built-in horizontal scaling,
+      making it both more durable and more scalable than application-server-managed storage.
+    tradeoffs:
+      - Two-phase protocol for uploads (initiate via Upload Service, transfer to object storage, finalize via callback or reconciliation).
+      - Presigned URL generation adds per-request latency; must meet p95 under 100 ms for upload initiation and download redirect.
+      - Orphaned blobs are possible when notification fails; requires event-driven reconciliation.
+
+  - decision: Metadata reads use cache-first strategy with eventual consistency; metadata writes use strong consistency through the primary database.
+    rationale: >
+      The 50:1 read-to-write ratio (NFR-004) makes caching highly effective at absorbing read traffic. Strong consistency on writes satisfies NFR-002 (upload and
+      share mutations must be durable and immediately visible after acknowledgment). The 5-second eventual-consistency window for listing is acceptable for a file
+      browser where users perceive folder contents as updating quickly.
+    tradeoffs:
+      - Cache invalidation on folder mutations creates a brief staleness window up to 5 seconds.
+      - Cold cache adds DB latency on first access to infrequently visited folders.
+      - Cache infrastructure (Redis) is an additional stateful service to operate and monitor.
+
+  - decision: Metadata database is partitioned by user_id.
+    rationale: >
+      All operations except share token resolution are user-scoped (a user only queries their own files and folders). Partitioning by user_id isolates load,
+      enables horizontal scaling as user count grows, and prevents one heavy user from degrading another's experience.
+    tradeoffs:
+      - Share token resolution crosses user boundaries (public access lookup of any user's shared content), requiring a globally indexed token column.
+      - Cross-partition queries are not supported; the share token index must span partitions or use a separate lookup structure.
+      - Partition rebalancing when a user outgrows their partition adds operational complexity.
+
+  - decision: Share links use a dedicated ShareLink table and Share Token Cache instead of inline flags on file/folder metadata.
+    rationale: >
+      A separate table gives share links their own lifecycle, indexing, and access patterns independent of file metadata. This cleanly satisfies FR-004
+      (generate shareable links) and FR-005 (manage share links) with O(1) token lookup, efficient owner listing, and independent cache invalidation on
+      revocation — which is a security-critical path.
+    tradeoffs:
+      - Additional table and cache to operate, back up, and monitor.
+      - Cache invalidation on revocation must be reliable; a missed invalidation means a revoked link remains accessible until cache TTL.
+      - Token uniqueness must be guaranteed at insert time; random token generation with collision retry adds a rare write-retry path.
+
+  - decision: Object storage event notifications drive upload metadata reconciliation.
+    rationale: >
+      Clients may crash or disconnect after uploading bytes but before notifying the Upload Service. Event-driven reconciliation ensures metadata is always
+      finalized when a blob lands in storage, satisfying NFR-002 (durable and immediately visible after acknowledgment) without relying on client reliability.
+    tradeoffs:
+      - Events are at-least-once; reconciliation worker must handle duplicates idempotently via (user_id, storage_key) deduplication.
+      - Adds a dependency on the cloud provider's event notification system (S3 Event Notifications, GCS Pub/Sub).
+      - Queue backpressure must be monitored; a delayed reconciliation means the file metadata is not yet visible to the user.
+
+  - decision: CDN accelerates hot file downloads but does not cache metadata or share token lookups.
+    rationale: >
+      File bytes are large, static, and benefit from edge caching for popular content. Metadata and share token data change too frequently and need authoritative,
+      low-latency lookups; caching them at the CDN edge would risk serving stale access decisions (e.g., revoked share links).
+    tradeoffs:
+      - CDN adds per-GB egress and cache-fill costs.
+      - CDN TTL must be short enough that revoked-shared-file content is not served beyond the allowed window.
+      - CDN cache-warming is implicit (driven by demand); popular files naturally migrate to edge caches.

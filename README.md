@@ -183,6 +183,10 @@ Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`, `OPENCOD
 
 ## Examples
 
+Browse tracked generated workspaces in [examples/](examples/). Each example
+includes the validated YAML artifacts, `DESIGN.md`, Mermaid source and PNG/SVG
+renders, and dark-theme Excalidraw source plus PNG/SVG renders.
+
 ```bash
 # Default auto workflow: direct with an OpenCode Go key, otherwise agentic OpenCode
 arc-agent new "Design a URL shortener like Bitly"

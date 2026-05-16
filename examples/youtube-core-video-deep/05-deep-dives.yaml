@@ -1,0 +1,100 @@
+schema_version: "1.0"
+deep_dives:
+  - id: DD-001
+    title: Transcoding pipeline idempotency and failure recovery
+    addresses:
+      - FR-001
+      - NFR-003
+      - NFR-005
+    summary: >
+      The Transcoding Pipeline consumes at-least-once Object Storage upload-completion
+      events and enqueues TranscodeJob messages. Without idempotency, duplicate events
+      produce duplicate transcode jobs that waste GPU hours and risk corrupting rendition
+      state. Workers can fail mid-transcode, leaving partially uploaded renditions and
+      never transitioning Video.status to ready. The pipeline must guarantee that every
+      completed upload eventually reaches status=ready, that no video is silently stuck
+      in processing, and that retries do not create duplicate or inconsistent
+      VideoRendition records.
+    risks:
+      - Object Storage event notifications can be delivered more than once; duplicate TranscodeJob messages enqueued for the same video_id would spawn concurrent transcode runs that write conflicting rendition files and accumulate unnecessary GPU cost.
+      - A worker crash mid-transcode can leave partially written rendition files in Object Storage; subsequent retries may append to or conflict with these orphaned segments, producing corrupted playlists.
+      - If the Transcoding Pipeline process crashes after updating Video.status to processing but before enqueuing the TranscodeJob, the video is stuck in processing indefinitely with no job to drive it forward.
+      - The worker pool autoscaling may not react fast enough to a queue depth spike at peak 500 hours/min (NFR-005), causing transcode lag to exceed minutes and videos to remain unplayable well beyond user expectations.
+      - A permanent transcode failure that exhausts retries and sets Video.status to failed with no user-facing recovery path creates a dead-end for the uploader.
+    mitigations:
+      - Assign each TranscodeJob a deterministic idempotency key derived from video_id. The Transcoding Pipeline checks whether a VideoRendition with that key already exists in ready or processing state before enqueuing a new job, suppressing duplicates from at-least-once event delivery.
+      - Workers write each rendition to a temporary staging key (videos/{video_id}/{resolution}/tmp/) and atomically rename to the final key only after a post-transcode validation (file size, duration, bitrate within expected range). Failed or partial uploads stay in tmp/ and are cleaned up by a periodic sweeper.
+      - The Transcoding Pipeline writes Video.status=processing and enqueues the TranscodeJob inside a single critical section backed by a database transaction, so a crash after status write but before enqueue is recovered by a sweeper that finds processing videos with no active job and re-enqueues them.
+      - Set a maximum retry count with exponential backoff per TranscodeJob. After the final retry, move the message to a dead-letter queue (DLQ) and set the specific VideoRendition.status to failed. If all renditions for a video have failed or timed out, escalate Video.status to failed and surface the failure reason in the GET /v1/videos/{video_id} response.
+      - Monitor queue depth, worker utilization, and transcode processing lag as a lag metric (time from upload completion to status=ready). Autoscale workers proactively when lag exceeds a threshold, not just on queue depth, to absorb the 500 hours/min peak (NFR-005).
+
+  - id: DD-002
+    title: CDN cache miss latency and manifest staleness under global playback
+    addresses:
+      - FR-003
+      - NFR-001
+      - NFR-002
+    summary: >
+      Playback depends on CDN edge caches serving HLS/DASH manifests and video segments
+      close to users. A cold cache miss forces an origin-pull from Object Storage, which
+      adds inter-region network latency and can push time-to-first-frame (TTFF) above the
+      p95 500 ms target (NFR-001). Meanwhile, manifest TTLs must be short enough that
+      newly transcoded renditions become playable quickly after status=ready, creating a
+      tension between freshness and cache hit ratio. During regional outages or CDN POP
+      failures, playback must continue from alternate edges without exceeding the 99.95%
+      availability target (NFR-002).
+    risks:
+      - The first viewer of a newly transcoded or rarely watched video hits a cold CDN cache on both the master manifest and the initial video segment. The round-trip from edge to Object Storage origin adds hundreds of milliseconds, violating NFR-001 for cold-start views.
+      - If the manifest cache TTL expires during a traffic spike, every concurrent viewer triggers a synchronous origin-pull, creating a thundering-herd problem that saturates Object Storage request rate limits and degrades all playback for that video.
+      - A CDN POP failure or regional network partition shifts traffic to the next nearest POP; if that POP has a cold cache for the requested content, all affected users experience origin-pull latency simultaneously, cascading into a regional availability drop.
+      - "Manifest staleness after transcode: a video transitions to status=ready with new renditions, but CDN edge caches still serve the previous manifest or a 404 if the manifest was not yet generated. The Playback Manifest Service may return a CDN URL that the CDN has not yet picked up, causing playback failure even though the API returned 200."
+    mitigations:
+      - Deploy an origin shield (mid-tier cache layer) between CDN edges and Object Storage. The shield maintains a warm cache in a small number of centralized regions, absorbing cold-edge requests without forwarding every miss to Object Storage. Configure the shield with higher cache capacity and longer retention than edge POPs.
+      - "Implement proactive cache warming for videos that transition to status=ready: the Transcoding Pipeline, upon setting Video.status to ready, issues a lightweight HEAD or range request to the CDN origin URL for the master manifest, triggering the origin shield to fetch and cache the manifest before the first user request."
+      - Use stale-while-revalidate and stale-if-error cache directives on CDN manifest responses. If the origin is unreachable or slow during cache refresh, the CDN serves the stale manifest rather than failing, preserving playback availability (NFR-002) at the cost of potentially serving slightly outdated rendition lists.
+      - Distribute the manifest cache TTL randomly within a small range across edge POPs to stagger origin revalidation and avoid synchronized thundering-herd requests. For video segments, use immutable long TTLs since renditions never change once written.
+      - The Playback Manifest Service returns the CDN manifest URL only after confirming via a CDN API health check or a recent successful origin-write timestamp that the manifest file exists at the origin, preventing 200 responses that point to missing CDN assets. Cache the manifest existence check result with a short TTL aligned to the CDN ingestion delay.
+
+  - id: DD-003
+    title: Object Storage event reconciliation and drift between storage and metadata
+    addresses:
+      - FR-001
+      - FR-002
+      - NFR-003
+    summary: >
+      The upload flow depends on Object Storage emitting an upload-completed event
+      notification to trigger the Transcoding Pipeline. If this event is lost, delayed,
+      or delivered out of order, the Video record remains stuck in status=uploading while
+      the source file sits in Object Storage, permanently invisible to the transcoding
+      pipeline. Conversely, a Video record may exist in Metadata DB while the
+      corresponding Object Storage object was never fully uploaded. Over time, orphaned
+      blobs accumulate storage cost, and orphaned Video records create a misleading user
+      experience. NFR-003 requires 11 nines durability on source data, meaning the system
+      must not lose a successfully stored source file even if its metadata event is
+      dropped.
+    risks:
+      - Object Storage event notification systems can experience delays of tens of seconds or rare message loss during service degradation. A lost upload-completion event means the video is never transcoded and never becomes playable, silently violating the upload contract implied by FR-001.
+      - A client that completes a multipart upload to Object Storage but never receives the HTTP response does not know if the upload succeeded. If the client retries, Object Storage may hold two complete copies of the same video under different keys, consuming double storage.
+      - The Upload API writes Video.status=uploading before the client uploads to Object Storage. If the client never completes the upload, an orphaned Video record in uploading status persists indefinitely, cluttering the user's video library (FR-002) with non-existent videos.
+      - After a soft-delete, the async cleanup worker that expires Object Storage objects may fail silently, causing deleted video data to accumulate in Object Storage indefinitely at YouTube-scale storage cost.
+    mitigations:
+      - Run a periodic reconciliation sweeper that scans Video records with status=uploading and created_at older than a threshold. For each, check if the source object exists at the expected Object Storage key. If the object exists, enqueue the TranscodeJob as if the event had fired. If the object does not exist and the video is older than a longer threshold, mark the Video status as failed with reason upload_incomplete.
+      - "Implement a client-side upload completion callback: after the multipart upload finishes, the client calls POST /v1/videos/{video_id}/upload-complete with the ETag or checksum of the uploaded object. The Upload API verifies the checksum against Object Storage metadata and transitions Video.status to processing synchronously, providing a second signal independent of Object Storage events."
+      - Configure Object Storage lifecycle policies on a per-prefix basis so source files auto-expire after a retention period once the Video record enters deleted state. Use Object Storage versioning with delete markers so that lifecycle expiration is auditable and reversible within the retention window.
+      - The reconciliation sweeper also detects orphaned blobs with no corresponding Video record that are older than a grace period and either enqueues them for backfill or marks them for lifecycle expiration, capping storage cost leakage. Monitor the count of orphaned objects and sweeper run duration as operational signals.
+
+review:
+  risks:
+    - The upload-completion callback introduces a new client-side requirement that may not be feasible for all client platforms. If adoption is low, the system remains dependent on the Object Storage event path for the majority of uploads.
+    - The reconciliation sweeper has a race condition where it may incorrectly classify a valid in-flight upload as an orphan if it queries Object Storage metadata while a multipart upload is still in progress. Grace periods must be tuned per observed upload duration percentiles.
+    - CDN origin shield adds cost and is a centralized component that can become a single point of failure for cache-fill requests if not deployed across multiple regions with its own failover strategy.
+    - The Playback Manifest Service cache of manifest URL mappings could return a CDN URL for a manifest that was deleted after video deletion if cache invalidation lags behind the soft-delete, causing brief playback failures.
+  gaps:
+    - Worker pool GPU allocation strategy is unresolved and has significant cost and throughput implications for NFR-005.
+    - The mechanism for surfacing transcode failure reasons to users in FR-002 is underspecified; the GET /v1/videos/{video_id} response should include a failure_reason field.
+    - No explicit retry budget or circuit-breaker thresholds are defined for the CDN origin-pull path; these need tuning based on observed latency distributions per region.
+  assumptions:
+    - Object Storage provides S3-compatible event notifications with at-least-once delivery within 60 seconds for 99.9% of events.
+    - The CDN provider supports stale-while-revalidate and stale-if-error cache directives on origin responses.
+    - The reconciliation sweeper can scan the full Video table and Object Storage key space within the chosen reconciliation interval without overloading either system.
+    - Transcoding to 8 fixed resolutions can complete within 300 seconds for 95% of source videos using the chosen worker hardware.

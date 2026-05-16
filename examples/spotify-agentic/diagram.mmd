@@ -1,0 +1,66 @@
+---
+title: "Spotify Music Streaming Architecture"
+---
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  Client[Client]
+
+  SearchAPI[Search API]
+  StreamingAPI[Streaming API]
+  PlaylistAPI[Playlist API]
+  LibraryAPI[Library API]
+
+  SearchService[Search Service]
+  CatalogService[Catalog Service]
+  PlaybackStateService[Playback State Service]
+
+  CDN[CDN]
+
+  CatalogDB[(Catalog Database)]
+  SearchIndex[(Search Index)]
+  PlaylistStore[(Playlist Store)]
+  LibraryStore[(Library Store)]
+  ObjectStorage[(Object Storage)]
+  PlaybackStateStore[(Playback State Store)]
+  Cache[(Cache)]
+
+  Client -->|1 Search query| SearchAPI
+  SearchAPI --> SearchService
+  SearchService --> SearchIndex
+  SearchService --> Cache
+  SearchService --> CatalogService
+  CatalogService --> CatalogDB
+  CatalogService -.->|async update| SearchIndex
+  CatalogService --> Cache
+
+  Client -->|2 Stream request| StreamingAPI
+  StreamingAPI --> Cache
+  StreamingAPI --> CatalogService
+  StreamingAPI -->|return CDN URL| Client
+  Client -->|fetch audio| CDN
+  CDN --> ObjectStorage
+
+  Client -->|3 Playback state| StreamingAPI
+  StreamingAPI --> PlaybackStateService
+  PlaybackStateService --> PlaybackStateStore
+
+  Client -->|4 Playlist mutation| PlaylistAPI
+  PlaylistAPI --> PlaylistStore
+  PlaylistAPI -.->|invalidate| Cache
+
+  Client -->|5 Library mutation| LibraryAPI
+  LibraryAPI --> CatalogService
+  LibraryAPI --> LibraryStore
+  LibraryAPI -.->|invalidate| Cache
+
+  classDef client fill:#f3e8ff,stroke:#7e22ce,color:#0f172a
+  classDef api fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+  classDef service fill:#dcfce7,stroke:#166534,color:#0f172a
+  classDef storage fill:#f3f4f6,stroke:#4b5563,color:#0f172a
+  classDef cdn fill:#fef3c7,stroke:#92400e,color:#0f172a
+
+  class Client client
+  class SearchAPI,StreamingAPI,PlaylistAPI,LibraryAPI api
+  class SearchService,CatalogService,PlaybackStateService service
+  class CatalogDB,SearchIndex,PlaylistStore,LibraryStore,ObjectStorage,PlaybackStateStore,Cache storage
+  class CDN cdn

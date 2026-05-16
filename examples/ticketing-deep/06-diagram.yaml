@@ -1,0 +1,102 @@
+schema_version: "1.0"
+title: Ticketing Platform Architecture
+intent:
+  purpose: Show the core left-to-right architecture for event discovery, seat inventory holds, checkout reservations, and purchase history, with async expiry and cache-warming paths.
+  constraints:
+    - Keep one simple flowchart LR view centered on core runtime components.
+    - Separate read-heavy event discovery (CDN-cached, AP) from strongly consistent seat inventory and checkout (CP, virtual queue gated).
+    - Mark async paths with dashed lines and explicit labels.
+description: |
+  The diagram shows five numbered user flows mapped to functional requirements.
+  Read paths (FR-1 search, FR-2 event details) hit the CDN edge first and fall through to the Event Search Service or Event Detail Service backed by Elasticsearch and Redis cache.
+  Write paths (FR-3 seat hold, FR-4 checkout) pass through the Virtual Queue Service to absorb on-sale bursts, then through Auth Service to the Seat Inventory Service and Checkout Service.
+  The Seat Inventory Service uses pessimistic row locking on a relational database partitioned by event, with short-lived holds in a Redis TTL store.
+  The Checkout Service orchestrates hold validation, payment provider charge, seat reservation, and durable reservation persistence.
+  The Hold Expiry Worker runs asynchronously to release expired holds back to inventory.
+  FR-5 purchase history reads from Reservation Store read replicas via the Purchase History Service.
+mermaid: |
+  %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+  flowchart LR
+    User[User / Browser]
+    CDN[CDN Edge]
+    VQ[Virtual Queue Service]
+    Auth[Auth Service]
+    EventSearch[Event Search Service]
+    EventDetail[Event Detail Service]
+    SeatInventory[Seat Inventory Service]
+    Checkout[Checkout Service]
+    PurchaseHistory[Purchase History Service]
+    ExpiryWorker[Hold Expiry Worker]
+
+    EventCatalog[(Event Catalog Store\nElasticsearch)]
+    DetailCache[(Event Detail Cache\nRedis)]
+    SeatDB[(Seat Inventory Store\nRelational DB)]
+    HoldStore[(Hold Store\nRedis TTL)]
+    ReservationDB[(Reservation Store\nRelational DB)]
+
+    PaymentProvider[Payment Provider\nExternal]
+
+    User -->|1 Search events| CDN
+    User -->|2 View event details| CDN
+    User -->|3 Seat hold| VQ
+    User -->|4 Checkout| VQ
+    User -->|5 Purchase history| Auth
+
+    CDN -->|Cache hit| User
+    CDN -->|Cache miss| EventSearch
+    CDN -->|Cache miss| EventDetail
+
+    VQ -->|Release to| Auth
+
+    Auth -->|Token| EventSearch
+    Auth -->|Token| EventDetail
+    Auth -->|Token| SeatInventory
+    Auth -->|Token| Checkout
+    Auth -->|Token| PurchaseHistory
+
+    EventSearch -->|Query index| EventCatalog
+    EventSearch -.->|Cache popular results| CDN
+
+    EventDetail -->|Read| DetailCache
+    EventDetail -->|Assemble on miss| EventCatalog
+    EventDetail -.->|Cache page| CDN
+
+    SeatInventory -->|Lock and transition seats| SeatDB
+    SeatInventory -->|Create timed hold| HoldStore
+
+    Checkout -->|Validate hold| HoldStore
+    Checkout -->|Charge| PaymentProvider
+    Checkout -->|Reserve seats| SeatDB
+    Checkout -->|Persist reservation| ReservationDB
+
+    PurchaseHistory -->|Read replicas| ReservationDB
+
+    ExpiryWorker -.->|Release expired seats| SeatDB
+    ExpiryWorker -.->|Remove expired| HoldStore
+
+    classDef service fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+    classDef datastore fill:#fef3c7,stroke:#d97706,color:#0f172a
+    classDef async fill:#1e293b,stroke:#334155,color:#ffffff
+    classDef external fill:#f3f4f6,stroke:#6b7280,color:#0f172a
+    classDef edge fill:#d1fae5,stroke:#059669,color:#0f172a
+
+    class EventSearch,EventDetail,SeatInventory,Checkout,PurchaseHistory,Auth,VQ service
+    class EventCatalog,DetailCache,SeatDB,HoldStore,ReservationDB datastore
+    class ExpiryWorker async
+    class PaymentProvider external
+    class CDN edge
+referenced_components:
+  - Virtual Queue Service
+  - Auth Service
+  - Event Search Service
+  - Event Detail Service
+  - Seat Inventory Service
+  - Checkout Service
+  - Purchase History Service
+  - Hold Expiry Worker
+notes:
+  - FR-1 and FR-2 read paths are AP (eventually consistent); FR-3 and FR-4 write paths are CP (strongly consistent).
+  - Virtual Queue absorbs 10x on-sale bursts and gates release into the write path services.
+  - CDN caches popular search results and event detail pages; Redis serves as L2 cache for event details.
+  - Hold Expiry Worker runs asynchronously to release expired holds (5-10 min TTL) back to inventory.
+  - Checkout saga uses idempotency keys and a reconciliation worker for edge cases (payment captured but seat transition fails).

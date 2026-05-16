@@ -1,0 +1,284 @@
+schema_version: "1.0"
+components:
+  - name: Upload API
+    description: Stateless HTTP service that accepts upload initiation requests, validates metadata, creates Video records, and returns presigned Object Storage URLs for direct client-to-storage uploads. Implements the POST /v1/videos endpoint from the Video Upload endpoint group.
+    responsibilities:
+      - Validate upload request payload (title, description) and authenticate the caller via external IdP token.
+      - Generate a unique video_id and presigned PUT URL scoped to the source file key in Object Storage.
+      - Create a Video record with status=uploading in Video Metadata DB and return a 202 response with the presigned URL.
+    rationale: Separates upload metadata validation from the bulk data path. Application servers stay on the control plane, never handling multi-GB file streams, per the Large Blobs reference pattern.
+    operational_concerns:
+      - Rate-limit upload initiation per user to prevent abuse and storage exhaustion.
+      - Monitor presigned-URL generation latency; degrade gracefully if Object Storage auth service is slow.
+      - Horizontally scale behind a load balancer; no instance-local state.
+
+  - name: Video Metadata Service
+    description: Stateless HTTP service that owns all read and write operations on Video and VideoRendition metadata. Serves GET /v1/videos, GET /v1/videos/{video_id}, PATCH /v1/videos/{video_id}, and DELETE /v1/videos/{video_id} endpoints from the Video Library and Video Management endpoint groups.
+    responsibilities:
+      - Serve paginated video listings with processing status for the authenticated user (FR-002).
+      - Serve single-video detail including available renditions (FR-002).
+      - Apply metadata updates (title, description) with optimistic concurrency control (FR-004).
+      - "Execute soft-deletes: mark Video as deleted, enqueue async CDN invalidation and Object Storage cleanup (FR-004)."
+      - Maintain read replicas for the high-volume listing queries.
+    rationale: Consolidates metadata CRUD into one service so that the upload and playback paths remain isolated from metadata contention. Read-heavy listing queries (FR-002) benefit from dedicated caching and replica scaling without impacting upload writes.
+    operational_concerns:
+      - Cache hot-video metadata with a short TTL (30-60s) to absorb read spikes at p95 < 100 ms.
+      - Use cursor-based pagination on listings; no offset-based pagination that degrades on deep pages.
+      - Monitor replication lag on read replicas; stale listings degrade user experience.
+      - Circuit-breaker on the primary DB writes so metadata service remains available for reads during DB failover.
+
+  - name: Playback Manifest Service
+    description: Stateless HTTP service that resolves a video_id to a CDN-served master manifest URL for adaptive bitrate playback. Serves GET /v1/videos/{video_id}/playback from the Video Playback endpoint group.
+    responsibilities:
+      - Look up the Video record to confirm status=ready; return 404 if not ready or missing.
+      - Look up ready VideoRendition records for the video_id and construct the CDN origin path for the pre-generated master manifest.
+      - Return a PlaybackResponse containing the CDN URL for the HLS/DASH master manifest.
+    rationale: Keeps the playback path lightweight and independent from upload and metadata paths (NFR-002). This service is on the critical latency path for every playback start, so it must be fast (p95 < 100 ms for the API call; CDN handles the subsequent manifest and segment retrieval under 500 ms TTFF) and globally available.
+    operational_concerns:
+      - Cache video-to-manifest mappings aggressively (minutes TTL) since rendition sets rarely change after transcoding completes.
+      - Deploy in multiple regions behind geo-routed load balancers so manifest resolution is close to the user.
+      - "Gracefully degrade if Metadata DB is unreachable: return stale cached manifest URLs rather than failing playback."
+      - Monitor p95 latency for manifest resolution; if it creeps above 50 ms, increase cache hit rate or add edge-local replicas.
+
+  - name: Transcoding Pipeline
+    description: Event-driven service that detects completed uploads, enqueues transcoding jobs, tracks job progress, and finalizes Video records when all renditions are ready. Internal pipeline component supporting FR-001.
+    responsibilities:
+      - Consume Object Storage upload-completion events (e.g., S3 event notifications via message queue).
+      - Validate the event, update Video.status from uploading to processing in Metadata DB.
+      - Enqueue a TranscodeJob message on the Transcoding Job Queue with video_id, original_key, and target resolutions.
+      - Receive worker completion callbacks and create VideoRendition records with file_key pointing to each rendered output in Object Storage.
+      - When all 8 resolutions complete, generate the HLS/DASH master manifest, upload it to Object Storage, and update Video.status to ready.
+      - "Handle partial failures: mark individual renditions as failed, retry with exponential backoff, and escalate Video.status to failed after exhausting retries."
+    rationale: "Decouples upload ingestion from processing so that upload finalization (p95 < 200 ms) is not blocked by transcode latency (minutes). The pipeline absorbs peak upload bursts (NFR-005 at 500 hours/min) by queueing work rather than synchronously invoking workers. The CP requirement for uploads is satisfied because the Upload API writes to Metadata DB synchronously before returning 202; the pipeline only transitions status forward."
+    operational_concerns:
+      - Monitor queue depth and processing lag; autoscale workers when backlog exceeds a threshold.
+      - Use dead-letter queues for jobs that fail after max retries; alert on DLQ growth.
+      - Idempotency keys on transcode jobs so at-least-once event delivery does not produce duplicate work.
+      - Circuit-breaker on Object Storage during manifest generation; retry with backoff.
+
+  - name: Transcoding Worker Pool
+    description: Horizontally scalable pool of GPU-accelerated workers that pull TranscodeJob messages from the job queue, download source files from Object Storage, transcode to all target resolutions, and upload renditions back to Object Storage. Internal compute tier supporting FR-001.
+    responsibilities:
+      - Pull TranscodeJob messages from the Transcoding Job Queue with long-polling for low idle cost.
+      - Download the source video from Object Storage (range requests for large files recommended).
+      - Transcode to the fixed resolution set (144p through 2160p) with appropriate bitrate ladders.
+      - Upload each rendition file to Object Storage under a deterministic key (e.g., videos/{video_id}/{resolution}/index.m3u8).
+      - Report completion per-resolution back to the Transcoding Pipeline with the rendition file_key and bitrate_kbps.
+    rationale: Transcoding is the most CPU/GPU-intensive operation in the system. Isolating workers in a dedicated pool allows independent scaling from the serving tier. Queue-based pull model ensures workers are only consuming resources when there is work, critical for cost control given the upload/playback asymmetry (NFR-004).
+    operational_concerns:
+      - Autoscale worker count based on queue depth; minimum fleet for baseline throughput, burst to handle peak 500 hours/min (NFR-005).
+      - Monitor per-job transcode duration and failure rate; alert on regression that would increase processing lag beyond minutes.
+      - Use spot/preemptible instances for workers in non-critical windows to reduce cost; fall back to on-demand if spot capacity is unavailable.
+      - Validate output renditions (file size, duration match) before reporting success to catch corrupted transcodes.
+
+  - name: CDN
+    description: Commercial global content delivery network with edge points of presence that caches video segments and manifests close to users. Serves all bulk video data for FR-003 and protects the origin Object Storage from direct read traffic.
+    responsibilities:
+      - Cache and serve HLS/DASH master manifests and segment files at edge POPs globally.
+      - Origin-pull from Object Storage on cache miss with configurable TTLs (long for segments, short for manifests).
+      - Terminate TLS for playback clients and serve segments via HTTP/2 or HTTP/3 for multiplexed delivery.
+      - Shield the Object Storage origin with a mid-tier cache layer to absorb cache-fill storms from cold edges.
+    rationale: Without a CDN, every playback request would hit the Object Storage origin, adding inter-region latency (TTFF would be seconds, not milliseconds) and overwhelming origin bandwidth. The CDN satisfies NFR-001 (p95 TTFF < 500 ms) and NFR-002 (99.95% playback availability) by distributing content to edge caches near users and decoupling playback availability from backend services.
+    operational_concerns:
+      - Monitor cache hit ratio per region; low hit ratios increase origin load and latency.
+      - Configure origin shield (tiered caching) so a single mid-tier cache absorbs cold-edge requests rather than flooding Object Storage.
+      - "Set cache TTLs: segments immutable (max-age weeks), manifests short (max-age seconds to minutes) so new renditions propagate quickly."
+      - Pre-warm caches for popular/trending videos to avoid cache-fill latency on first play.
+
+data_stores:
+  - name: Video Metadata DB
+    type: relational database
+    description: Primary store for User, Video, and VideoRendition records. Supports strong-consistency writes for upload finalization (CP for uploads) and eventually-consistent reads via replicas for listing queries. Partitioned by video_id across shards.
+
+  - name: Object Storage
+    type: blob store
+    description: Geo-redundant object storage (e.g., S3 with cross-region replication) holding source video files, transcoded rendition segments, and master manifests. The system-of-record for all binary video data with 11-nines annual durability (NFR-003).
+
+  - name: Transcoding Job Queue
+    type: message queue
+    description: Durable, at-least-once message queue holding TranscodeJob messages for the worker pool. Decouples upload ingestion from transcode execution and absorbs peak upload bursts (NFR-005).
+
+request_flows:
+  - name: Upload video (FR-001)
+    steps:
+      - Client calls Upload API POST /v1/videos with title, description, and auth token.
+      - Upload API validates the request, generates a unique video_id, and writes a Video record with status=uploading to Video Metadata DB.
+      - Upload API requests a presigned PUT URL from Object Storage scoped to the source file key videos/{video_id}/source.
+      - Upload API returns 202 with video_id, presigned URL, and a tracking path GET /v1/videos/{video_id}.
+      - Client uploads the video file directly to Object Storage via the presigned URL (application servers are not on the data path).
+      - Object Storage emits an upload-completed event notification to the Transcoding Pipeline (via SQS/SNS or equivalent).
+      - Transcoding Pipeline validates the event, updates Video.status to processing, and enqueues a TranscodeJob on the Transcoding Job Queue.
+      - A Transcoding Worker pulls the job, downloads the source from Object Storage, transcodes to all 8 resolutions, and uploads each rendition to Object Storage.
+      - The worker reports each completed rendition to the Transcoding Pipeline, which creates VideoRendition records in Video Metadata DB.
+      - Once all renditions complete, the Transcoding Pipeline generates the master manifest, uploads it to Object Storage, and updates Video.status to ready.
+
+  - name: Play back video (FR-003)
+    steps:
+      - Client calls Playback Manifest Service GET /v1/videos/{video_id}/playback.
+      - Playback Manifest Service checks cache for the video-to-manifest mapping; on hit, returns the cached CDN manifest URL immediately.
+      - "On cache miss, queries Video Metadata DB: confirms Video.status is ready and fetches ready VideoRendition records."
+      - Constructs the CDN origin URL for the pre-generated master manifest and caches the mapping.
+      - Returns 200 PlaybackResponse with the CDN-served manifest URL to the client.
+      - Client requests the master manifest from CDN; CDN serves from edge cache or origin-pulls from Object Storage.
+      - Client parses the manifest, selects an adaptive bitrate rendition, and requests segment files from CDN.
+      - CDN serves segments from edge cache; on miss, origin-pulls from Object Storage via the mid-tier origin shield.
+
+  - name: List user videos (FR-002)
+    steps:
+      - Client calls Video Metadata Service GET /v1/videos with auth token and optional cursor.
+      - Video Metadata Service authenticates the caller via external IdP and extracts user_id.
+      - Checks in-memory cache for the user's recent listing page; on hit, returns cached result.
+      - On cache miss, queries a Video Metadata DB read replica for videos owned by user_id, ordered by created_at DESC, with cursor-based pagination.
+      - Populates cache with the result page and returns 200 VideoPage to the client.
+
+  - name: Get single video detail (FR-002)
+    steps:
+      - Client calls Video Metadata Service GET /v1/videos/{video_id}.
+      - Video Metadata Service checks cache for the video detail including renditions.
+      - On miss, queries Video Metadata DB read replica for the Video record and its VideoRenditions.
+      - Returns 200 with full metadata and available rendition list; returns 404 if not found.
+
+  - name: Update video metadata (FR-004)
+    steps:
+      - Client calls Video Metadata Service PATCH /v1/videos/{video_id} with updated title and/or description.
+      - Video Metadata Service validates the caller owns the video and the payload fields are allowed.
+      - Applies the update to Video Metadata DB primary with optimistic concurrency (version check) and updates updated_at.
+      - Invalidates the metadata cache entry for this video.
+      - Returns 200 with the updated Video resource.
+
+  - name: Delete video (FR-004)
+    steps:
+      - Client calls Video Metadata Service DELETE /v1/videos/{video_id}.
+      - Video Metadata Service validates the caller owns the video.
+      - Marks Video.status as deleted in Video Metadata DB primary with a deletion timestamp (soft-delete).
+      - Invalidates the metadata cache and playback manifest cache for this video.
+      - "Enqueues async cleanup jobs: CDN cache invalidation for manifests and segments, and Object Storage lifecycle expiration for source and rendition files."
+      - Returns 200 with the deleted Video resource (status=deleted).
+
+solution_progression:
+  - requirement_id: FR-001
+    bad:
+      summary: Application server accepts the full video file upload in-process, writes the file to local disk, stores the path in the database, and invokes transcoding synchronously before returning a response.
+      tradeoffs:
+        - Single server memory and disk become the bottleneck; a 50 GB file exhausts resources and blocks other requests.
+        - Synchronous transcode means the user waits minutes for a response; connections time out and uploads appear to fail.
+        - Local disk storage provides no durability; a disk failure loses the source video permanently (violates NFR-003).
+        - Cannot scale horizontally because uploaded files are stranded on the server that received them.
+    good:
+      summary: Separate Upload API issues presigned Object Storage URLs so clients upload directly to durable blob storage. An async Transcoding Pipeline picks up completed uploads via storage event notifications, enqueues jobs on a message queue, and a worker pool transcodes independently. The upload response returns immediately (202) after metadata is written.
+      tradeoffs:
+        - Client must perform two HTTP operations (API call then direct file upload), adding client complexity.
+        - Upload finalization acknowledgment is fast (p95 < 200 ms) because it covers only metadata write, not file transfer.
+        - "Transcoding is decoupled but introduces processing lag: videos are in status=processing for minutes before they become playable."
+        - At-least-once event delivery from Object Storage requires idempotency handling to avoid duplicate transcode jobs.
+    great:
+      summary: Adds multipart/resumable upload support via Object Storage multipart presigned URLs, regional upload endpoints that route clients to the nearest Object Storage region, upload chunk validation with checksums, and a reconciliation sweeper that periodically verifies Object Storage contents match Video records to catch missed events.
+      tradeoffs:
+        - Multipart upload orchestration adds client SDK complexity and more presigned URL generation calls.
+        - Regional upload endpoints require geo-DNS or anycast routing, adding infrastructure cost.
+        - The reconciliation sweeper is additional operational code that must be monitored and tuned to avoid false positives.
+        - Operational cost increases with regional Object Storage replication, but upload latency improves for users far from a single region.
+
+  - requirement_id: FR-002
+    bad:
+      summary: Every video list or detail request reads directly from the primary database with no caching. Queries scan the full Video table without indexes, and pagination uses LIMIT/OFFSET.
+      tradeoffs:
+        - Primary database becomes the bottleneck under high read concurrency; listing queries contend with upload writes.
+        - No caching means every page load repeats the same query even for a user refreshing their library.
+        - OFFSET pagination degrades quadratically on deep pages; listing a user with thousands of videos becomes slow.
+    good:
+      summary: Dedicated Video Metadata Service sits between clients and the database with read replicas for listing queries, an in-memory cache (e.g., Redis) for frequently-accessed video metadata, and cursor-based pagination using (created_at, video_id) as the cursor tuple.
+      tradeoffs:
+        - Read replicas introduce replication lag; a user who just uploaded may not see the video in their listing for up to a few seconds.
+        - Cache invalidation after metadata updates adds complexity; stale cache entries show outdated titles until TTL expires.
+        - Cursor-based pagination requires maintaining sort order but avoids the performance cliff of deep OFFSET.
+    great:
+      summary: Regional metadata caches deployed close to users, materialized views for user video listings maintained asynchronously via change-data-capture from the primary DB, and edge-local metadata serving for hot videos via CDN edge workers that can serve cached metadata directly without hitting origin.
+      tradeoffs:
+        - Change-data-capture pipeline (e.g., Debezium + Kafka) is a significant operational dependency with its own scaling and failure modes.
+        - Materialized views add storage cost and refresh latency; event replay on CDC failure requires careful sequencing.
+        - Edge-worker metadata serving adds CDN egress cost for non-video data and complexity in cache-coherency across edges.
+        - Justified only at extreme scale where metadata reads exceed what a centralized cache tier can serve.
+
+  - requirement_id: FR-003
+    bad:
+      summary: Application server streams video files directly from local disk or Object Storage on every playback request. The server reads the full file or byte-range into memory and writes it to the HTTP response.
+      tradeoffs:
+        - Application server bandwidth is consumed by video bytes; a single 1080p stream saturates a server NIC at scale.
+        - "Users far from the single server region experience high latency and buffering (violates NFR-001 at p95 TTFF < 500 ms)."
+        - Server becomes a single point of failure for all playback; if the app tier goes down, no one can watch videos (violates NFR-002).
+        - Object Storage egress costs multiply by the number of concurrent viewers; no caching means every view is a full origin read.
+    good:
+      summary: Playback Manifest Service resolves video_id to a CDN URL pointing to a pre-generated HLS/DASH master manifest stored in Object Storage behind a CDN origin. The CDN caches manifests and video segments at global edge POPs, serving the bulk data directly to clients. Transcoding pipeline pre-generates all renditions and the manifest, storing them in Object Storage as the CDN origin.
+      tradeoffs:
+        - CDN cache misses incur origin-pull latency from Object Storage; first viewer of a cold video experiences higher TTFF.
+        - Manifest TTL must balance freshness (new renditions after transcode) against cache efficiency (short TTL = more origin pulls).
+        - CDN adds significant cost at YouTube scale; caching strategy must be tuned to balance hit ratio against egress fees.
+        - Playback path is now dependent on CDN availability, but CDN SLAs (99.95%+) align with NFR-002.
+    great:
+      summary: Multi-CDN strategy with two or more CDN providers for resilience, adaptive bitrate manifest generation at the CDN edge (edge workers construct manifests dynamically from available renditions), origin shielding with a mid-tier cache layer to protect Object Storage from cache-fill storms, proactive cache warming for trending videos, and byte-range request support for seeking within long videos without re-downloading segments.
+      tradeoffs:
+        - "Multi-CDN doubles operational complexity: separate configurations, monitoring, and cost tracking per provider."
+        - Edge manifest generation requires running compute at the CDN edge, which is more expensive than serving static files.
+        - Cache warming requires a trending/heuristics pipeline (out of scope per assumptions, but could be minimal). Justified for popular content to guarantee p95 TTFF.
+        - Origin shield adds a mid-tier caching layer with its own scaling and cost, but prevents Object Storage from being overwhelmed during flash-crowd events.
+        - Operational cost is substantially higher, but the design meets the 5M playback starts/hour throughput target with headroom.
+
+  - requirement_id: FR-004
+    bad:
+      summary: API server writes metadata updates directly to the primary database with no validation or concurrency control. Deletes remove the database row and synchronously purge CDN caches and Object Storage files before returning a response.
+      tradeoffs:
+        - Synchronous CDN purge blocks the delete response; if the CDN purge API is slow, the user hangs.
+        - No concurrency control means two simultaneous PATCH requests can silently overwrite each other.
+        - Hard-delete removes data immediately with no recovery path; accidental deletion is irreversible.
+    good:
+      summary: Video Metadata Service validates updates with ownership checks and optimistic concurrency (version field on Video). Updates write to the primary DB and invalidate the metadata cache. Soft-deletes mark Video.status as deleted and enqueue async CDN invalidation and Object Storage lifecycle cleanup. The delete response returns immediately after the DB write.
+      tradeoffs:
+        - Soft-deletes leave data in the database and Object Storage until async cleanup completes, consuming storage temporarily.
+        - Async CDN invalidation means deleted videos may remain playable from edge caches for up to the manifest TTL (seconds to minutes).
+        - Optimistic concurrency requires clients to handle 409 Conflict and retry, adding client complexity.
+    great:
+      summary: Event-sourced metadata changes published to a durable event log, with async consumers that apply updates to the Metadata DB, invalidate caches, and trigger CDN purge. Soft-deletes with configurable retention period before permanent cleanup. Audit log captures all metadata mutations for compliance and debugging.
+      tradeoffs:
+        - Event-sourcing introduces an event log (e.g., Kafka) as a critical infrastructure dependency with its own operational burden.
+        - Async update application means metadata reads may briefly return stale data if the consumer lags behind the event log.
+        - Audit log storage grows over time and requires a retention policy; at scale this is terabytes of event data.
+        - This design is warranted when metadata mutation auditability is a compliance requirement or when multiple downstream systems need to react to metadata changes (both out of scope here, so the Good design is sufficient).
+
+summary: "The architecture separates the system into three independent serving paths: an upload path where clients upload directly to geo-redundant Object Storage via presigned URLs and an async Transcoding Pipeline processes videos through a queue-backed worker pool; a metadata path where a dedicated Video Metadata Service with read replicas and caching handles library listings and management operations; and a playback path where a lightweight Playback Manifest Service resolves videos to CDN-served adaptive bitrate manifests, with the CDN caching segments globally for sub-500ms time-to-first-frame. This tri-path design isolates the high-volume playback path (AP, 99.95% availability) from the strongly-consistent upload path (CP for writes), allows independent scaling of each tier, and satisfies the 100:1 read-to-write ratio by pushing bulk data delivery entirely onto the CDN and keeping application servers on the control plane."
+
+key_decisions:
+  - decision: Direct-to-Object-Storage uploads via presigned URLs rather than routing video bytes through application servers.
+    rationale: Video files can be up to 50 GB. Streaming that volume through app servers would saturate network interfaces, consume server memory, and create a single-region bottleneck for a global user base. The Large Blobs reference confirms that application servers should stay on the metadata/control path, not the bulk data path.
+    tradeoffs:
+      - Clients must perform a two-step upload (API call then direct storage PUT), adding client-side logic.
+      - Presigned URL generation depends on Object Storage auth service availability; if it is degraded, new uploads cannot be initiated.
+      - Server loses visibility into upload progress mid-transfer; status reconciliation relies on Object Storage event notifications.
+
+  - decision: Async transcoding pipeline decoupled from upload finalization via a message queue and worker pool.
+    rationale: Transcoding a 50 GB video to 8 resolutions takes minutes. Synchronous processing would block the upload response, violate the p95 < 200 ms upload acknowledgment target, and prevent the system from absorbing 500 hours/min peak upload volume (NFR-005). The job queue absorbs bursts and workers scale independently.
+    tradeoffs:
+      - Videos are not playable immediately after upload; users see status=processing for minutes, which must be communicated clearly in the UI.
+      - At-least-once queue delivery requires idempotent job processing to avoid duplicate or partial transcode work.
+      - Worker pool autoscaling adds cost variability; cold-start latency for new workers can temporarily increase queue depth.
+
+  - decision: CDN-fronted playback with Object Storage as the origin, rather than serving video from application servers or a dedicated media server tier.
+    rationale: With 5 million playback starts per hour and a 100:1 read-to-write ratio, application servers cannot serve video bytes directly without becoming the bottleneck. A global CDN places content at edge POPs near users, achieving p95 TTFF < 500 ms (NFR-001) and 99.95% availability (NFR-002) by decoupling playback from backend services.
+    tradeoffs:
+      - CDN cost scales with egress volume; at YouTube scale this is the dominant infrastructure cost.
+      - Cache misses (cold videos, cache evictions) add origin-pull latency; origin shielding mitigates this but adds complexity.
+      - Manifest cache TTL must be short enough to surface new renditions quickly after transcode completes.
+
+  - decision: Separate Video Metadata Service with read replicas and caching for the library and management paths, isolated from upload and playback services.
+    rationale: Metadata reads (FR-002) and writes (FR-004) have different latency targets and access patterns than upload ingestion or playback serving. A dedicated service can use read replicas for high-volume listing queries, maintain an in-memory cache for hot metadata, and apply concurrency control on writes without coupling those concerns to the upload or playback code paths.
+    tradeoffs:
+      - Read replica lag means a just-uploaded video may briefly not appear in listings, trading consistency for read scalability.
+      - Cache invalidation after PATCH/DELETE introduces a window where clients see stale metadata.
+      - The separate service is an additional deployment unit to monitor and scale, but it isolates blast radius.
+
+  - decision: Soft-delete with async CDN invalidation and Object Storage lifecycle cleanup for video deletion (FR-004).
+    rationale: Synchronous CDN purge and Object Storage file deletion would block the delete response, violating the p95 < 200 ms target. Soft-delete marks the record immediately and returns, while async workers handle cache invalidation and storage cleanup. This also provides a safety net for accidental deletions.
+    tradeoffs:
+      - Deleted videos remain accessible from CDN edge caches for the duration of the manifest TTL (seconds to minutes).
+      - Storage costs accrue for soft-deleted content until the async cleanup completes or the retention period expires.
+      - An additional async cleanup worker is needed, with monitoring to ensure it completes within the configured SLA.
