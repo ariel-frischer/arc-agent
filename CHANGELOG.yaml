@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.0:
+        date: 2026-05-16
         added:
             - OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
             - Workflow buildout roadmap for staged system design generation.
@@ -45,6 +47,8 @@ versions:
             - Add top-level arc-agent init for first-run runner/provider setup, OpenCode Go key capture, color-coded checks, and recommended defaults.
             - Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
             - arc-agent init now offers curated model selectors by runner and provider, including direct OpenCode Go, OpenCode CLI, Codex, Claude, and a custom model entry.
+            - GitHub Actions CI and release workflows for private GitHub release publishing.
+            - Repo-local release and polish agent skills for arc-agent release operations.
         fixed:
             - OpenCode command construction now matches the current CLI by removing the unsupported quiet flag.
             - Validate Mermaid syntax with mmdc and require diagram agents to fix parse errors before completion
@@ -115,6 +119,7 @@ versions:
             - Direct OpenCode Go defaults now use explicit opencode-go/kimi-k2.6 model ids in config and CLI output while preserving API request normalization.
             - arc-agent init Ready output now prints the copyable example command on its own line.
             - Long arc-agent new prompts now default to concise workspace slugs with deterministic hash suffixes.
+            - Release automation now targets GitHub releases with GoReleaser while still pushing tags to the existing origin remote.
     0.0.1:
         date: 2026-01-01
         added:

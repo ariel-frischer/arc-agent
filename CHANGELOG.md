@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-05-16
+
 ### Added
 
 - OpenCode non-interactive agent runner defaults to opencode/minimax-m2.5-free.
@@ -51,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add top-level arc-agent init for first-run runner/provider setup, OpenCode Go key capture, color-coded checks, and recommended defaults.
 - Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
 - arc-agent init now offers curated model selectors by runner and provider, including direct OpenCode Go, OpenCode CLI, Codex, Claude, and a custom model entry.
+- GitHub Actions CI and release workflows for private GitHub release publishing.
+- Repo-local release and polish agent skills for arc-agent release operations.
 
 ### Fixed
 
@@ -125,6 +129,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct OpenCode Go defaults now use explicit opencode-go/kimi-k2.6 model ids in config and CLI output while preserving API request normalization.
 - arc-agent init Ready output now prints the copyable example command on its own line.
 - Long arc-agent new prompts now default to concise workspace slugs with deterministic hash suffixes.
+- Release automation now targets GitHub releases with GoReleaser while still pushing tags to the existing origin remote.
 
 ## [0.0.1] - 2026-01-01
 
@@ -132,4 +137,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Initial project scaffolding
 
-[Unreleased]: https://gitlab.com/ariel-frischer/arc-agent/-/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/ariel-frischer/arc-agent/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ariel-frischer/arc-agent/compare/v0.0.1...v0.1.0

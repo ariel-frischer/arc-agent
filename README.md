@@ -339,7 +339,7 @@ make format         # Format code
 make benchmark      # Evaluate fixed benchmark outputs
 ```
 
-CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry run on GitLab. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
+CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry run on GitHub Actions. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
 
 ## More Docs
 

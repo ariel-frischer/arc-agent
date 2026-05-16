@@ -41,7 +41,7 @@ changelog:
   disable: true
 
 release:
-  gitlab:
+  github:
     owner: ariel-frischer
     name: arc-agent
   mode: replace

@@ -204,9 +204,9 @@ make lint
 make build
 ```
 
-GitLab CI runs `make test`, `make lint`, `make build`, then validates release
-packaging with `goreleaser check` and a snapshot dry-run. Branch pipelines never
-publish release artifacts.
+GitHub Actions runs `make test`, `make lint`, `make build`, then validates
+release packaging with `goreleaser check` and a snapshot dry-run. Branch
+pipelines never publish release artifacts.
 
 Release publishing is tag-driven:
 
@@ -217,10 +217,11 @@ Release publishing is tag-driven:
    the requested version, local test/lint/build success, and a non-publishing
    GoReleaser snapshot dry-run.
 3. Run `make release VERSION=v<version>` to rerun the same gate, create the
-   annotated tag, and push only that tag.
-4. GitLab runs `release_publish` for matching semver tags and executes
-   `goreleaser release --clean`. The job requires a protected `GITLAB_TOKEN`
-   CI/CD variable with permission to create GitLab releases.
+   annotated tag, push it to `origin`, and push the branch plus tag to `github`
+   when that remote is configured.
+4. GitHub Actions runs the release workflow for matching semver tags, extracts
+   notes from `CHANGELOG.yaml`, and executes `goreleaser release --clean` with
+   the repository-scoped `GITHUB_TOKEN`.
 
 The CI jobs leave optional rendering tools (`mmdc`, `excalirender`) out of the
 base environment: tests assert the missing-validator behavior and skip

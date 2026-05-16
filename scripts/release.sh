@@ -80,6 +80,10 @@ if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; t
   fail "tag ${TAG} already exists on origin. Pick a new version."
 fi
 
+if git remote get-url github >/dev/null 2>&1 && git ls-remote --exit-code --tags github "refs/tags/${TAG}" >/dev/null 2>&1; then
+  fail "tag ${TAG} already exists on github. Pick a new version."
+fi
+
 run_step "Validating CHANGELOG.yaml..." chlog validate
 echo "==> Checking CHANGELOG.md is synced..."
 if ! chlog check; then
@@ -105,5 +109,5 @@ Release preflight passed for ${TAG}.
 Next steps:
   1. Create and push the release tag:
      make release VERSION=${TAG}
-  2. Watch the GitLab release pipeline publish artifacts with GoReleaser.
+  2. Watch the GitHub release workflow publish artifacts with GoReleaser.
 EOF

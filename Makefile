@@ -84,6 +84,10 @@ prep-release: check-release-version ## Validate a release locally without taggin
 release: prep-release ## Validate, create, and push a release tag for CI publishing (usage: make release VERSION=v1.0.0)
 	git tag -a $(VERSION) -m "Release $(VERSION)"
 	git push origin $(VERSION)
+	@if git remote get-url github >/dev/null 2>&1; then \
+		git push github HEAD:main; \
+		git push github $(VERSION); \
+	fi
 
 patch: ## Bump patch version and release
 	$(eval CURRENT=$(shell git tag --sort=-v:refname | head -1 | sed 's/^v//'))
