@@ -50,7 +50,7 @@ type svgLayout struct {
 	edges []svgLayoutEdge
 }
 
-func renderExcalidrawWithMermaidSVG(item DiagramArtifact, theme excalidrawTheme) ([]excalidrawElement, bool) {
+func renderExcalidrawWithMermaidSVG(item DiagramArtifact, graph mermaidGraph, theme excalidrawTheme) ([]excalidrawElement, bool) {
 	svg, err := renderMermaidSVGForExcalidraw(item.Mermaid)
 	if err != nil {
 		return nil, false
@@ -59,7 +59,7 @@ func renderExcalidrawWithMermaidSVG(item DiagramArtifact, theme excalidrawTheme)
 	if err != nil || len(layout.nodes) == 0 || len(layout.edges) == 0 {
 		return nil, false
 	}
-	return renderExcalidrawSVGLayoutElements(item, layout, theme), true
+	return renderExcalidrawSVGLayoutElements(item, graph, layout, theme), true
 }
 
 func renderMermaidSVGForExcalidraw(mermaid string) ([]byte, error) {
@@ -202,7 +202,7 @@ func parseMermaidSVGLayout(svg []byte) (svgLayout, error) {
 	return layout, nil
 }
 
-func renderExcalidrawSVGLayoutElements(item DiagramArtifact, layout svgLayout, theme excalidrawTheme) []excalidrawElement {
+func renderExcalidrawSVGLayoutElements(item DiagramArtifact, graph mermaidGraph, layout svgLayout, theme excalidrawTheme) []excalidrawElement {
 	var elements []excalidrawElement
 	for _, node := range layout.nodes {
 		point := excalidrawPoint{x: node.x, y: node.y}
@@ -210,9 +210,18 @@ func renderExcalidrawSVGLayoutElements(item DiagramArtifact, layout svgLayout, t
 		elements = append(elements, excalidrawSVGShape(renderNode, point, node.width, node.height, theme))
 		elements = append(elements, excalidrawCenteredSizedText("text_"+node.id, point, node.width, node.height, node.text, 18, theme.text))
 	}
+	collapsedEdgeLabels := mermaidEdgeLabelsByKey(graph.edges)
+	renderedEdgeKeys := map[string]bool{}
 	for _, edge := range layout.edges {
 		if len(edge.points) < 2 {
 			continue
+		}
+		if key, label, ok := svgLayoutEdgeKey(edge.id, collapsedEdgeLabels); ok {
+			if renderedEdgeKeys[key] {
+				continue
+			}
+			renderedEdgeKeys[key] = true
+			edge.label.text = label
 		}
 		elements = append(elements, excalidrawSVGArrow(edge, theme))
 		if edge.label.text != "" {
@@ -228,6 +237,44 @@ func renderExcalidrawSVGLayoutElements(item DiagramArtifact, layout svgLayout, t
 	}
 	normalizeExcalidrawElementPositions(elements, 80, 40)
 	return elements
+}
+
+func mermaidEdgeLabelsByKey(edges []mermaidEdge) map[string]string {
+	labels := map[string]string{}
+	for _, edge := range edges {
+		labels[directedEdgeKey(edge)] = edge.label
+	}
+	return labels
+}
+
+func svgLayoutEdgeKey(id string, labelsByKey map[string]string) (string, string, bool) {
+	for key, label := range labelsByKey {
+		parts := strings.Split(key, "\x00")
+		if len(parts) != 2 {
+			continue
+		}
+		prefix := "L_" + parts[0] + "_" + parts[1] + "_"
+		if !strings.HasPrefix(id, prefix) {
+			continue
+		}
+		if !isDigitsOnly(strings.TrimPrefix(id, prefix)) {
+			continue
+		}
+		return key, label, true
+	}
+	return "", "", false
+}
+
+func isDigitsOnly(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, char := range value {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func excalidrawSVGShape(node *mermaidNode, point excalidrawPoint, width float64, height float64, theme excalidrawTheme) excalidrawElement {

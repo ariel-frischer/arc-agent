@@ -107,7 +107,7 @@ func renderExcalidraw(item DiagramArtifact, options ExcalidrawRenderOptions) ([]
 		return nil, err
 	}
 	theme := normalizeExcalidrawTheme(options.Theme)
-	elements, ok := renderExcalidrawWithMermaidSVG(item, theme)
+	elements, ok := renderExcalidrawWithMermaidSVG(item, graph, theme)
 	if !ok {
 		layout := layoutMermaidGraph(graph)
 		elements = renderExcalidrawElements(item, graph, layout, theme)
@@ -187,7 +187,41 @@ func parseArcMermaid(mermaid string) (mermaidGraph, error) {
 	if len(graph.nodes) == 0 {
 		return mermaidGraph{}, fmt.Errorf("excalidraw render requires at least one Mermaid node")
 	}
+	graph.edges = collapseRepeatedMermaidEdges(graph.edges)
 	return graph, nil
+}
+
+func collapseRepeatedMermaidEdges(edges []mermaidEdge) []mermaidEdge {
+	collapsed := make([]mermaidEdge, 0, len(edges))
+	indexByKey := map[string]int{}
+	for _, edge := range edges {
+		key := directedEdgeKey(edge)
+		index, ok := indexByKey[key]
+		if !ok {
+			indexByKey[key] = len(collapsed)
+			collapsed = append(collapsed, edge)
+			continue
+		}
+		collapsed[index].label = mergeMermaidEdgeLabels(collapsed[index].label, edge.label)
+	}
+	return collapsed
+}
+
+func mergeMermaidEdgeLabels(existing string, next string) string {
+	existing = strings.TrimSpace(existing)
+	next = strings.TrimSpace(next)
+	switch {
+	case existing == "":
+		return next
+	case next == "":
+		return existing
+	}
+	for _, label := range strings.Split(existing, " / ") {
+		if strings.TrimSpace(label) == next {
+			return existing
+		}
+	}
+	return existing + " / " + next
 }
 
 func stripMermaidFrontmatter(mermaid string) string {
@@ -434,6 +468,10 @@ func edgePairKey(edge mermaidEdge) string {
 		return edge.from + "\x00" + edge.to
 	}
 	return edge.to + "\x00" + edge.from
+}
+
+func directedEdgeKey(edge mermaidEdge) string {
+	return edge.from + "\x00" + edge.to
 }
 
 func centeredOffset(index int, count int, gap float64) float64 {

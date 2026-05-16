@@ -66,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Agentic CLI runs now default to workspace-only project context and expose agent_context_scope/--agent-context-scope to opt into caller repo context.
 - Provider runs now set PWD to the normalized workspace directory so OpenCode resolves the generated workspace as cwd instead of inheriting the caller repository root.
 - OpenCode workspace-scoped runs now execute from an isolated temporary copy of the design workspace and copy only the generated artifact back, preventing parent repo and sibling design discovery.
+- Collapse repeated same-direction Mermaid edges into one Excalidraw connector with merged labels.
 
 ### Changed
 

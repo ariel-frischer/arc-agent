@@ -191,9 +191,9 @@ func TestRenderExcalidrawKeepsCyclicGraphsCompact(t *testing.T) {
 	}
 }
 
-func TestRenderExcalidrawOffsetsDenseMultiEdgeConnectors(t *testing.T) {
+func TestRenderExcalidrawCollapsesRepeatedDirectedEdges(t *testing.T) {
 	item := DiagramArtifact{
-		Title: "Dense Multi-Edge",
+		Title: "Repeated Directed Edges",
 		Mermaid: "flowchart LR\n" +
 			"  Client[Client] -->|create| API[API]\n" +
 			"  Client -->|read| API\n" +
@@ -209,25 +209,59 @@ func TestRenderExcalidrawOffsetsDenseMultiEdgeConnectors(t *testing.T) {
 	}
 
 	scene := parseExcalidrawScene(t, got)
-	var routedArrows []excalidrawElement
-	var labelYs []float64
+	var arrows []excalidrawElement
 	for _, element := range scene.Elements {
 		id, _ := element["id"].(string)
 		if strings.HasPrefix(id, "arrow_") {
-			points, _ := element["points"].([]any)
-			if len(points) >= 3 {
-				routedArrows = append(routedArrows, element)
-			}
-		}
-		if strings.HasPrefix(id, "edge_label_") {
-			labelYs = append(labelYs, elementFloat(element, "y"))
+			arrows = append(arrows, element)
 		}
 	}
 
-	if len(routedArrows) < 4 {
-		t.Fatalf("expected dense multi-edge graph to use routed connector paths, got %d", len(routedArrows))
+	if len(arrows) != 4 {
+		t.Fatalf("expected repeated Client->API edges to collapse to 4 arrows total, got %d", len(arrows))
 	}
-	assertDistinctFloatValues(t, labelYs, 8)
+	assertContains(t, string(got), `"text": "create / read / update"`)
+	assertContains(t, string(got), `"text": "invalidate"`)
+}
+
+func TestRenderExcalidrawSVGLayoutCollapsesRepeatedDirectedEdges(t *testing.T) {
+	item := DiagramArtifact{
+		Title: "Repeated SVG Edges",
+		Mermaid: "flowchart LR\n" +
+			"  A[Client] -->|create| B[API]\n" +
+			"  A -->|read| B\n",
+	}
+	layout := svgLayout{
+		nodes: []svgLayoutNode{
+			{id: "A", text: "Client", shape: "rectangle", x: 0, y: 0, width: 100, height: 50},
+			{id: "B", text: "API", shape: "rectangle", x: 200, y: 0, width: 100, height: 50},
+		},
+		edges: []svgLayoutEdge{
+			{id: "L_A_B_0", points: []excalidrawPoint{{x: 100, y: 25}, {x: 200, y: 25}}, label: svgLayoutLabel{text: "create", x: 150, y: 10}},
+			{id: "L_A_B_1", points: []excalidrawPoint{{x: 100, y: 35}, {x: 200, y: 35}}, label: svgLayoutLabel{text: "read", x: 150, y: 35}},
+		},
+	}
+	graph, err := parseArcMermaid(item.Mermaid)
+	if err != nil {
+		t.Fatalf("parsing Mermaid: %v", err)
+	}
+
+	elements := renderExcalidrawSVGLayoutElements(item, graph, layout, normalizeExcalidrawTheme("dark"))
+
+	var arrows []excalidrawElement
+	for _, element := range elements {
+		id, _ := element["id"].(string)
+		if strings.HasPrefix(id, "arrow_") {
+			arrows = append(arrows, element)
+		}
+	}
+	if len(arrows) != 1 {
+		t.Fatalf("expected repeated SVG edges to collapse to 1 arrow, got %d", len(arrows))
+	}
+	label := findExcalidrawElement(t, elements, "edge_label_L_A_B_0")
+	if label["text"] != "create / read" {
+		t.Fatalf("collapsed label = %q, want create / read", label["text"])
+	}
 }
 
 func TestRenderExcalidrawUsesMermaidSVGLayoutWhenAvailable(t *testing.T) {
