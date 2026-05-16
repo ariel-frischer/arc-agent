@@ -95,6 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stage and repair prompts now clarify context usage and success criteria while preserving validated artifact contracts.
 - Direct runner requests now use a longer default HTTP timeout for large structured-output stages.
 - Successful workflow summaries now use an uppercase SUMMARY header.
+- Restructure README to match the base-cli install, quickstart, features, usage, skill, and development flow.
 
 ## [0.0.1] - 2026-01-01
 

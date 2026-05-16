@@ -2,25 +2,20 @@
 
 <pre align="center">
 ▄▀█ █▀▄ █▀▀   ▄▀█ █▀▀ █▀▀ █▄ █ ▀█▀
-█▀█ █▀▄ █▄▄   █▀█ █▄█ ██▄ █ ▀█  █ 
+█▀█ █▀▄ █▄▄   █▀█ █▄█ ██▄ █ ▀█  █
 </pre>
 
-Validated system design workspaces from agentic workflows.
+**Validated System Design Workspaces**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+![Platform: macOS + Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-blue)
+
+`arc-agent` is a Go CLI and library for generating architecture artifacts from
+system design prompts. It runs each design stage through a non-interactive agent
+session or direct structured-output runner, validates the output, repairs
+failures, and renders reviewable Markdown and Mermaid diagrams.
 
 </div>
-
-`arc-agent` is a Go CLI and library for generating architecture artifacts from system design prompts. It runs each design stage through either a non-interactive agent session or the direct structured-output runner, validates the structured output, repairs failures, and renders reviewable Markdown and Mermaid diagrams.
-
-## Why arc-agent?
-
-- **Focused stages beat one giant chat**: requirements, entities, API, high-level design, deep dives, and diagrams run as separate sessions with targeted prompts and smaller context.
-- **YAML output is structured and programmatic**: stage artifacts can be validated, diffed, rendered, benchmarked, and consumed by other tools.
-- **Validation owns quality**: the CLI checks schemas, cross-artifact references, and Mermaid syntax instead of trusting the agent to self-report success.
-- **Repair and resume are built in**: invalid stages get concrete validation errors and retry attempts; interrupted workspaces resume from the first pending or invalid stage.
-- **Output is reproducible**: `DESIGN.md`, `diagram.mmd`, optional image outputs, and benchmark scorecards are generated from validated files.
-- **It complements skills**: a Skill.md can guide a single session, but it cannot reliably own state, clear context between stages, validate files, or orchestrate repair loops. Use skills for quick brainstorming; use `arc-agent` when the design needs to be reviewable and repeatable.
 
 ## Install
 
@@ -30,34 +25,28 @@ Validated system design workspaces from agentic workflows.
 curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/install.sh | sh
 ```
 
-**Go install**:
-
-```bash
-go install gitlab.com/ariel-frischer/arc-agent/cmd/arc-agent@latest
-```
-
-**Go get** (library):
-
-```bash
-go get gitlab.com/ariel-frischer/arc-agent
-```
-
-**From source**:
-
-```bash
-git clone https://gitlab.com/ariel-frischer/arc-agent.git
-cd arc-agent
-make bin             # Binary at bin/arc-agent
-make install-global  # Install globally to GOPATH/bin
-```
-
 Mermaid syntax validation requires `mmdc` from Mermaid CLI:
 
 ```bash
 npm install -g @mermaid-js/mermaid-cli
 ```
 
-## Quick Start
+## Quickstart
+
+**1. Install the skill** so your coding agent knows how to use arc-agent:
+
+```bash
+npx skills add ariel-frischer/arc-agent
+```
+
+**2. Ask your agent** for a design workspace:
+
+> "Use the arc-agent skill to design a URL shortener like Bitly under designs/bitly"
+
+Your agent will choose the runner, validate the workspace, and render the
+reviewable outputs.
+
+**Or run it directly:**
 
 ```bash
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
@@ -66,117 +55,181 @@ arc-agent validate designs/bitly
 arc-agent render designs/bitly --format all
 ```
 
-Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`, and `DESIGN.md`.
+Generated workspaces contain `arc.yaml`, staged YAML artifacts, `diagram.mmd`,
+and `DESIGN.md`.
 
-By default, `arc-agent` uses OpenCode in non-interactive run mode:
+## Features
+
+- **Staged design workflow** — Requirements, entities, API, high-level design, optional deep dives, and diagrams run as separate focused stages.
+- **Structured YAML artifacts** — Stage outputs can be validated, diffed, rendered, benchmarked, and consumed by other tools.
+- **Deterministic validation** — The CLI checks schemas, cross-artifact references, manifest state, and Mermaid syntax instead of trusting agent self-reports.
+- **Repair and resume** — Invalid stages get concrete validation errors and retry attempts; interrupted workspaces resume from the first pending or invalid stage.
+- **Multiple runners** — Use OpenCode, Codex, Claude Code, or direct OpenCode Go structured-output mode.
+- **Rendered outputs** — Generate `DESIGN.md`, `diagram.mmd`, optional SVG/PNG images, editable Excalidraw files, and Excalidraw image exports.
+- **Scoped agent permissions** — Restrict provider reads, writes, bash, web access, and context discovery around generated workspaces.
+- **Benchmarking** — Evaluate fixed system-design outputs into a repeatable scorecard.
+- **Go library** — Import deterministic artifact, validation, rendering, and inspection helpers from `pkg/arcagent`.
+- **AI Agent Skill** — `.skills/default/SKILL.md` documents commands, runner choices, artifact expectations, and validation flow.
+
+## Usage
+
+```bash
+arc-agent new "prompt" [flags]
+  --out <dir>                    Workspace directory; default is designs/<slug>
+  --runner agent|direct          Workflow runner; default agent
+  --direct                       Shorthand for --runner direct
+  --agent opencode|codex|claude  Provider for agent runner; default opencode
+  --model <model>                Generation model
+  --repair-model <model>         Repair model; defaults to generation model
+  --max-steps <n>                Prompt-level step budget per generated stage
+  --max-retries <n>              Repair attempts after validation failure
+  --deep-dives                   Include 05-deep-dives.yaml
+  --render-excalidraw            Render diagram.excalidraw and image output after generation
+  --from-stage <stage>           Resume from requirements|entities|api|high-level-design|deep-dives|diagram
+  --restart                      Regenerate from requirements
+  --dry-run                      Print the plan without creating generated artifacts
+  --json                         Emit machine-readable output where supported
+
+arc-agent inspect <workspace>    Summarize manifest state, validation failures, rendered outputs, and next action
+arc-agent status <workspace>     Alias for inspect
+arc-agent validate <path>        Validate a workspace, YAML artifact, or diagram.mmd
+arc-agent render <workspace>     Render deterministic outputs from validated YAML
+arc-agent benchmark evaluate     Evaluate fixed benchmark outputs into a scorecard
+arc-agent agent doctor           Check provider and render dependency availability
+arc-agent agent run "prompt"     Run one low-level non-interactive provider session
+arc-agent version                Show version info
+arc-agent completion <shell>     Shell completion: bash|zsh|fish|powershell
+```
+
+By default, `arc-agent new` uses OpenCode in non-interactive run mode:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
-The provider can be changed with `--agent opencode|codex|claude` or config `agent: opencode|codex|claude`. Codex uses `codex exec --json` by default and arc-agent summarizes the JSONL stream into compact status output. Set `codex_output.mode: full` to keep Codex's native transcript. Claude Code uses `claude -p --output-format stream-json --verbose` and formats that stream with the same `cclean`-style defaults used by autospec. Set `cclean.style: raw` to keep Claude's raw JSONL transcript. For now, `arc-agent new --agent claude` defaults to full agent permissions so Claude can write artifacts non-interactively. Set `agent_command` in config or `ARC_AGENT_COMMAND` to run a compatible wrapper instead of the provider default.
+Codex uses `codex exec --json`. Claude Code uses
+`claude -p --output-format stream-json --verbose` and currently defaults to
+full permissions so it can write artifacts non-interactively.
 
-For schema-first generation without a provider CLI session, use the direct OpenCode Go runner:
+Direct mode bypasses provider CLI sessions and calls OpenCode Go's
+structured-output API:
 
 ```bash
 OPENCODE_GO_API_KEY=... arc-agent new "Design a URL shortener like Bitly" --direct
 arc-agent new "Design a URL shortener like Bitly" --runner direct --model kimi-k2.6
 ```
 
-Direct mode calls OpenCode Go's chat-completions API with JSON schema response format, converts the validated JSON into canonical YAML artifacts, then uses the same local validation, repair, resume, and render pipeline. The default direct model is `kimi-k2.6`. The API key is read from `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. If no key is found during a direct run, `arc-agent` prompts once, saves the pasted key as `opencode_go_api_key` in `secrets.yaml`, and reports the saved path.
+Direct mode writes canonical YAML from strict JSON schema responses, then uses
+the same validation, repair, resume, and render flow.
 
-## Design Workflow
+## Configuration
 
-`arc-agent new` creates an explicit `arc.yaml` manifest, then runs each design stage through the selected runner. Each stage prompt includes a shared Hello Interview rubric, prompt operating rules for source hierarchy and validation priority, and deterministic reference cards selected from the user prompt, such as scaling reads, large blobs, contention, realtime updates, search, or long-running tasks. The references are injected by `arc-agent`; stage agents do not need to search external docs or invoke skills while running.
+User-level defaults live at `~/.config/arc-agent/config.yaml`. Override the
+config path with `ARC_AGENT_CONFIG` or `--config`.
 
-Each generated YAML artifact is validated by the CLI before the next stage starts, and each stage prompt instructs the agent to run `arc-agent validate <artifact>` before claiming completion. Diagram validation also parses Mermaid with `mmdc`. Invalid stage output gets two repair attempts by default, using the validation errors as repair context.
+```yaml
+agent: opencode
+agent_command: opencode
+model: opencode/minimax-m2.5-free
+repair_model:
+max_steps: 50
+max_retries: 2
+timeout: 30m
+deep_dives: false
+output_dir: designs
+agent_output: true
+agent_permissions: restricted
+agent_read_scope: workspace
+agent_write_scope: artifact
+agent_context_scope: workspace
+agent_bash: deny
+agent_web: deny
+render_formats:
+  - markdown
+  - mermaid
+excalidraw_theme: light
+new_render_excalidraw: false
+```
+
+CLI flags override config and environment values. Common environment overrides
+include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`,
+`ARC_AGENT_TIMEOUT`, `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`,
+`ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and
+`ARC_AGENT_WEB`.
+
+Direct mode reads the API key from `OPENCODE_GO_API_KEY`,
+`OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or
+`~/.config/arc-agent/secrets.yaml`. If no key is found during a direct run,
+arc-agent prompts once and saves the pasted key to `secrets.yaml`.
+
+## Examples
 
 ```bash
+# Default OpenCode agent workflow
 arc-agent new "Design a URL shortener like Bitly"
-arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
-arc-agent new "Design a URL shortener like Bitly" --model fast-model --repair-model strong-model
-arc-agent new "Design a URL shortener like Bitly" --direct
-arc-agent new "Design a URL shortener like Bitly" --agent codex --dry-run
-arc-agent new "Design a URL shortener like Bitly" --deep-dives
-arc-agent new "Design a URL shortener like Bitly" --render-excalidraw
-arc-agent new "Design a URL shortener like Bitly" --from-stage api
-```
 
-If `--out` is omitted, the workspace is created at `designs/<slug>` derived from the prompt. Defaults are the `agent` runner, `opencode`, `opencode/minimax-m2.5-free`, 50 steps, two repair attempts, a 30 minute timeout, restricted agent permissions, workspace-only project context, and no deep dives. The temporary exception is `--agent claude`, which defaults to full permissions unless `--agent-permissions` or config `agent_permissions` is set. Plain reruns with an existing `arc.yaml` resume from the first pending, running, failed, or invalid generated stage. Use `--restart` to start over.
+# Explicit output directory
+arc-agent new "Design a notification system" --out designs/notifications
 
-See [docs/usage.md](docs/usage.md) for the full flag and config reference.
+# Codex-backed dry run
+arc-agent new "Design a file storage service" --agent codex --dry-run
 
-## Inspect, Validate, and Render
+# Schema-first direct runner
+arc-agent new "Design a chat system" --direct
 
-```bash
+# Include deep-dive artifacts and Excalidraw output
+arc-agent new "Design a video platform" --deep-dives --render-excalidraw
+
+# Inspect, validate, and render an existing workspace
 arc-agent inspect designs/bitly
-arc-agent status designs/bitly --json
-arc-agent inspect --no-mermaid designs/bitly
-```
-
-`inspect` reports manifest state, validation failures, rendered outputs, the inferred resume point, and the next command to run. `status` is an alias.
-
-Validate one YAML artifact or a complete workspace without starting an agent:
-
-```bash
 arc-agent validate designs/bitly
-arc-agent validate designs/bitly/03-api.yaml
-arc-agent validate designs/bitly/diagram.mmd
-arc-agent validate --no-mermaid designs/bitly
-arc-agent validate --json designs/bitly
+arc-agent render designs/bitly --format markdown,mermaid,excalidraw
 ```
 
-Validation failures name the affected artifact, violated rule, and actionable message. Mermaid validation is strict by default; `--no-mermaid` skips only the external Mermaid CLI parse.
+## Workspace Structure
 
-Render deterministic outputs from validated YAML:
+```text
+designs/bitly/
+  arc.yaml
+  01-requirements.yaml
+  02-entities.yaml
+  03-api.yaml
+  04-high-level-design.yaml
+  05-deep-dives.yaml          # only when --deep-dives is used
+  06-diagram.yaml
+  diagram.mmd
+  diagram.svg                 # optional
+  diagram.png                 # optional
+  diagram.excalidraw          # optional
+  diagram.excalidraw.png      # optional
+  diagram.excalidraw.svg      # optional
+  DESIGN.md
+```
+
+Rendering formats:
+
+| Format | Output |
+|---|---|
+| `markdown` | `DESIGN.md` |
+| `mermaid` | `diagram.mmd` |
+| `svg` | `diagram.svg` rendered with `mmdc` |
+| `png` | `diagram.png` rendered with `mmdc` |
+| `excalidraw` | `diagram.excalidraw` |
+| `excalidraw-png` | `diagram.excalidraw.png` exported with `excalirender` |
+| `excalidraw-svg` | `diagram.excalidraw.svg` exported with `excalirender` |
+| `all` | `markdown` and `mermaid` |
+
+Install `excalirender` when exporting Excalidraw images:
 
 ```bash
-arc-agent render designs/bitly
-arc-agent render designs/bitly --format markdown
-arc-agent render designs/bitly --format mermaid
-arc-agent render designs/bitly --format svg,png,excalidraw
-arc-agent render designs/bitly --format excalidraw --excalidraw-theme dark
-arc-agent render designs/bitly --json
+curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh | sh
 ```
 
-`--format all` writes `DESIGN.md` and `diagram.mmd`. Optional formats include `svg`, `png`, `excalidraw`, `excalidraw-png`, and `excalidraw-svg`; image export uses `mmdc` and, for Excalidraw exports, optional [`excalirender`](https://github.com/JonRC/excalirender).
+## AI Agent Skill
 
-## Benchmarking
-
-Use the fixed system-design benchmark to compare existing outputs over time without invoking a model:
-
-```bash
-make benchmark
-arc-agent benchmark evaluate --root . --out benchmark/scorecard.json --no-mermaid
-```
-
-The command evaluates the two benchmark prompts documented in [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md). It validates `arc-agent` workspaces under `designs/<prompt-slug>` with the built-in validator, checks public-skill `diagram.mmd` files with `mmdc` when `--no-mermaid` is not set, and writes a comparable JSON scorecard. Scores are deterministic coverage and completeness metrics for regression tracking, not a replacement for human design review.
-
-## Troubleshooting
-
-Use the low-level agent commands to verify the selected provider independently of the design workflow:
-
-```bash
-arc-agent agent doctor
-arc-agent agent run "Design a URL shortener like Bitly" --dry-run --max-steps 3
-arc-agent agent run "Design a URL shortener like Bitly" --dry-run --agent claude
-```
-
-`agent doctor` also reports render dependency coverage. Built-in render formats (`markdown`, `mermaid`, and editable `excalidraw`) are always listed. Optional image formats report `mmdc` and `excalirender` availability, versions when the tools expose them, supported formats, and install commands.
-
-If a workflow stops after repair is exhausted, run `arc-agent validate` against the workspace or failed artifact, fix the reported YAML issue, then resume with `arc-agent new --from-stage <stage>`.
-
-## Library Usage
-
-```go
-import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
-```
-
-The public package exposes deterministic artifact names, typed YAML contracts, workspace validation, and rendering helpers. See [docs/artifacts.md](docs/artifacts.md) for artifact schemas and [docs/usage.md](docs/usage.md) for CLI workflows.
-
-### AI Agent Skill
-
-This project ships a [SKILL.md](.skills/default/SKILL.md) following the [Agent Skills open standard](https://agentskills.io). Install it so your coding agent knows all commands and options.
+arc-agent ships a [SKILL.md](.skills/default/SKILL.md) following the
+[Agent Skills open standard](https://agentskills.io). Install it so your coding
+agent knows all commands and options.
 
 **Quick install with [`skills`](https://skills.sh) CLI** (by Vercel Labs):
 
@@ -235,6 +288,33 @@ Or pass directly: `codex --instructions .skills/default/SKILL.md`
 
 </details>
 
+## Alternate Installation Methods
+
+**Go install**:
+
+```bash
+go install gitlab.com/ariel-frischer/arc-agent/cmd/arc-agent@latest
+```
+
+**Library only**:
+
+```bash
+go get gitlab.com/ariel-frischer/arc-agent
+```
+
+```go
+import "gitlab.com/ariel-frischer/arc-agent/pkg/arcagent"
+```
+
+**From source**:
+
+```bash
+git clone https://gitlab.com/ariel-frischer/arc-agent.git
+cd arc-agent
+make bin             # Binary at bin/arc-agent
+make install-global  # Install globally to GOPATH/bin
+```
+
 ## Development
 
 ```bash
@@ -242,11 +322,13 @@ make build          # Build binary
 make test           # Run tests
 make lint           # Run linters
 make format         # Format code
+make benchmark      # Evaluate fixed benchmark outputs
 ```
 
-CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry-run on GitLab. Keep those Make targets as the source of truth for quality gates. The pipeline does not install optional render tools such as `mmdc` or `excalirender`; install them locally when validating Mermaid syntax or exporting rendered diagram images end to end.
-
-Developer-facing architecture notes live in [docs/developer-guide.md](docs/developer-guide.md).
+CI runs `make test`, `make lint`, `make build`, and a GoReleaser snapshot dry
+run on GitLab. The pipeline does not install optional render tools such as
+`mmdc` or `excalirender`; install them locally when validating Mermaid syntax or
+exporting rendered diagram images end to end.
 
 ## More Docs
 
@@ -256,10 +338,7 @@ Developer-facing architecture notes live in [docs/developer-guide.md](docs/devel
 | [docs/artifacts.md](docs/artifacts.md) | CLI users and library consumers | Workspace files, YAML contracts, validation rules, rendered outputs. |
 | [docs/developer-guide.md](docs/developer-guide.md) | Contributors | Package boundaries, workflow execution, tests, extension points. |
 | [docs/workflow-buildout.md](docs/workflow-buildout.md) | Contributors | Workflow roadmap and design notes. |
-
-## Workflow Roadmap
-
-See [docs/workflow-buildout.md](docs/workflow-buildout.md) for the planned system design workflow, stages, schemas, prompts, validation loop, and relevant agent skills.
+| [docs/internal/system-design-benchmark-runbook.md](docs/internal/system-design-benchmark-runbook.md) | Maintainers | Benchmark prompts, run workflow, and scoring notes. |
 
 ## Shell Completion
 
@@ -275,4 +354,5 @@ arc-agent completion fish > ~/.config/fish/completions/arc-agent.fish
 ```
 
 ## License
+
 [MIT](LICENSE)
