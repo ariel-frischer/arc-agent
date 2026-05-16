@@ -76,6 +76,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workspace-isolated agent runs now expose a local arc-agent validator on PATH so providers can validate artifacts without reading the caller repository.
 - Direct init setup no longer prompts for an agent provider when the direct runner is selected.
 - arc-agent init TTY selectors now use raw terminal mode and render multiline choices with a selected-item indicator, preventing arrow escape sequences from echoing.
+- arc-agent init selector rendering now uses raw-terminal-safe CRLF alignment, explains each choice for first-time users, shows the version banner, and handles Ctrl+C interrupts.
+- arc-agent init selectors now follow autospec-style raw prompt conventions with fallback on raw-mode failure, clear-line redraws, visible key help, and Ctrl+D cancellation.
 
 ### Changed
 

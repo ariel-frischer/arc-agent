@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"path/filepath"
 	"strings"
@@ -126,6 +127,11 @@ func TestInitCommandUsesInteractiveSelectorForChoices(t *testing.T) {
 	if !strings.Contains(output.String(), "\x1b[") {
 		t.Fatalf("output %q missing ANSI selector color", output.String())
 	}
+	for _, line := range logoLines {
+		if !strings.Contains(output.String(), line) {
+			t.Fatalf("output %q missing init banner line %q", output.String(), line)
+		}
+	}
 	if strings.Contains(output.String(), "(auto/direct/agent):") {
 		t.Fatalf("output %q used typed choice prompt", output.String())
 	}
@@ -148,13 +154,56 @@ func TestInitSelectorRendersChoicesOnSeparateLinesWithSelectedIndicator(t *testi
 	}
 
 	got := output.String()
-	if !strings.Contains(got, "Runner\n") {
+	if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
+		t.Fatalf("output %q used bare LF; raw terminal rendering needs CRLF", got)
+	}
+	if !strings.Contains(got, "Runner\x1b[K\r\n") {
 		t.Fatalf("output %q missing label line", got)
 	}
-	for _, line := range []string{"    auto\n", "  > direct\n", "    agent\n"} {
+	if !strings.Contains(got, "Up/down or j/k to move, Enter to choose, Ctrl+C to cancel") {
+		t.Fatalf("output %q missing selector controls", got)
+	}
+	for _, line := range []string{
+		"    auto    Recommended. arc-agent chooses the fastest working mode for you.\x1b[K\r\n",
+		"  > direct  Use API calls. Best with an OpenCode Go key; no local agent CLI needed.\x1b[K\r\n",
+		"    agent   Use a local AI CLI app such as OpenCode, Codex, or Claude Code.\x1b[K\r\n",
+	} {
 		if !strings.Contains(got, line) {
 			t.Fatalf("output %q missing selector line %q", got, line)
 		}
+	}
+}
+
+func TestInitSelectorDescribesAgentProviderChoicesForFirstTimeUsers(t *testing.T) {
+	previousNoColor := color.NoColor
+	color.NoColor = true
+	t.Cleanup(func() { color.NoColor = previousNoColor })
+
+	var output bytes.Buffer
+	if err := renderInitSelector(&output, "Agent provider", 0, []string{"opencode", "codex", "claude"}); err != nil {
+		t.Fatalf("rendering selector: %v", err)
+	}
+
+	got := output.String()
+	for _, line := range []string{
+		"  > opencode  Recommended local CLI provider for most users.\x1b[K\r\n",
+		"    codex     Use Codex CLI installed on this machine.\x1b[K\r\n",
+		"    claude    Use Claude Code CLI installed on this machine.\x1b[K\r\n",
+	} {
+		if !strings.Contains(got, line) {
+			t.Fatalf("output %q missing selector line %q", got, line)
+		}
+	}
+}
+
+func TestInitSelectorTreatsCtrlCAsInterrupt(t *testing.T) {
+	var output bytes.Buffer
+	_, err := promptSelector(&output, bufio.NewReader(strings.NewReader("\x03")), "Runner", "auto", []string{"auto", "direct", "agent"})
+	if err == nil {
+		t.Fatal("promptSelector returned nil error, want interrupt")
+	}
+	if !strings.Contains(err.Error(), "interrupted") {
+		t.Fatalf("error = %v, want interrupted", err)
 	}
 }
 

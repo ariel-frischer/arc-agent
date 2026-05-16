@@ -73,13 +73,17 @@ func init() {
 func runInit(cmd *cobra.Command, args []string) error {
 	cmd.SilenceUsage = true
 
+	out := cmd.OutOrStdout()
+	if err := printPrettyVersion(out); err != nil {
+		return err
+	}
+
 	reader := bufio.NewReader(cmd.InOrStdin())
 	settings, err := selectedInitSettings(cmd, reader)
 	if err != nil {
 		return err
 	}
 
-	out := cmd.OutOrStdout()
 	writeInitSection(out, "Config")
 	configPath := selectedConfigPath()
 	if !initOptions.check {
@@ -162,7 +166,7 @@ func initChoice(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fall
 	if initInteractiveTerminal(cmd) {
 		restore, err := initRawTerminal(cmd)
 		if err != nil {
-			return "", fmt.Errorf("enabling raw terminal mode: %w", err)
+			return promptChoice(out, reader, label, fallback, allowed)
 		}
 		defer restore()
 		return promptSelector(out, reader, label, fallback, allowed)
@@ -206,11 +210,17 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 			if next, err := reader.Peek(1); err == nil && next[0] == '\n' {
 				_, _ = reader.ReadByte()
 			}
-			_, _ = fmt.Fprintln(out)
+			_, _ = fmt.Fprint(out, "\r\n")
 			return allowed[selected], nil
 		case '\n':
-			_, _ = fmt.Fprintln(out)
+			_, _ = fmt.Fprint(out, "\r\n")
 			return allowed[selected], nil
+		case '\x03':
+			_, _ = fmt.Fprint(out, "\r\n")
+			return "", fmt.Errorf("init interrupted")
+		case '\x04':
+			_, _ = fmt.Fprint(out, "\r\n")
+			return "", fmt.Errorf("init interrupted")
 		case 'j':
 			selected = (selected + 1) % len(allowed)
 			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
@@ -240,17 +250,26 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 }
 
 func renderInitSelector(out io.Writer, label string, selected int, allowed []string) error {
-	if _, err := fmt.Fprintf(out, "%s\n", initColor("36;1", label)); err != nil {
+	if _, err := fmt.Fprintf(out, "%s\x1b[K\r\n", initColor("36;1", label)); err != nil {
 		return err
 	}
+	if _, err := fmt.Fprint(out, initColor("2", "  Up/down or j/k to move, Enter to choose, Ctrl+C to cancel"), "\x1b[K\r\n"); err != nil {
+		return err
+	}
+	optionWidth := maxInitChoiceWidth(allowed)
 	for i, option := range allowed {
+		prefix := "    "
+		if i == selected {
+			prefix = "  > "
+		}
+		line := fmt.Sprintf("%s%-*s  %s", prefix, optionWidth, option, initChoiceDescription(label, option))
 		var text string
 		if i == selected {
-			text = initColor("32;1", "  > "+option)
+			text = initColor("32;1", line)
 		} else {
-			text = "    " + option
+			text = line
 		}
-		if _, err := fmt.Fprintf(out, "%s\n", text); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\x1b[K\r\n", text); err != nil {
 			return err
 		}
 	}
@@ -258,10 +277,48 @@ func renderInitSelector(out io.Writer, label string, selected int, allowed []str
 }
 
 func redrawInitSelector(out io.Writer, label string, selected int, allowed []string) error {
-	if _, err := fmt.Fprintf(out, "\x1b[%dA\r\x1b[J", len(allowed)+1); err != nil {
+	if _, err := fmt.Fprintf(out, "\x1b[%dA\r\x1b[J", initSelectorLineCount(allowed)); err != nil {
 		return err
 	}
 	return renderInitSelector(out, label, selected, allowed)
+}
+
+func initSelectorLineCount(allowed []string) int {
+	return len(allowed) + 2
+}
+
+func maxInitChoiceWidth(allowed []string) int {
+	width := 0
+	for _, option := range allowed {
+		if len(option) > width {
+			width = len(option)
+		}
+	}
+	return width
+}
+
+func initChoiceDescription(label, option string) string {
+	switch label {
+	case "Runner":
+		switch option {
+		case "auto":
+			return "Recommended. arc-agent chooses the fastest working mode for you."
+		case "direct":
+			return "Use API calls. Best with an OpenCode Go key; no local agent CLI needed."
+		case "agent":
+			return "Use a local AI CLI app such as OpenCode, Codex, or Claude Code."
+		}
+	case "Agent provider":
+		switch option {
+		case "opencode":
+			return "Recommended local CLI provider for most users."
+		case "codex":
+			return "Use Codex CLI installed on this machine."
+		case "claude":
+			return "Use Claude Code CLI installed on this machine."
+		}
+	}
+	return ""
 }
 
 func readInitArrow(reader *bufio.Reader) (string, error) {
