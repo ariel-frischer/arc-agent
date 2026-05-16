@@ -10,6 +10,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
 )
 
@@ -42,6 +43,9 @@ func TestInitCommandWritesRecommendedDefaultsWithYes(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "Ready") {
 		t.Fatalf("output %q missing Ready section", output.String())
+	}
+	if !strings.Contains(output.String(), `Try it out: arc-agent new "Design a URL shortener like Bitly"`) {
+		t.Fatalf("output %q missing copyable try command", output.String())
 	}
 }
 
@@ -194,6 +198,74 @@ func TestInitSelectorDescribesAgentProviderChoicesForFirstTimeUsers(t *testing.T
 		if !strings.Contains(got, line) {
 			t.Fatalf("output %q missing selector line %q", got, line)
 		}
+	}
+}
+
+func TestInitModelChoicesIncludeDirectAgentAndCustomOptions(t *testing.T) {
+	got := initModelChoices("auto", string(agent.NameOpenCode))
+	for _, want := range []string{
+		"opencode-go/kimi-k2.6",
+		"opencode-go/kimi-k2.5",
+		"opencode/minimax-m2.5-free",
+		"opencode/gpt-5.5",
+		initCustomModelChoice,
+	} {
+		if !containsInitChoice(got, want) {
+			t.Fatalf("choices %#v missing %q", got, want)
+		}
+	}
+	if got[len(got)-1] != initCustomModelChoice {
+		t.Fatalf("last choice = %q, want custom", got[len(got)-1])
+	}
+}
+
+func TestInitModelChoicesVaryByAgentProvider(t *testing.T) {
+	tests := map[string]string{
+		"opencode": "opencode/minimax-m2.5-free",
+		"codex":    "gpt-5.3-codex",
+		"claude":   "sonnet",
+	}
+
+	for provider, want := range tests {
+		t.Run(provider, func(t *testing.T) {
+			got := initModelChoices("agent", provider)
+			if !containsInitChoice(got, want) {
+				t.Fatalf("choices %#v missing %q", got, want)
+			}
+			if got[len(got)-1] != initCustomModelChoice {
+				t.Fatalf("last choice = %q, want custom", got[len(got)-1])
+			}
+		})
+	}
+}
+
+func TestInitModelSelectorCustomPromptsForTypedModel(t *testing.T) {
+	resetInitOptions()
+
+	previousTerminal := initInteractiveTerminal
+	initInteractiveTerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { initInteractiveTerminal = previousTerminal })
+
+	previousRawMode := initRawTerminal
+	initRawTerminal = func(*cobra.Command) (func(), error) {
+		return func() {}, nil
+	}
+	t.Cleanup(func() { initRawTerminal = previousRawMode })
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader("\x1b[B\x1b[B\rtyped-model\n"))
+
+	model, err := initModel(cmd, bufio.NewReader(cmd.InOrStdin()), "", "Model", "opencode-go/kimi-k2.6", []string{"opencode-go/kimi-k2.6", "opencode-go/kimi-k2.5", initCustomModelChoice})
+	if err != nil {
+		t.Fatalf("initModel: %v", err)
+	}
+	if model != "typed-model" {
+		t.Fatalf("model = %q, want typed-model", model)
+	}
+	if !strings.Contains(output.String(), "Custom model") {
+		t.Fatalf("output %q missing custom prompt", output.String())
 	}
 }
 

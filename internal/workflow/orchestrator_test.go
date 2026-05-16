@@ -346,6 +346,7 @@ func TestOrchestratorPrintsRunSummary(t *testing.T) {
 
 	output := out.String()
 	assertContains(t, output, "SUMMARY:")
+	assertContains(t, output, "workspace: "+dir+"\nresume: start (new workspace)")
 	assertContains(t, output, "workspace: "+dir)
 	assertContains(t, output, "files:")
 	assertContains(t, output, "- 01-requirements.yaml")

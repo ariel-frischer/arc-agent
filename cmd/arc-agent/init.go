@@ -110,7 +110,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 	writeInitDoctor(ctx, out, settings)
 	writeInitSection(out, "Ready")
-	writeInitInfo(out, "try", `arc-agent new "Design a URL shortener like Bitly"`)
+	_, _ = fmt.Fprintf(out, "  Try it out: %s\n", `arc-agent new "Design a URL shortener like Bitly"`)
 	return nil
 }
 
@@ -143,7 +143,7 @@ func selectedInitSettings(cmd *cobra.Command, reader *bufio.Reader) (initSetting
 	if runner == "agent" {
 		defaultModel = agent.DefaultModel
 	}
-	model, err := initText(cmd.OutOrStdout(), reader, initOptions.model, "Model", defaultModel)
+	model, err := initModel(cmd, reader, initOptions.model, "Model", defaultModel, initModelChoices(runner, agentName))
 	if err != nil {
 		return initSettings{}, err
 	}
@@ -172,6 +172,76 @@ func initChoice(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fall
 		return promptSelector(out, reader, label, fallback, allowed)
 	}
 	return promptChoice(out, reader, label, fallback, allowed)
+}
+
+const initCustomModelChoice = "custom"
+
+func initModel(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fallback string, choices []string) (string, error) {
+	value := strings.TrimSpace(flagValue)
+	if value != "" {
+		return value, nil
+	}
+	if initOptions.yes || initOptions.check {
+		return fallback, nil
+	}
+	if initInteractiveTerminal(cmd) {
+		restore, err := initRawTerminal(cmd)
+		if err != nil {
+			return initText(cmd.OutOrStdout(), reader, "", label, fallback)
+		}
+		defer restore()
+		selected, err := promptSelector(cmd.OutOrStdout(), reader, label, fallback, choices)
+		if err != nil {
+			return "", err
+		}
+		if selected != initCustomModelChoice {
+			return selected, nil
+		}
+	}
+	return initText(cmd.OutOrStdout(), reader, "", "Custom model", fallback)
+}
+
+func initModelChoices(runner, agentName string) []string {
+	choices := []string{}
+	if runner == "auto" || runner == workflow.DirectRunnerName {
+		choices = append(choices,
+			"opencode-go/kimi-k2.6",
+			"opencode-go/kimi-k2.5",
+		)
+	}
+	if runner == "auto" || runner == "agent" {
+		switch agentName {
+		case string(agent.NameOpenCode):
+			choices = append(choices,
+				"opencode/minimax-m2.5-free",
+				"opencode/gpt-5.5",
+				"opencode/claude-sonnet-4-5",
+			)
+		case string(agent.NameCodex):
+			choices = append(choices,
+				"gpt-5.3-codex",
+				"gpt-5.2-codex",
+				"gpt-5.5",
+			)
+		case string(agent.NameClaude):
+			choices = append(choices,
+				"sonnet",
+				"opus",
+				"haiku",
+			)
+		}
+	}
+	choices = append(choices, initCustomModelChoice)
+	return choices
+}
+
+func containsInitChoice(choices []string, want string) bool {
+	for _, choice := range choices {
+		if choice == want {
+			return true
+		}
+	}
+	return false
 }
 
 func promptChoice(out io.Writer, reader *bufio.Reader, label, fallback string, allowed []string) (string, error) {
@@ -332,6 +402,19 @@ func initChoiceDescription(label, option string) string {
 			return "Uses Codex CLI installed on this machine."
 		case "claude":
 			return "Uses Claude Code CLI installed on this machine."
+		}
+	case "Model":
+		switch {
+		case strings.HasPrefix(option, "opencode-go/"):
+			return "OpenCode Go API direct/auto model."
+		case strings.HasPrefix(option, "opencode/"):
+			return "OpenCode CLI agent model."
+		case strings.HasPrefix(option, "gpt-"):
+			return "Codex/OpenAI model."
+		case option == "sonnet" || option == "opus" || option == "haiku":
+			return "Claude Code model shortcut."
+		case option == initCustomModelChoice:
+			return "Type any model id manually."
 		}
 	}
 	return ""

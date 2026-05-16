@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Direct mode documentation covering supported OpenCode Go models, auth behavior, and Codex/Claude structured-output research.
 - Add top-level arc-agent init for first-run runner/provider setup, OpenCode Go key capture, color-coded checks, and recommended defaults.
 - Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
+- arc-agent init now offers curated model selectors by runner and provider, including direct OpenCode Go, OpenCode CLI, Codex, Claude, and a custom model entry.
 
 ### Fixed
 
@@ -118,6 +119,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Make arc-agent new default to auto runner selection, preferring schema-first OpenCode Go direct mode when a supported model and API key are available, with --agentic for explicit provider CLI fallback.
 - Add arc-agent config set/get/toggle/keys commands, including opencode_go_api_key secret storage for direct mode setup.
 - Direct OpenCode Go defaults now use explicit opencode-go/kimi-k2.6 model ids in config and CLI output while preserving API request normalization.
+- arc-agent init Ready output now prints one copyable 'Try it out:' command line.
 
 ## [0.0.1] - 2026-01-01
 
