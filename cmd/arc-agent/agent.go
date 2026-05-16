@@ -69,7 +69,8 @@ func runAgentDoctor(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	commandName := agent.EffectiveProviderCommand(provider, cfg.AgentCommand)
+	agentFlagChanged := commandFlagChanged(cmd, "agent")
+	commandName := selectedAgentCommand(agentFlagChanged, provider, cfg)
 	version, err := provider.Version(ctx, agent.RuntimeConfig{Command: commandName})
 	if err != nil {
 		return err
@@ -183,7 +184,8 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	model := firstNonEmpty(agentRunOptions.model, cfg.Model, agent.DefaultModel)
+	agentFlagChanged := commandFlagChanged(cmd, "agent")
+	model := selectedAgentModel(commandFlagChanged(cmd, "model"), agentFlagChanged, agentRunOptions.model, cfg)
 	maxSteps := agentRunOptions.maxSteps
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
@@ -206,7 +208,7 @@ func runAgentRun(cmd *cobra.Command, args []string) error {
 	defer cancel()
 
 	execCmd, err := provider.BuildCommand(ctx, args[0], agent.RunOptions{
-		Command:      agent.EffectiveProviderCommand(provider, cfg.AgentCommand),
+		Command:      selectedAgentCommand(agentFlagChanged, provider, cfg),
 		Model:        model,
 		WorkDir:      workDir,
 		ContextScope: contextScope,
@@ -289,6 +291,23 @@ func selectedProvider(flagChanged bool, flagValue string, cfg *config.Config) (a
 		return "", nil, err
 	}
 	return name, provider, nil
+}
+
+func selectedAgentCommand(agentFlagChanged bool, provider agent.Provider, cfg *config.Config) string {
+	if agentFlagChanged {
+		return provider.DefaultCommand()
+	}
+	return agent.EffectiveProviderCommand(provider, cfg.AgentCommand)
+}
+
+func selectedAgentModel(modelFlagChanged, agentFlagChanged bool, flagValue string, cfg *config.Config) string {
+	if modelFlagChanged {
+		return firstNonEmpty(flagValue, agent.DefaultModel)
+	}
+	if agentFlagChanged {
+		return agent.DefaultModel
+	}
+	return firstNonEmpty(cfg.Model, agent.DefaultModel)
 }
 
 func firstNonEmpty(values ...string) string {
