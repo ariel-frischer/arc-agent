@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - GitHub-style curl installer and npx skills install commands for the future public arc-agent mirror.
 - Direct mode documentation covering supported OpenCode Go models, auth behavior, and Codex/Claude structured-output research.
 - Add top-level arc-agent init for first-run runner/provider setup, OpenCode Go key capture, color-coded checks, and recommended defaults.
+- Interactive arc-agent init now uses TTY keyboard selectors and supports fully non-interactive direct setup via --opencode-go-api-key.
 
 ### Fixed
 

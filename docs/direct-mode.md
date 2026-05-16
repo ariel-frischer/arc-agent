@@ -41,6 +41,12 @@ first-time init and choose `direct` when prompted:
 arc-agent init
 ```
 
+For non-interactive setup, pass the init choices as flags:
+
+```bash
+arc-agent init --runner direct --agent opencode --model kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
+```
+
 You can also run a direct workflow once and paste the key when prompted:
 
 ```bash

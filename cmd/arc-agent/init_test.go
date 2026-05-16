@@ -81,6 +81,89 @@ func TestInitCommandPromptsForOpenCodeGoAPIKeyWhenDirectSelected(t *testing.T) {
 	}
 }
 
+func TestInitCommandUsesInteractiveSelectorForChoices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	previousTerminal := initInteractiveTerminal
+	initInteractiveTerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { initInteractiveTerminal = previousTerminal })
+
+	previousNoColor := color.NoColor
+	color.NoColor = false
+	t.Cleanup(func() { color.NoColor = previousNoColor })
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader("\x1b[B\r\n\r\n"))
+	resetInitOptions()
+	initOptions.openCodeGoAPIKey = "selector-key"
+
+	if err := runInit(cmd, nil); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("loading config: %v", err)
+	}
+	if cfg.Runner != "direct" {
+		t.Fatalf("runner = %q, want direct", cfg.Runner)
+	}
+	if cfg.Model != "kimi-k2.6" {
+		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	}
+	if !strings.Contains(output.String(), "\x1b[") {
+		t.Fatalf("output %q missing ANSI selector color", output.String())
+	}
+	if strings.Contains(output.String(), "(auto/direct/agent):") {
+		t.Fatalf("output %q used typed choice prompt", output.String())
+	}
+}
+
+func TestInitCommandFlagsSkipAllPromptsForDirectRunner(t *testing.T) {
+	configDir := t.TempDir()
+	path := filepath.Join(configDir, "config.yaml")
+	t.Setenv("ARC_AGENT_CONFIG", path)
+	t.Setenv("XDG_CONFIG_HOME", configDir)
+
+	var output bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&output)
+	cmd.SetIn(strings.NewReader(""))
+	resetInitOptions()
+	initOptions.runner = "direct"
+	initOptions.agent = "codex"
+	initOptions.model = "kimi-k2.6"
+	initOptions.openCodeGoAPIKey = "flag-key"
+
+	if err := runInit(cmd, nil); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatalf("loading config: %v", err)
+	}
+	if cfg.Runner != "direct" {
+		t.Fatalf("runner = %q, want direct", cfg.Runner)
+	}
+	if cfg.Agent != "codex" {
+		t.Fatalf("agent = %q, want codex", cfg.Agent)
+	}
+	secrets, err := config.LoadSecrets(filepath.Join(configDir, "arc-agent", "secrets.yaml"))
+	if err != nil {
+		t.Fatalf("loading secrets: %v", err)
+	}
+	if secrets.OpenCodeGoAPIKey != "flag-key" {
+		t.Fatalf("OpenCodeGoAPIKey = %q, want flag key", secrets.OpenCodeGoAPIKey)
+	}
+	if strings.Contains(output.String(), "Paste OpenCode Go API key") {
+		t.Fatalf("output %q prompted for API key", output.String())
+	}
+}
+
 func TestInitCommandUsesColorForHumanStatus(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	t.Setenv("ARC_AGENT_CONFIG", path)

@@ -44,6 +44,13 @@ dependencies:
 arc-agent init
 ```
 
+`arc-agent init` uses keyboard selectors in interactive terminals. Automation
+can skip prompts with flags, for example:
+
+```bash
+arc-agent init --runner direct --agent opencode --model kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
+```
+
 ## Quickstart
 
 **1. Install the skill** so your coding agent knows how to use arc-agent:

@@ -5,12 +5,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/fatih/color"
+	"github.com/mattn/go-isatty"
 	"github.com/spf13/cobra"
 	"gitlab.com/ariel-frischer/arc-agent/internal/agent"
 	"gitlab.com/ariel-frischer/arc-agent/internal/config"
@@ -24,13 +26,26 @@ var initCmd = &cobra.Command{
 }
 
 var initOptions = struct {
-	yes    bool
-	force  bool
-	check  bool
-	runner string
-	agent  string
-	model  string
+	yes              bool
+	force            bool
+	check            bool
+	runner           string
+	agent            string
+	model            string
+	openCodeGoAPIKey string
 }{}
+
+var initInteractiveTerminal = func(cmd *cobra.Command) bool {
+	stdin, ok := cmd.InOrStdin().(*os.File)
+	if !ok {
+		return false
+	}
+	stdout, ok := cmd.OutOrStdout().(*os.File)
+	if !ok {
+		return false
+	}
+	return isatty.IsTerminal(stdin.Fd()) && isatty.IsTerminal(stdout.Fd())
+}
 
 func init() {
 	initCmd.Flags().BoolVarP(&initOptions.yes, "yes", "y", false, "accept recommended defaults without prompting")
@@ -39,6 +54,7 @@ func init() {
 	initCmd.Flags().StringVar(&initOptions.runner, "runner", "", "workflow runner: auto, agent, or direct")
 	initCmd.Flags().StringVar(&initOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	initCmd.Flags().StringVar(&initOptions.model, "model", "", "model to use")
+	initCmd.Flags().StringVar(&initOptions.openCodeGoAPIKey, "opencode-go-api-key", "", "OpenCode Go API key to save for direct runner setup")
 }
 
 func runInit(cmd *cobra.Command, args []string) error {
@@ -88,7 +104,7 @@ type initSettings struct {
 }
 
 func selectedInitSettings(cmd *cobra.Command, reader *bufio.Reader) (initSettings, error) {
-	runner, err := initChoice(cmd.OutOrStdout(), reader, initOptions.runner, "Runner", "auto", []string{"auto", "direct", "agent"})
+	runner, err := initChoice(cmd, reader, initOptions.runner, "Runner", "auto", []string{"auto", "direct", "agent"})
 	if err != nil {
 		return initSettings{}, err
 	}
@@ -96,7 +112,7 @@ func selectedInitSettings(cmd *cobra.Command, reader *bufio.Reader) (initSetting
 	if agentName == "" {
 		agentName = string(agent.NameOpenCode)
 		if !initOptions.yes && runner != workflow.DirectRunnerName {
-			agentName, err = promptChoice(cmd.OutOrStdout(), reader, "Agent provider", agentName, []string{"opencode", "codex", "claude"})
+			agentName, err = initChoice(cmd, reader, "", "Agent provider", agentName, []string{"opencode", "codex", "claude"})
 			if err != nil {
 				return initSettings{}, err
 			}
@@ -121,13 +137,17 @@ func selectedInitSettings(cmd *cobra.Command, reader *bufio.Reader) (initSetting
 	return initSettings{Runner: runner, Agent: agentName, Model: model}, nil
 }
 
-func initChoice(out io.Writer, reader *bufio.Reader, flagValue, label, fallback string, allowed []string) (string, error) {
+func initChoice(cmd *cobra.Command, reader *bufio.Reader, flagValue, label, fallback string, allowed []string) (string, error) {
 	value := strings.TrimSpace(flagValue)
 	if value != "" {
 		return validateInitChoice(label, value, allowed)
 	}
 	if initOptions.yes || initOptions.check {
 		return fallback, nil
+	}
+	out := cmd.OutOrStdout()
+	if initInteractiveTerminal(cmd) {
+		return promptSelector(out, reader, label, fallback, allowed)
 	}
 	return promptChoice(out, reader, label, fallback, allowed)
 }
@@ -145,6 +165,107 @@ func promptChoice(out io.Writer, reader *bufio.Reader, label, fallback string, a
 		value = fallback
 	}
 	return validateInitChoice(label, value, allowed)
+}
+
+func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string, allowed []string) (string, error) {
+	selected := indexOfInitChoice(fallback, allowed)
+	if selected < 0 {
+		selected = 0
+	}
+	if err := renderInitSelector(out, label, selected, allowed); err != nil {
+		return "", err
+	}
+	for {
+		b, err := reader.ReadByte()
+		if err != nil {
+			if err == io.EOF {
+				return allowed[selected], nil
+			}
+			return "", fmt.Errorf("reading %s: %w", strings.ToLower(label), err)
+		}
+		switch b {
+		case '\r':
+			if next, err := reader.Peek(1); err == nil && next[0] == '\n' {
+				_, _ = reader.ReadByte()
+			}
+			_, _ = fmt.Fprintln(out)
+			return allowed[selected], nil
+		case '\n':
+			_, _ = fmt.Fprintln(out)
+			return allowed[selected], nil
+		case 'j':
+			selected = (selected + 1) % len(allowed)
+			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+				return "", err
+			}
+		case 'k':
+			selected = (selected + len(allowed) - 1) % len(allowed)
+			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+				return "", err
+			}
+		case '\x1b':
+			direction, err := readInitArrow(reader)
+			if err != nil {
+				return "", fmt.Errorf("reading %s: %w", strings.ToLower(label), err)
+			}
+			switch direction {
+			case "down":
+				selected = (selected + 1) % len(allowed)
+			case "up":
+				selected = (selected + len(allowed) - 1) % len(allowed)
+			}
+			if err := renderInitSelector(out, label, selected, allowed); err != nil {
+				return "", err
+			}
+		}
+	}
+}
+
+func renderInitSelector(out io.Writer, label string, selected int, allowed []string) error {
+	if _, err := fmt.Fprintf(out, "\r%s ", initColor("36;1", label)); err != nil {
+		return err
+	}
+	for i, option := range allowed {
+		var text string
+		if i == selected {
+			text = initColor("32;1", "> "+option)
+		} else {
+			text = "  " + option
+		}
+		if _, err := fmt.Fprintf(out, "%s ", text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func readInitArrow(reader *bufio.Reader) (string, error) {
+	seq, err := reader.Peek(2)
+	if err != nil {
+		return "", nil
+	}
+	if seq[0] != '[' {
+		return "", nil
+	}
+	_, _ = reader.ReadByte()
+	key, _ := reader.ReadByte()
+	switch key {
+	case 'A':
+		return "up", nil
+	case 'B':
+		return "down", nil
+	default:
+		return "", nil
+	}
+}
+
+func indexOfInitChoice(value string, allowed []string) int {
+	for i, candidate := range allowed {
+		if candidate == value {
+			return i
+		}
+	}
+	return -1
 }
 
 func validateInitChoice(label, value string, allowed []string) (string, error) {
@@ -273,6 +394,14 @@ func ensureInitDirectAPIKey(cmd *cobra.Command, reader *bufio.Reader) error {
 	if err != nil {
 		return err
 	}
+	if apiKey := selectedInitOpenCodeGoAPIKey(); apiKey != "" {
+		secrets.OpenCodeGoAPIKey = apiKey
+		if err := config.SaveSecrets(secrets, secretsPath); err != nil {
+			return err
+		}
+		writeInitOK(cmd.OutOrStdout(), "OpenCode Go API key", secretsPath)
+		return nil
+	}
 	if strings.TrimSpace(secrets.OpenCodeGoAPIKey) != "" {
 		writeInitOK(cmd.OutOrStdout(), "OpenCode Go API key", filepath.Base(secretsPath))
 		return nil
@@ -294,6 +423,18 @@ func ensureInitDirectAPIKey(cmd *cobra.Command, reader *bufio.Reader) error {
 	}
 	writeInitOK(cmd.OutOrStdout(), "OpenCode Go API key", secretsPath)
 	return nil
+}
+
+func selectedInitOpenCodeGoAPIKey() string {
+	if value := strings.TrimSpace(initOptions.openCodeGoAPIKey); value != "" {
+		return value
+	}
+	for _, name := range []string{"OPENCODE_GO_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_API_KEY"} {
+		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func writeInitDoctor(ctx context.Context, out io.Writer, settings initSettings) {
@@ -349,4 +490,5 @@ func resetInitOptions() {
 	initOptions.runner = ""
 	initOptions.agent = ""
 	initOptions.model = ""
+	initOptions.openCodeGoAPIKey = ""
 }
