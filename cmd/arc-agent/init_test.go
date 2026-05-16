@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -207,6 +208,22 @@ func TestInitSelectorTreatsCtrlCAsInterrupt(t *testing.T) {
 	}
 }
 
+func TestInitSelectorEnterDoesNotReadPastCarriageReturn(t *testing.T) {
+	var output bytes.Buffer
+	input := &countingReader{chunks: [][]byte{{'\r'}, {'x'}}}
+
+	selected, err := promptSelector(&output, bufio.NewReader(input), "Runner", "auto", []string{"auto", "direct", "agent"})
+	if err != nil {
+		t.Fatalf("promptSelector: %v", err)
+	}
+	if selected != "auto" {
+		t.Fatalf("selected = %q, want auto", selected)
+	}
+	if input.reads != 1 {
+		t.Fatalf("input reads = %d, want 1; Enter must not wait for another byte", input.reads)
+	}
+}
+
 func TestInitSelectorRedrawDoesNotLeaveDuplicateLabels(t *testing.T) {
 	previousNoColor := color.NoColor
 	color.NoColor = true
@@ -247,6 +264,21 @@ func TestInitSelectorLinesFitNarrowTerminals(t *testing.T) {
 	}
 }
 
+func TestInitSelectorLeavesCursorOnSelectedIndicator(t *testing.T) {
+	previousNoColor := color.NoColor
+	color.NoColor = true
+	t.Cleanup(func() { color.NoColor = previousNoColor })
+
+	var output bytes.Buffer
+	if err := renderInitSelector(&output, "Runner", 1, []string{"auto", "direct", "agent"}); err != nil {
+		t.Fatalf("rendering selector: %v", err)
+	}
+
+	if !strings.HasSuffix(output.String(), "\x1b[2A\r  ") {
+		t.Fatalf("output %q should end by moving cursor to selected indicator", output.String())
+	}
+}
+
 func visibleInitSelectorScreen(rendered string, allowed []string) string {
 	lines := strings.Split(rendered, "\r\n")
 	count := initSelectorLineCount(allowed)
@@ -261,6 +293,21 @@ func visibleInitSelectorScreen(rendered string, allowed []string) string {
 		start = 0
 	}
 	return strings.Join(lines[start:len(lines)-1], "\n")
+}
+
+type countingReader struct {
+	chunks [][]byte
+	reads  int
+}
+
+func (r *countingReader) Read(p []byte) (int, error) {
+	if r.reads >= len(r.chunks) {
+		return 0, io.EOF
+	}
+	chunk := r.chunks[r.reads]
+	r.reads++
+	copy(p, chunk)
+	return len(chunk), nil
 }
 
 func TestInitCommandFlagsSkipAllPromptsForDirectRunner(t *testing.T) {

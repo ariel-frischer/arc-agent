@@ -207,9 +207,6 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 		}
 		switch b {
 		case '\r':
-			if next, err := reader.Peek(1); err == nil && next[0] == '\n' {
-				_, _ = reader.ReadByte()
-			}
 			_, _ = fmt.Fprint(out, "\r\n")
 			return allowed[selected], nil
 		case '\n':
@@ -222,13 +219,15 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 			_, _ = fmt.Fprint(out, "\r\n")
 			return "", fmt.Errorf("init interrupted")
 		case 'j':
+			previous := selected
 			selected = (selected + 1) % len(allowed)
-			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, previous, selected, allowed); err != nil {
 				return "", err
 			}
 		case 'k':
+			previous := selected
 			selected = (selected + len(allowed) - 1) % len(allowed)
-			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, previous, selected, allowed); err != nil {
 				return "", err
 			}
 		case '\x1b':
@@ -236,13 +235,14 @@ func promptSelector(out io.Writer, reader *bufio.Reader, label, fallback string,
 			if err != nil {
 				return "", fmt.Errorf("reading %s: %w", strings.ToLower(label), err)
 			}
+			previous := selected
 			switch direction {
 			case "down":
 				selected = (selected + 1) % len(allowed)
 			case "up":
 				selected = (selected + len(allowed) - 1) % len(allowed)
 			}
-			if err := redrawInitSelector(out, label, selected, allowed); err != nil {
+			if err := redrawInitSelector(out, label, previous, selected, allowed); err != nil {
 				return "", err
 			}
 		}
@@ -269,11 +269,11 @@ func renderInitSelector(out io.Writer, label string, selected int, allowed []str
 			return err
 		}
 	}
-	return nil
+	return moveInitSelectorCursorToSelection(out, selected, allowed)
 }
 
-func redrawInitSelector(out io.Writer, label string, selected int, allowed []string) error {
-	if _, err := fmt.Fprintf(out, "\x1b[%dA\r\x1b[J", initSelectorLineCount(allowed)); err != nil {
+func redrawInitSelector(out io.Writer, label string, previousSelected, selected int, allowed []string) error {
+	if _, err := fmt.Fprintf(out, "\r\x1b[%dA\r\x1b[J", previousSelected+2); err != nil {
 		return err
 	}
 	return renderInitSelector(out, label, selected, allowed)
@@ -285,6 +285,14 @@ func initSelectorLine(label string, optionWidth int, option string, selected boo
 		prefix = "  > "
 	}
 	return fmt.Sprintf("%s%-*s  %s", prefix, optionWidth, option, initChoiceDescription(label, option))
+}
+
+func moveInitSelectorCursorToSelection(out io.Writer, selected int, allowed []string) error {
+	linesUp := len(allowed) - selected
+	if _, err := fmt.Fprintf(out, "\x1b[%dA\r  ", linesUp); err != nil {
+		return err
+	}
+	return nil
 }
 
 func initSelectorLineCount(allowed []string) int {
