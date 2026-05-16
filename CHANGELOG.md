@@ -106,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Claude provider runs now pass per-run sandbox settings for workspace-scoped non-interactive execution, aligning arc-agent's Claude automation with Claude Code's settings-based sandbox model.
 - Diagram prompts now rely on the parent arc-agent process for Mermaid validation/rendering instead of asking providers to install or discover mmdc inside the sandbox.
 - Expanded the README docs index with sandboxing, cookbook, benchmark, skills comparison, and stage flexibility references.
+- Make arc-agent new default to auto runner selection, preferring schema-first OpenCode Go direct mode when a supported model and API key are available, with --agentic for explicit provider CLI fallback.
 
 ## [0.0.1] - 2026-01-01
 

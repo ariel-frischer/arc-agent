@@ -25,6 +25,13 @@ arc-agent new "Design a chat system" --runner direct --model kimi-k2.6
 `--direct` is shorthand for `--runner direct`. When no model is configured,
 direct mode defaults to `kimi-k2.6`.
 
+`arc-agent new` defaults to `--runner auto`, which selects direct mode when an
+OpenCode Go API key is available and the effective model supports strict JSON
+schema output. If auto cannot use direct mode, it falls back to the agent runner
+and prints the reason. Explicit `--runner direct` and `--direct` fail before
+stage execution when the selected model is not supported; use `--runner agent`
+or `--agentic` when you intentionally want provider CLI behavior.
+
 ## Authentication
 
 Direct mode requires an OpenCode Go API key. The key is loaded in this order:
@@ -52,21 +59,13 @@ arc-agent direct mode currently posts to:
 https://opencode.ai/zen/go/v1/chat/completions
 ```
 
-Use model ids from the OpenCode Go endpoint table that are documented for that
-OpenAI-compatible `chat/completions` endpoint:
+arc-agent only enables direct mode for model ids that have been verified with
+OpenCode Go strict JSON schema responses:
 
 | Model | Direct model id |
 |---|---|
-| GLM-5.1 | `glm-5.1` |
-| GLM-5 | `glm-5` |
 | Kimi K2.5 | `kimi-k2.5` |
 | Kimi K2.6 | `kimi-k2.6` |
-| DeepSeek V4 Pro | `deepseek-v4-pro` |
-| DeepSeek V4 Flash | `deepseek-v4-flash` |
-| MiMo-V2.5 | `mimo-v2.5` |
-| MiMo-V2.5-Pro | `mimo-v2.5-pro` |
-| Qwen3.6 Plus | `qwen3.6-plus` |
-| Qwen3.5 Plus | `qwen3.5-plus` |
 
 The OpenCode config form prefixes these with `opencode-go/`, for example
 `opencode-go/kimi-k2.6`. arc-agent strips that prefix before sending direct API
@@ -77,13 +76,11 @@ arc-agent new "Design search" --direct --model kimi-k2.6
 arc-agent new "Design search" --direct --model opencode-go/kimi-k2.6
 ```
 
-OpenCode also exposes `https://opencode.ai/zen/go/v1/models`. As of
-May 16, 2026, that endpoint returns additional ids such as `minimax-m2.7`,
-`minimax-m2.5`, `mimo-v2-pro`, `mimo-v2-omni`, and `hy3-preview`. Treat those
-as not supported by arc-agent direct mode until they are documented for
-`/v1/chat/completions` or arc-agent grows provider-specific endpoint routing.
-OpenCode's public endpoint table currently maps MiniMax models to
-`/v1/messages`, not `/v1/chat/completions`.
+OpenCode also exposes `https://opencode.ai/zen/go/v1/models` and endpoint
+tables may list additional model ids. Treat those as unsupported by arc-agent
+direct mode until they are verified for strict JSON schema responses on the
+OpenAI-compatible `/v1/chat/completions` endpoint or arc-agent grows
+provider-specific endpoint routing.
 
 ## Structured Output Behavior
 

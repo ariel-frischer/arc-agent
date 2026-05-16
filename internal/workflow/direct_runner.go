@@ -34,6 +34,11 @@ const (
 
 var ErrDirectAPIKeyMissing = errors.New("direct runner API key missing")
 
+var directJSONSchemaModels = map[string]struct{}{
+	"kimi-k2.5": {},
+	"kimi-k2.6": {},
+}
+
 type DirectRunnerOptions struct {
 	APIKey     string
 	Endpoint   string
@@ -156,12 +161,16 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	if err != nil {
 		return err
 	}
+	model := directModel(opts.Model)
+	if !DirectModelSupportsJSONSchema(model) {
+		return UnsupportedDirectModelError(model)
+	}
 	apiKey, err := DirectRunnerAPIKey(r.apiKey, opts.WorkDir)
 	if err != nil {
 		return err
 	}
 	body, err := json.Marshal(directChatRequest{
-		Model:       directModel(opts.Model),
+		Model:       model,
 		Temperature: defaultDirectTemperature,
 		MaxTokens:   defaultDirectMaxTokens,
 		Messages: []directMessage{
@@ -178,7 +187,7 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	}
 	appendDirectRequestLog(opts.LogPath, directRequestLogEntry{
 		Endpoint:    r.endpoint,
-		Model:       directModel(opts.Model),
+		Model:       model,
 		MaxTokens:   defaultDirectMaxTokens,
 		Temperature: defaultDirectTemperature,
 		HTTPTimeout: r.client.Timeout,
@@ -264,6 +273,15 @@ func directModel(model string) string {
 		return DefaultDirectModel
 	}
 	return strings.TrimPrefix(strings.TrimSpace(model), "opencode-go/")
+}
+
+func DirectModelSupportsJSONSchema(model string) bool {
+	_, ok := directJSONSchemaModels[directModel(model)]
+	return ok
+}
+
+func UnsupportedDirectModelError(model string) error {
+	return fmt.Errorf("direct runner model %q does not support OpenCode Go response_format json_schema in arc-agent; use --model %s, --runner auto for agent fallback, or --runner agent/--agentic for provider CLI mode", directModel(model), DefaultDirectModel)
 }
 
 var artifactPromptPattern = regexp.MustCompile("Write ONLY `([^`]+)`")

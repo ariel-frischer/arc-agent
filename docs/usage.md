@@ -10,13 +10,20 @@ match your runner and output formats:
 
 | Tool | Use case | Install or check | Notes |
 |---|---|---|---|
-| OpenCode, Codex, or Claude Code CLI | Default `arc-agent new` runs with `--runner agent`. | `arc-agent agent doctor` | OpenCode is the default provider. Use `--agent opencode|codex|claude` or config `agent:` to switch. |
-| OpenCode Go API key | `arc-agent new --direct` or `--runner direct`. | Set `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. | Direct mode bypasses provider CLI sessions and writes canonical YAML from strict JSON schema responses. |
+| OpenCode, Codex, or Claude Code CLI | `arc-agent new` auto-fallbacks to `--runner agent`; `--agentic` forces it. | `arc-agent agent doctor` | OpenCode is the default provider. Use `--agent opencode|codex|claude` or config `agent:` to switch. |
+| OpenCode Go API key | Default `arc-agent new` uses direct mode when the key and model support strict schemas; `--direct` or `--runner direct` forces it. | Set `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or `~/.config/arc-agent/secrets.yaml`. | Direct mode bypasses provider CLI sessions and writes canonical YAML from strict JSON schema responses. |
 | `mmdc` from Mermaid CLI | Strict Mermaid validation, workflow diagram validation, `render --format svg`, `render --format png`, and higher-fidelity Excalidraw layout. | `npm install -g @mermaid-js/mermaid-cli` | This is the Node `@mermaid-js/mermaid-cli` package. `validate --no-mermaid` skips only the external Mermaid parser. |
 | `excalirender` | `render --format excalidraw-png`, `render --format excalidraw-svg`, and `new --render-excalidraw` PNG export. | `curl -fsSL https://raw.githubusercontent.com/JonRC/excalirender/main/install.sh \| sh` | Not needed for `markdown`, `mermaid`, or editable `diagram.excalidraw` output. |
 
-`arc-agent new` uses the `agent` runner by default, which shells out to a
-provider CLI in non-interactive mode. The default provider is OpenCode:
+`arc-agent new` uses `--runner auto` by default. Auto chooses the direct
+OpenCode Go structured-output runner when an API key is available and the
+effective model supports strict `response_format: json_schema` output. With no
+configured model, auto uses direct model `kimi-k2.6`. If no key is available,
+or the selected model is not supported by direct mode, auto falls back to the
+agent runner and prints the reason.
+
+The agent runner shells out to a provider CLI in non-interactive mode. The
+default provider is OpenCode:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
@@ -55,9 +62,11 @@ Direct mode sends the same stage prompts with a JSON schema response format,
 decodes the returned JSON into the artifact structs, writes canonical YAML, and
 then uses the same local validation, repair, resume, and render flow as the
 agent runner. It currently supports OpenCode Go chat-completions models known to
-honor strict schema output. Prefer the default `kimi-k2.6`; fall back
-to `--runner agent` for models that reject `response_format` or do not reliably
-fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
+honor strict schema output. Prefer the default `kimi-k2.6`; use `--runner auto`
+for agent fallback, or force `--runner agent`/`--agentic` for models that reject
+`response_format` or do not reliably fill required fields. Explicit direct mode
+fails before stage execution when the selected model is unsupported. The API key
+is loaded from `OPENCODE_GO_API_KEY`,
 `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, `.env`, or
 `~/.config/arc-agent/secrets.yaml`. If none is found during a direct run,
 `arc-agent` prompts for the key, saves it as `opencode_go_api_key` in the
@@ -109,8 +118,9 @@ Useful generation flags:
 | Flag | Default | Purpose |
 |---|---:|---|
 | `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
-| `--runner` | `agent` | Workflow runner: `agent` provider CLI sessions or `direct` OpenCode Go structured output. |
+| `--runner` | `auto` | Workflow runner: `auto`, `agent` provider CLI sessions, or `direct` OpenCode Go structured output. |
 | `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `kimi-k2.6` when no model is configured. |
+| `--agentic` | `false` | Shorthand for `--runner agent`; can be combined with `--agent opencode\|codex\|claude`. |
 | `--agent` | config or `opencode` | Provider: `opencode`, `codex`, or `claude`. |
 | `--model` | config, `opencode/minimax-m2.5-free`, or `kimi-k2.6` in direct mode | Provider or direct model. |
 | `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |

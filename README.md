@@ -81,8 +81,9 @@ and `DESIGN.md`.
 ```bash
 arc-agent new "prompt" [flags]
   --out <dir>                    Workspace directory; default is designs/<slug>
-  --runner agent|direct          Workflow runner; default agent
+  --runner auto|agent|direct     Workflow runner; default auto
   --direct                       Shorthand for --runner direct
+  --agentic                      Shorthand for --runner agent
   --agent opencode|codex|claude  Provider for agent runner; default opencode
   --model <model>                Generation model
   --repair-model <model>         Repair model; defaults to generation model
@@ -106,7 +107,15 @@ arc-agent version                Show version info
 arc-agent completion <shell>     Shell completion: bash|zsh|fish|powershell
 ```
 
-By default, `arc-agent new` uses OpenCode in non-interactive run mode:
+By default, `arc-agent new` uses `--runner auto`. Auto selects the direct
+OpenCode Go structured-output runner when an API key is available and the
+effective model supports strict `response_format: json_schema` output. With no
+configured model, auto uses direct model `kimi-k2.6`. If no key is available,
+or the selected model is not supported by direct mode, auto falls back to the
+agent runner.
+
+The agent runner uses OpenCode in non-interactive run mode unless configured
+otherwise:
 
 ```bash
 opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
@@ -187,7 +196,7 @@ arc-agent prompts once and saves the pasted key to `secrets.yaml`.
 ## Examples
 
 ```bash
-# Default OpenCode agent workflow
+# Default auto workflow: direct with an OpenCode Go key, otherwise agentic OpenCode
 arc-agent new "Design a URL shortener like Bitly"
 
 # Explicit output directory
@@ -196,8 +205,11 @@ arc-agent new "Design a notification system" --out designs/notifications
 # Codex-backed dry run
 arc-agent new "Design a file storage service" --agent codex --dry-run
 
-# Schema-first direct runner
+# Explicit schema-first direct runner
 arc-agent new "Design a chat system" --direct
+
+# Explicit agentic provider runner
+arc-agent new "Design a chat system" --agentic --agent codex
 
 # Include deep-dive artifacts and Excalidraw output
 arc-agent new "Design a video platform" --deep-dives --render-excalidraw

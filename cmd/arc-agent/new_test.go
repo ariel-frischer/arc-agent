@@ -54,6 +54,7 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 
 func TestNewCommandDefaultRunnerKeepsAgentModel(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	clearNewCommandDirectAPIKeyEnv(t)
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"Design chat",
@@ -63,8 +64,95 @@ func TestNewCommandDefaultRunnerKeepsAgentModel(t *testing.T) {
 	}
 
 	for _, want := range []string{
+		"runner auto selected agent: OpenCode Go API key not found",
 		"runner: agent",
 		"model: opencode/minimax-m2.5-free",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
+func TestNewCommandDefaultRunnerUsesDirectWhenAPIKeyIsAvailable(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	clearNewCommandDirectAPIKeyEnv(t)
+	t.Setenv("OPENCODE_GO_API_KEY", "test-key")
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+
+	for _, want := range []string{
+		"runner auto selected direct: OpenCode Go API key found",
+		"runner: direct",
+		"model: kimi-k2.6",
+		"direct: OpenCode Go structured output",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
+func TestNewCommandAutoRunnerFallsBackForUnsupportedDirectModel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	clearNewCommandDirectAPIKeyEnv(t)
+	t.Setenv("OPENCODE_GO_API_KEY", "test-key")
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--model", "opencode/gpt-5.5",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+
+	for _, want := range []string{
+		"runner auto selected agent: model opencode/gpt-5.5 does not support direct strict JSON schema",
+		"runner: agent",
+		"model: opencode/gpt-5.5",
+	} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("output %q missing %q", output, want)
+		}
+	}
+}
+
+func TestNewCommandDirectRunnerRejectsUnsupportedModel(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--runner", "direct",
+		"--model", "opencode/gpt-5.5",
+		"Design chat",
+	})
+	if err == nil {
+		t.Fatalf("expected unsupported direct model error, output:\n%s", output)
+	}
+	if !strings.Contains(err.Error(), "does not support OpenCode Go response_format json_schema") {
+		t.Fatalf("error %q missing unsupported model guidance", err)
+	}
+}
+
+func TestNewCommandAgenticShorthandSelectsAgentRunner(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("OPENCODE_GO_API_KEY", "test-key")
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--agentic",
+		"--agent", "codex",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+	for _, want := range []string{
+		"runner: agent",
+		"agent: codex",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
@@ -76,6 +164,7 @@ func TestNewCommandDryRunUsesRepairModelFlag(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"--model", "generation-model",
 		"--repair-model", "repair-model",
 		"Design chat",
@@ -216,6 +305,7 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"--json",
+		"--runner", "agent",
 		"--out", "designs/chat",
 		"--model", "test-model",
 		"--repair-model", "repair-model",
@@ -284,6 +374,7 @@ func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
 	output, err := executeNewForTest([]string{
 		"--dry-run",
 		"--json",
+		"--runner", "agent",
 		"--agent", "codex",
 		"--model", "gpt-5.1-codex",
 		"Design chat",
@@ -323,6 +414,7 @@ func TestNewCommandDryRunDefaultsAgentsToFullWorkspaceSandbox(t *testing.T) {
 		"claude defaults to full workspace sandbox": {
 			args: []string{
 				"--dry-run",
+				"--runner", "agent",
 				"--agent", "claude",
 				"Design chat",
 			},
@@ -339,6 +431,7 @@ func TestNewCommandDryRunDefaultsAgentsToFullWorkspaceSandbox(t *testing.T) {
 		"explicit permission flag still wins": {
 			args: []string{
 				"--dry-run",
+				"--runner", "agent",
 				"--agent", "claude",
 				"--agent-permissions", "restricted",
 				"Design chat",
@@ -373,6 +466,7 @@ func TestNewCommandDryRunCodexCommandUsesWorkspace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"--out", "designs/chat",
 		"--agent", "codex",
 		"--model", "gpt-5.5",
@@ -436,6 +530,7 @@ func TestNewCommandDryRunUsesConfiguredAgentCommand(t *testing.T) {
 
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"Design chat",
 	})
 	if err != nil {
@@ -462,6 +557,7 @@ func TestNewCommandIncludesDeepDivesWhenRequested(t *testing.T) {
 }
 
 func TestNewCommandDryRunUsesConfiguredWorkflowDefaults(t *testing.T) {
+	clearNewCommandDirectAPIKeyEnv(t)
 	path := filepath.Join(t.TempDir(), "custom-config.yaml")
 	if err := config.Save(&config.Config{
 		MaxRetries:          4,
@@ -508,6 +604,7 @@ func TestNewCommandPermissionFlagsOverrideConfiguredDefaults(t *testing.T) {
 
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"--agent-permissions", "full",
 		"--agent-web", "deny",
 		"--agent-context-scope", "workspace",
@@ -581,6 +678,7 @@ func TestNewCommandUsesConfiguredAgentContextScope(t *testing.T) {
 
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"Design chat",
 	})
 	if err != nil {
@@ -621,7 +719,7 @@ func TestNewCommandRejectsInvalidInput(t *testing.T) {
 }
 
 func TestNewCommandRegistersExpectedFlags(t *testing.T) {
-	for _, name := range []string{"out", "agent", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "render-excalidraw", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-context-scope", "agent-bash", "agent-web"} {
+	for _, name := range []string{"out", "runner", "direct", "agentic", "agent", "model", "repair-model", "max-steps", "max-retries", "from-stage", "restart", "deep-dives", "render-excalidraw", "agent-output", "quiet", "dry-run", "json", "agent-permissions", "agent-read-scope", "agent-write-scope", "agent-context-scope", "agent-bash", "agent-web"} {
 		if flag := newCmd.Flags().Lookup(name); flag == nil {
 			t.Fatalf("missing --%s flag", name)
 		}
@@ -696,6 +794,7 @@ func TestNewCommandRunsFullWorkflowWithFakeAgentBinaryAndRepair(t *testing.T) {
 
 	output, err := executeNewForTest([]string{
 		"--out", workspace,
+		"--runner", "agent",
 		"--deep-dives",
 		"--agent-output=false",
 		"--max-steps", "5",
@@ -772,6 +871,7 @@ func TestNewCommandDryRunUsesSelectedConfigPath(t *testing.T) {
 
 	output, err := executeNewForTest([]string{
 		"--dry-run",
+		"--runner", "agent",
 		"Design chat",
 	})
 	if err != nil {
@@ -783,6 +883,13 @@ func TestNewCommandDryRunUsesSelectedConfigPath(t *testing.T) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
 	}
+}
+
+func clearNewCommandDirectAPIKeyEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("OPENCODE_GO_API_KEY", "")
+	t.Setenv("OPENCODE_ZEN_API_KEY", "")
+	t.Setenv("OPENCODE_API_KEY", "")
 }
 
 func executeNewForTest(args []string) (string, error) {

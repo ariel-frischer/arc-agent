@@ -118,6 +118,33 @@ func TestDirectRunnerNormalizesProviderPrefixedModelForAPI(t *testing.T) {
 	}
 }
 
+func TestDirectRunnerRejectsUnsupportedJSONSchemaModelBeforeRequest(t *testing.T) {
+	dir := t.TempDir()
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL,
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "opencode/gpt-5.5",
+		WorkDir: dir,
+	})
+	if err == nil {
+		t.Fatal("expected unsupported model error")
+	}
+	if called {
+		t.Fatal("unsupported model should fail before calling direct endpoint")
+	}
+	if !strings.Contains(err.Error(), "does not support OpenCode Go response_format json_schema") {
+		t.Fatalf("error %q missing unsupported model guidance", err)
+	}
+}
+
 func TestDirectRunnerLoadsAPIKeyFromDotEnv(t *testing.T) {
 	clearDirectAPIKeyEnv(t)
 	t.Chdir(t.TempDir())

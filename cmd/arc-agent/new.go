@@ -31,6 +31,7 @@ var newOptions = struct {
 	out              string
 	runner           string
 	direct           bool
+	agentic          bool
 	agent            string
 	model            string
 	repairModel      string
@@ -55,8 +56,9 @@ var newOptions = struct {
 
 func init() {
 	newCmd.Flags().StringVar(&newOptions.out, "out", "", "output directory (default designs/<slug>)")
-	newCmd.Flags().StringVar(&newOptions.runner, "runner", "agent", "workflow runner: agent or direct")
+	newCmd.Flags().StringVar(&newOptions.runner, "runner", "auto", "workflow runner: auto, agent, or direct")
 	newCmd.Flags().BoolVar(&newOptions.direct, "direct", false, "use direct OpenCode Go structured-output runner")
+	newCmd.Flags().BoolVar(&newOptions.agentic, "agentic", false, "use agentic provider CLI runner")
 	newCmd.Flags().StringVar(&newOptions.agent, "agent", "", "agent provider: opencode, codex, or claude")
 	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
 	newCmd.Flags().StringVar(&newOptions.repairModel, "repair-model", "", "model to use for validation repair attempts (default matches generation model)")
@@ -137,10 +139,9 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	runner := selectedNewRunner(cmd)
-	model := firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel)
-	if runner == workflow.DirectRunnerName && !commandFlagChanged(cmd, "model") && cfg.Model == "" {
-		model = workflow.DefaultDirectModel
+	runner, model, runnerNote, err := selectedNewRunnerAndModel(cmd, cfg, output)
+	if err != nil {
+		return err
 	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
@@ -178,6 +179,11 @@ func runNew(cmd *cobra.Command, args []string) error {
 	}
 
 	if newOptions.dryRun {
+		if runnerNote != "" && !newOptions.json {
+			if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\n", runnerNote); err != nil {
+				return err
+			}
+		}
 		if newOptions.json {
 			return writeNewDryRunJSON(cmd, newDryRunJSONPlan(plan, timeout))
 		}
@@ -190,6 +196,11 @@ func runNew(cmd *cobra.Command, args []string) error {
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
+	if runnerNote != "" {
+		if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\n", runnerNote); err != nil {
+			return err
+		}
+	}
 	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "runner: %s\nagent: %s\ncommand: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.Runner, plan.AgentName, plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
 		return err
 	}
@@ -251,8 +262,9 @@ func resetNewOptions() {
 	configPathOverride = ""
 	resetFlagChanged(newCmd.Flags())
 	newOptions.out = ""
-	newOptions.runner = "agent"
+	newOptions.runner = "auto"
 	newOptions.direct = false
+	newOptions.agentic = false
 	newOptions.agent = ""
 	newOptions.model = ""
 	newOptions.repairModel = ""
@@ -275,14 +287,72 @@ func resetNewOptions() {
 	newOptions.web = ""
 }
 
-func selectedNewRunner(cmd *cobra.Command) string {
-	if commandFlagChanged(cmd, "direct") && newOptions.direct {
-		return workflow.DirectRunnerName
+func selectedNewRunnerAndModel(cmd *cobra.Command, cfg *config.Config, output string) (string, string, string, error) {
+	runner, explicitRunner, err := selectedNewRunner(cmd)
+	if err != nil {
+		return "", "", "", err
 	}
-	if commandFlagChanged(cmd, "runner") {
-		return newOptions.runner
+	modelExplicit := commandFlagChanged(cmd, "model") || strings.TrimSpace(cfg.Model) != ""
+	model := firstNonEmpty(newOptions.model, cfg.Model)
+
+	switch runner {
+	case workflow.DirectRunnerName:
+		if model == "" {
+			model = workflow.DefaultDirectModel
+		}
+		if !workflow.DirectModelSupportsJSONSchema(model) {
+			return "", "", "", workflow.UnsupportedDirectModelError(model)
+		}
+		return workflow.DirectRunnerName, model, "", nil
+	case "agent":
+		return "agent", firstNonEmpty(model, agent.DefaultModel), "", nil
+	case "auto":
+		if model == "" {
+			model = workflow.DefaultDirectModel
+		}
+		if !workflow.DirectModelSupportsJSONSchema(model) {
+			return "agent", firstNonEmpty(newOptions.model, cfg.Model, agent.DefaultModel), fmt.Sprintf("runner auto selected agent: model %s does not support direct strict JSON schema", model), nil
+		}
+		if _, err := workflow.DirectRunnerAPIKey("", output); err == nil {
+			return workflow.DirectRunnerName, model, "runner auto selected direct: OpenCode Go API key found", nil
+		} else if !errors.Is(err, workflow.ErrDirectAPIKeyMissing) {
+			return "", "", "", err
+		}
+		if !modelExplicit {
+			model = agent.DefaultModel
+		}
+		return "agent", model, "runner auto selected agent: OpenCode Go API key not found", nil
+	default:
+		if explicitRunner {
+			return "", "", "", fmt.Errorf("unknown runner %q (valid runners: auto, agent, direct)", runner)
+		}
+		return "", "", "", fmt.Errorf("unknown runner %q", runner)
 	}
-	return "agent"
+}
+
+func selectedNewRunner(cmd *cobra.Command) (string, bool, error) {
+	direct := commandFlagChanged(cmd, "direct") && newOptions.direct
+	agentic := commandFlagChanged(cmd, "agentic") && newOptions.agentic
+	runnerChanged := commandFlagChanged(cmd, "runner")
+	if direct && agentic {
+		return "", true, fmt.Errorf("--direct and --agentic cannot be used together")
+	}
+	if direct && runnerChanged && newOptions.runner != workflow.DirectRunnerName {
+		return "", true, fmt.Errorf("--direct cannot be combined with --runner %s", newOptions.runner)
+	}
+	if agentic && runnerChanged && newOptions.runner != "agent" {
+		return "", true, fmt.Errorf("--agentic cannot be combined with --runner %s", newOptions.runner)
+	}
+	if direct {
+		return workflow.DirectRunnerName, true, nil
+	}
+	if agentic {
+		return "agent", true, nil
+	}
+	if runnerChanged {
+		return newOptions.runner, true, nil
+	}
+	return "auto", false, nil
 }
 
 func resetFlagChanged(flags *pflag.FlagSet) {
