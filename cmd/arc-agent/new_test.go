@@ -89,7 +89,7 @@ func TestNewCommandDefaultRunnerUsesDirectWhenAPIKeyIsAvailable(t *testing.T) {
 	for _, want := range []string{
 		"runner auto selected direct: OpenCode Go API key found",
 		"runner: direct",
-		"model: kimi-k2.6",
+		"model: opencode-go/kimi-k2.6",
 		"direct: OpenCode Go structured output",
 	} {
 		if !strings.Contains(output, want) {
@@ -223,7 +223,7 @@ func TestNewCommandDirectShorthandSelectsDefaultDirectModel(t *testing.T) {
 
 	for _, want := range []string{
 		"runner: direct",
-		"model: kimi-k2.6",
+		"model: opencode-go/kimi-k2.6",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)

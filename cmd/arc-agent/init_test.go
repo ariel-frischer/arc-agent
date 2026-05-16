@@ -37,8 +37,8 @@ func TestInitCommandWritesRecommendedDefaultsWithYes(t *testing.T) {
 	if cfg.Agent != "opencode" {
 		t.Fatalf("agent = %q, want opencode", cfg.Agent)
 	}
-	if cfg.Model != "kimi-k2.6" {
-		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	if cfg.Model != "opencode-go/kimi-k2.6" {
+		t.Fatalf("model = %q, want opencode-go/kimi-k2.6", cfg.Model)
 	}
 	if !strings.Contains(output.String(), "Ready") {
 		t.Fatalf("output %q missing Ready section", output.String())
@@ -68,8 +68,8 @@ func TestInitCommandPromptsForOpenCodeGoAPIKeyWhenDirectSelected(t *testing.T) {
 	if cfg.Runner != "direct" {
 		t.Fatalf("runner = %q, want direct", cfg.Runner)
 	}
-	if cfg.Model != "kimi-k2.6" {
-		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	if cfg.Model != "opencode-go/kimi-k2.6" {
+		t.Fatalf("model = %q, want opencode-go/kimi-k2.6", cfg.Model)
 	}
 	secrets, err := config.LoadSecrets(filepath.Join(configDir, "arc-agent", "secrets.yaml"))
 	if err != nil {
@@ -122,8 +122,8 @@ func TestInitCommandUsesInteractiveSelectorForChoices(t *testing.T) {
 	if cfg.Runner != "direct" {
 		t.Fatalf("runner = %q, want direct", cfg.Runner)
 	}
-	if cfg.Model != "kimi-k2.6" {
-		t.Fatalf("model = %q, want kimi-k2.6", cfg.Model)
+	if cfg.Model != "opencode-go/kimi-k2.6" {
+		t.Fatalf("model = %q, want opencode-go/kimi-k2.6", cfg.Model)
 	}
 	if !strings.Contains(output.String(), "\x1b[") {
 		t.Fatalf("output %q missing ANSI selector color", output.String())
@@ -166,7 +166,7 @@ func TestInitSelectorRendersChoicesOnSeparateLinesWithSelectedIndicator(t *testi
 	}
 	for _, line := range []string{
 		"    auto    Recommended; chooses direct or agent automatically.\x1b[K\r\n",
-		"  > direct  Uses an API key; no local AI CLI required.\x1b[K\r\n",
+		"  > direct  Uses OpenCode Go API models; no local AI CLI.\x1b[K\r\n",
 		"    agent   Uses OpenCode, Codex, or Claude Code CLI.\x1b[K\r\n",
 	} {
 		if !strings.Contains(got, line) {

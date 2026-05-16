@@ -48,7 +48,7 @@ arc-agent init
 can skip prompts with flags, for example:
 
 ```bash
-arc-agent init --runner direct --agent opencode --model kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
+arc-agent init --runner direct --agent opencode --model opencode-go/kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
 ```
 
 ## Quickstart
@@ -126,7 +126,7 @@ arc-agent completion <shell>     Shell completion: bash|zsh|fish|powershell
 By default, `arc-agent new` uses `--runner auto`. Auto selects the direct
 OpenCode Go structured-output runner when an API key is available and the
 effective model supports strict `response_format: json_schema` output. With no
-configured model, auto uses direct model `kimi-k2.6`. If no key is available,
+configured model, auto uses direct model `opencode-go/kimi-k2.6`. If no key is available,
 or the selected model is not supported by direct mode, auto falls back to the
 agent runner.
 
@@ -183,7 +183,7 @@ user-level settings. `opencode_go_api_key` is stored separately in
 runner: auto
 agent: opencode
 agent_command: opencode
-model: kimi-k2.6
+model: opencode-go/kimi-k2.6
 repair_model:
 max_steps: 50
 max_retries: 2

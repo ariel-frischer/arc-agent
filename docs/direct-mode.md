@@ -23,7 +23,7 @@ arc-agent new "Design a URL shortener like Bitly" --direct
 
 If arc-agent does not already have an OpenCode Go API key, it prompts for one
 and saves it for future runs. `--direct` is shorthand for `--runner direct`.
-When no model is configured, direct mode defaults to `kimi-k2.6`.
+When no model is configured, direct mode defaults to `opencode-go/kimi-k2.6`.
 
 `arc-agent new` defaults to `--runner auto`, which selects direct mode when an
 OpenCode Go API key is available and the effective model supports strict JSON
@@ -44,7 +44,7 @@ arc-agent init
 For non-interactive setup, pass the init choices as flags:
 
 ```bash
-arc-agent init --runner direct --agent opencode --model kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
+arc-agent init --runner direct --agent opencode --model opencode-go/kimi-k2.6 --opencode-go-api-key "$OPENCODE_GO_API_KEY"
 ```
 
 You can also run a direct workflow once and paste the key when prompted:
@@ -89,12 +89,13 @@ OpenCode Go strict JSON schema responses:
 
 | Model | Direct model id |
 |---|---|
-| Kimi K2.5 | `kimi-k2.5` |
-| Kimi K2.6 | `kimi-k2.6` |
+| Kimi K2.5 | `opencode-go/kimi-k2.5` |
+| Kimi K2.6 | `opencode-go/kimi-k2.6` |
 
-The OpenCode config form prefixes these with `opencode-go/`, for example
-`opencode-go/kimi-k2.6`. arc-agent strips that prefix before sending direct API
-requests, so both of these work:
+The OpenCode CLI lists these under the `opencode-go/` provider, for example
+`opencode-go/kimi-k2.6`. arc-agent keeps that explicit provider form in config
+and CLI output, then strips the prefix only when sending direct API requests.
+Both forms are accepted:
 
 ```bash
 arc-agent new "Design search" --direct --model kimi-k2.6

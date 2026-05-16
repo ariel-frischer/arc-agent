@@ -18,7 +18,7 @@ match your runner and output formats:
 `arc-agent new` uses `--runner auto` by default. Auto chooses the direct
 OpenCode Go structured-output runner when an API key is available and the
 effective model supports strict `response_format: json_schema` output. With no
-configured model, auto uses direct model `kimi-k2.6`. If no key is available,
+configured model, auto uses direct model `opencode-go/kimi-k2.6`. If no key is available,
 or the selected model is not supported by direct mode, auto falls back to the
 agent runner and prints the reason.
 
@@ -62,7 +62,7 @@ Direct mode sends the same stage prompts with a JSON schema response format,
 decodes the returned JSON into the artifact structs, writes canonical YAML, and
 then uses the same local validation, repair, resume, and render flow as the
 agent runner. It currently supports OpenCode Go chat-completions models known to
-honor strict schema output. Prefer the default `kimi-k2.6`; use `--runner auto`
+honor strict schema output. Prefer the default `opencode-go/kimi-k2.6`; use `--runner auto`
 for agent fallback, or force `--runner agent`/`--agentic` for models that reject
 `response_format` or do not reliably fill required fields. Explicit direct mode
 fails before stage execution when the selected model is unsupported. If no API
@@ -118,10 +118,10 @@ Useful generation flags:
 |---|---:|---|
 | `--out` | config `output_dir/<slug>` or `designs/<slug>` | Workspace directory. |
 | `--runner` | `auto` | Workflow runner: `auto`, `agent` provider CLI sessions, or `direct` OpenCode Go structured output. |
-| `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `kimi-k2.6` when no model is configured. |
+| `--direct` | `false` | Shorthand for `--runner direct`; defaults the model to `opencode-go/kimi-k2.6` when no model is configured. |
 | `--agentic` | `false` | Shorthand for `--runner agent`; can be combined with `--agent opencode\|codex\|claude`. |
 | `--agent` | config or `opencode` | Provider: `opencode`, `codex`, or `claude`. |
-| `--model` | config, `opencode/minimax-m2.5-free`, or `kimi-k2.6` in direct mode | Provider or direct model. |
+| `--model` | config, `opencode/minimax-m2.5-free`, or `opencode-go/kimi-k2.6` in direct mode | Provider or direct model. |
 | `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
 | `--max-retries` | config or `2` | Repair attempts after validation failure. |

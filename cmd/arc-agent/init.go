@@ -320,7 +320,7 @@ func initChoiceDescription(label, option string) string {
 		case "auto":
 			return "Recommended; chooses direct or agent automatically."
 		case "direct":
-			return "Uses an API key; no local AI CLI required."
+			return "Uses OpenCode Go API models; no local AI CLI."
 		case "agent":
 			return "Uses OpenCode, Codex, or Claude Code CLI."
 		}

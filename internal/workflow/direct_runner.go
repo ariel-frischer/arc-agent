@@ -25,7 +25,7 @@ import (
 
 const (
 	DirectRunnerName         = "direct"
-	DefaultDirectModel       = "kimi-k2.6"
+	DefaultDirectModel       = "opencode-go/kimi-k2.6"
 	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
 	defaultDirectMaxTokens   = 12000
 	defaultDirectTemperature = 0
@@ -269,10 +269,11 @@ func appendDirectRequestLog(path string, entry directRequestLogEntry) {
 }
 
 func directModel(model string) string {
-	if strings.TrimSpace(model) == "" || strings.TrimSpace(model) == agent.DefaultModel {
-		return DefaultDirectModel
+	value := strings.TrimSpace(model)
+	if value == "" || value == agent.DefaultModel {
+		value = DefaultDirectModel
 	}
-	return strings.TrimPrefix(strings.TrimSpace(model), "opencode-go/")
+	return strings.TrimPrefix(value, "opencode-go/")
 }
 
 func DirectModelSupportsJSONSchema(model string) bool {
