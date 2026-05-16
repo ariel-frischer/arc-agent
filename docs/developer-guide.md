@@ -37,6 +37,11 @@ provider's own session/tool loop. Plain model SDKs are useful for direct API
 calls, but using them here would require `arc-agent` to reimplement each
 provider's coding-agent harness.
 
+Provider sandboxing and workspace isolation behavior is documented in
+[Agent Sandboxing](agent-sandboxing.md). Keep that page in sync when changing
+command construction in `internal/agent` or isolation behavior in
+`internal/workflow`.
+
 Current library landscape as of 2026-05-15:
 
 | Provider | Available Go library | Fit for `arc-agent` |

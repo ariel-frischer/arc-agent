@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -40,8 +41,18 @@ func (c Claude) BuildCommand(ctx context.Context, prompt string, opts RunOptions
 		args = append(args, "--model", model)
 	}
 	args = append(args, "--output-format", "stream-json", "--verbose")
-	if effectivePolicy(opts.AccessPolicy).Profile == PermissionProfileFull {
+	policy := workspaceSandboxPolicy(opts.AccessPolicy, workDir, opts.ContextScope)
+	if policy.Profile == PermissionProfileFull && agentUsesCallerContext(workDir, opts.ContextScope) {
 		args = append(args, "--dangerously-skip-permissions")
+	} else if policy.Profile == PermissionProfileFull {
+		args = append(args, "--permission-mode", "bypassPermissions")
+	}
+	if !agentUsesCallerContext(workDir, opts.ContextScope) {
+		settings, err := claudeWorkspaceSandboxSettings()
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--settings", settings, "--no-session-persistence")
 	}
 
 	cmd := exec.CommandContext(ctx, c.commandName(opts), args...)
@@ -59,6 +70,26 @@ func (c Claude) BuildCommand(ctx context.Context, prompt string, opts RunOptions
 		cmd.Stderr = os.Stderr
 	}
 	return cmd, nil
+}
+
+func claudeWorkspaceSandboxSettings() (string, error) {
+	settings := map[string]interface{}{
+		"sandbox": map[string]interface{}{
+			"enabled":                  true,
+			"failIfUnavailable":        true,
+			"autoAllowBashIfSandboxed": true,
+			"allowUnsandboxedCommands": false,
+			"filesystem": map[string]interface{}{
+				"denyRead":  []string{"~/"},
+				"allowRead": []string{"."},
+			},
+		},
+	}
+	data, err := json.Marshal(settings)
+	if err != nil {
+		return "", fmt.Errorf("marshaling claude sandbox settings: %w", err)
+	}
+	return string(data), nil
 }
 
 func (c Claude) Validate(ctx context.Context, cfg RuntimeConfig) error {

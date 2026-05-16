@@ -112,6 +112,9 @@ func TestAccessPolicyOpenCodeConfigContent(t *testing.T) {
 	if read["*"] != "deny" || read["/repo/designs/chat/**"] != "allow" {
 		t.Fatalf("read permission = %#v", read)
 	}
+	if read["**"] != "allow" {
+		t.Fatalf("read permission missing relative workspace allow: %#v", read)
+	}
 	glob, ok := cfg.Permission["glob"].(map[string]interface{})
 	if !ok {
 		t.Fatalf("glob permission = %#v, want object", cfg.Permission["glob"])
@@ -128,7 +131,7 @@ func TestAccessPolicyOpenCodeConfigContent(t *testing.T) {
 	}
 }
 
-func TestAccessPolicyAllowsRelativeWorkspaceWhenWorkspaceIsOutsideRepo(t *testing.T) {
+func TestAccessPolicyScopesAbsoluteWorkspaceWhenWorkspaceIsOutsideRepo(t *testing.T) {
 	policy, err := ResolveAccessPolicy(AccessPolicyOptions{
 		Profile:   PermissionProfileRestricted,
 		Workspace: "/tmp/arc-agent-designs/chat",
@@ -153,7 +156,7 @@ func TestAccessPolicyAllowsRelativeWorkspaceWhenWorkspaceIsOutsideRepo(t *testin
 	if !ok {
 		t.Fatalf("read permission = %#v, want object", cfg.Permission["read"])
 	}
-	if read["*"] != "allow" || read["/tmp/arc-agent-designs/chat/**"] != "allow" {
+	if read["*"] != "deny" || read["/tmp/arc-agent-designs/chat/**"] != "allow" {
 		t.Fatalf("read permission = %#v", read)
 	}
 }

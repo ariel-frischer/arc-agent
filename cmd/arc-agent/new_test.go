@@ -34,12 +34,12 @@ func TestNewCommandDryRunPrintsPlan(t *testing.T) {
 		"model: test-model",
 		"max_steps: 5",
 		"max_retries: 2",
-		"agent_permissions: restricted",
-		"agent_read_scope: workspace",
-		"agent_write_scope: artifact",
+		"agent_permissions: full",
+		"agent_read_scope: all",
+		"agent_write_scope: all",
 		"agent_context_scope: workspace",
-		"agent_bash: deny",
-		"agent_web: deny",
+		"agent_bash: allow",
+		"agent_web: allow",
 		"requirements -> 01-requirements.yaml",
 		"diagram -> 06-diagram.yaml",
 	} {
@@ -268,7 +268,7 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	if plan.RenderExcalidraw {
 		t.Fatalf("RenderExcalidraw = true, want false by default")
 	}
-	if plan.Access.Profile != "restricted" || plan.Access.ReadScope != "workspace" || plan.Access.WriteScope != "artifact" || plan.Access.Bash != "deny" || plan.Access.Web != "deny" {
+	if plan.Access.Profile != "full" || plan.Access.ReadScope != "all" || plan.Access.WriteScope != "all" || plan.Access.Bash != "allow" || plan.Access.Web != "allow" {
 		t.Fatalf("unexpected access policy: %+v", plan.Access)
 	}
 	if plan.ContextScope != "workspace" {
@@ -313,14 +313,14 @@ func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
 	}
 }
 
-func TestNewCommandDryRunDefaultsClaudeToFullPermissions(t *testing.T) {
+func TestNewCommandDryRunDefaultsAgentsToFullWorkspaceSandbox(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
 	tests := map[string]struct {
 		args []string
 		want []string
 	}{
-		"claude defaults to full permissions": {
+		"claude defaults to full workspace sandbox": {
 			args: []string{
 				"--dry-run",
 				"--agent", "claude",
@@ -333,7 +333,7 @@ func TestNewCommandDryRunDefaultsClaudeToFullPermissions(t *testing.T) {
 				"agent_context_scope: workspace",
 				"agent_bash: allow",
 				"agent_web: allow",
-				"--dangerously-skip-permissions",
+				"--permission-mode bypassPermissions",
 			},
 		},
 		"explicit permission flag still wins": {

@@ -37,7 +37,7 @@ func TestProviderBuildCommandShapes(t *testing.T) {
 				Quiet:        true,
 				AccessPolicy: AccessPolicy{Profile: PermissionProfileFull},
 			},
-			wantArgs: []string{"opencode", "run", "--dir", "/tmp/work", "-m", "opencode/custom", "--dangerously-skip-permissions"},
+			wantArgs: []string{"opencode", "run", "--dir", "/tmp/work", "-m", "opencode/custom"},
 			wantDir:  "/tmp/work",
 		},
 		"codex default": {
@@ -59,7 +59,7 @@ func TestProviderBuildCommandShapes(t *testing.T) {
 				Quiet:        true,
 				AccessPolicy: AccessPolicy{Profile: PermissionProfileFull},
 			},
-			wantArgs: []string{"codex", "exec", "-C", "/tmp/work", "-m", "gpt-5.1-codex", "--dangerously-bypass-approvals-and-sandbox"},
+			wantArgs: []string{"codex", "exec", "-C", "/tmp/work", "-m", "gpt-5.1-codex", "--sandbox", "workspace-write", "-c", "approval_policy=\"never\"", "-c", "sandbox_workspace_write.network_access=true", "--skip-git-repo-check", "--ephemeral"},
 			wantDir:  "/tmp/work",
 		},
 		"claude default": {
@@ -102,8 +102,56 @@ func TestProviderBuildCommandShapes(t *testing.T) {
 			if !strings.Contains(joined, "design chat") {
 				t.Fatalf("args %q missing prompt", joined)
 			}
-			if tt.opts.AccessPolicy.Profile == PermissionProfileFull && !strings.Contains(joined, "dangerously") {
-				t.Fatalf("args %q missing full-permission flag", joined)
+		})
+	}
+}
+
+func TestProviderBuildCommandUsesWorkspaceSandboxForFullWorkspaceContext(t *testing.T) {
+	workDir := filepath.Join(t.TempDir(), "designs", "chat")
+	for _, name := range SupportedNames() {
+		t.Run(string(name), func(t *testing.T) {
+			provider, err := Get(name)
+			if err != nil {
+				t.Fatalf("Get(%s): %v", name, err)
+			}
+			cmd, err := provider.BuildCommand(context.Background(), "design chat", RunOptions{
+				WorkDir:      workDir,
+				Quiet:        true,
+				ContextScope: ContextScopeWorkspace,
+				AccessPolicy: AccessPolicy{
+					Profile:    PermissionProfileFull,
+					ReadScope:  AccessScopeAll,
+					WriteScope: AccessScopeAll,
+					Bash:       PermissionAllow,
+					Web:        PermissionAllow,
+					Workspace:  workDir,
+				},
+			})
+			if err != nil {
+				t.Fatalf("BuildCommand() error = %v", err)
+			}
+
+			joined := strings.Join(cmd.Args, " ")
+			if strings.Contains(joined, "dangerously-bypass-approvals-and-sandbox") {
+				t.Fatalf("command bypassed sandbox: %q", joined)
+			}
+			if name == NameCodex && !strings.Contains(joined, "--sandbox workspace-write") {
+				t.Fatalf("codex command missing workspace sandbox: %q", joined)
+			}
+			if name == NameCodex && !strings.Contains(joined, "sandbox_workspace_write.network_access=true") {
+				t.Fatalf("codex command missing sandbox network config: %q", joined)
+			}
+			if name == NameOpenCode && !envContainsPrefix(cmd.Env, "OPENCODE_CONFIG_CONTENT=") {
+				t.Fatalf("opencode command missing scoped config: %#v", cmd.Env)
+			}
+			if name == NameClaude && !strings.Contains(joined, "--permission-mode bypassPermissions") {
+				t.Fatalf("claude command missing permissive workspace mode: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, "--settings") {
+				t.Fatalf("claude command missing sandbox settings: %q", joined)
+			}
+			if name == NameClaude && !strings.Contains(joined, `"failIfUnavailable":true`) {
+				t.Fatalf("claude command missing fail-closed sandbox config: %q", joined)
 			}
 		})
 	}

@@ -168,7 +168,41 @@ func effectivePolicy(policy AccessPolicy) AccessPolicy {
 	if policy.Profile == "" {
 		policy.Profile = PermissionProfileRestricted
 	}
+	defaults, err := policyForProfile(policy.Profile)
+	if err == nil {
+		if policy.ReadScope == "" {
+			policy.ReadScope = defaults.ReadScope
+		}
+		if policy.WriteScope == "" {
+			policy.WriteScope = defaults.WriteScope
+		}
+		if policy.Bash == "" {
+			policy.Bash = defaults.Bash
+		}
+		if policy.Web == "" {
+			policy.Web = defaults.Web
+		}
+	}
 	return policy
+}
+
+func workspaceSandboxPolicy(policy AccessPolicy, workDir string, scope ContextScope) AccessPolicy {
+	policy = effectivePolicy(policy)
+	if EffectiveContextScope(scope) != ContextScopeWorkspace || workDir == "" {
+		return policy
+	}
+	policy.Workspace = firstNonEmpty(policy.Workspace, workDir)
+	if policy.ReadScope == "" || policy.ReadScope == AccessScopeAll || policy.ReadScope == AccessScopeRepo {
+		policy.ReadScope = AccessScopeWorkspace
+	}
+	if policy.WriteScope == "" || policy.WriteScope == AccessScopeAll || policy.WriteScope == AccessScopeRepo {
+		policy.WriteScope = AccessScopeWorkspace
+	}
+	return policy
+}
+
+func agentUsesCallerContext(workDir string, scope ContextScope) bool {
+	return EffectiveContextScope(scope) != ContextScopeWorkspace || strings.TrimSpace(workDir) == ""
 }
 
 func applyContextScopeEnv(cmd *exec.Cmd, workDir string, scope ContextScope) {

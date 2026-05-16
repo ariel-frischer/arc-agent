@@ -183,7 +183,7 @@ func (p AccessPolicy) pathPermission(scope AccessScope, action PermissionAction)
 		return rules
 	case AccessScopeWorkspace:
 		rules := map[string]string{"*": string(action)}
-		if workspaceIsInsideRepo(p.Workspace, p.Repo) {
+		if strings.TrimSpace(p.Workspace) != "" {
 			rules["*"] = string(PermissionDeny)
 		}
 		for _, pattern := range workspacePatterns(p.Workspace, p.Repo) {
@@ -206,6 +206,8 @@ func workspacePatterns(workspace string, repo string) []string {
 	}
 
 	patterns := []string{
+		"**",
+		filepath.Join(".", "**"),
 		filepath.Join(workspace, "**"),
 	}
 	if abs := absoluteWorkspace(workspace, repo); abs != "" && abs != workspace {
@@ -226,22 +228,6 @@ func absoluteWorkspace(workspace string, repo string) string {
 		return ""
 	}
 	return abs
-}
-
-func workspaceIsInsideRepo(workspace string, repo string) bool {
-	repo = strings.TrimSpace(repo)
-	if workspace == "" || repo == "" {
-		return false
-	}
-	absWorkspace := absoluteWorkspace(workspace, repo)
-	if absWorkspace == "" {
-		return false
-	}
-	rel, err := filepath.Rel(filepath.Clean(repo), absWorkspace)
-	if err != nil {
-		return false
-	}
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
 func uniquePermissionPatterns(patterns []string) []string {

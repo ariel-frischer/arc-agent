@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,7 +74,7 @@ func (r CLIRunner) Run(ctx context.Context, prompt string, opts agent.RunOptions
 	if r.Command != "" && opts.Command == "" {
 		opts.Command = r.Command
 	}
-	isolation, err := prepareOpenCodeWorkspaceIsolation(provider.Name(), &opts)
+	isolation, err := prepareWorkspaceIsolation(provider.Name(), &opts)
 	if err != nil {
 		return err
 	}
@@ -135,27 +136,27 @@ func flushClaudeFormatter(w io.Writer) {
 	}
 }
 
-type openCodeWorkspaceIsolation struct {
+type workspaceIsolation struct {
 	sourceWorkspace string
 	runWorkspace    string
 	artifact        string
 	cleanup         func()
 }
 
-func prepareOpenCodeWorkspaceIsolation(providerName agent.Name, opts *agent.RunOptions) (*openCodeWorkspaceIsolation, error) {
-	if providerName != agent.NameOpenCode || agent.EffectiveContextScope(opts.ContextScope) != agent.ContextScopeWorkspace || opts.WorkDir == "" {
+func prepareWorkspaceIsolation(providerName agent.Name, opts *agent.RunOptions) (*workspaceIsolation, error) {
+	if !slices.Contains(agent.SupportedNames(), providerName) || agent.EffectiveContextScope(opts.ContextScope) != agent.ContextScopeWorkspace || opts.WorkDir == "" {
 		return nil, nil
 	}
 
 	sourceWorkspace, err := filepath.Abs(opts.WorkDir)
 	if err != nil {
-		return nil, fmt.Errorf("resolving OpenCode source workspace: %w", err)
+		return nil, fmt.Errorf("resolving agent source workspace: %w", err)
 	}
-	tempParent, err := os.MkdirTemp("", "arc-agent-opencode-*")
+	tempParent, err := os.MkdirTemp("", "arc-agent-workspace-*")
 	if err != nil {
-		return nil, fmt.Errorf("creating isolated OpenCode workspace: %w", err)
+		return nil, fmt.Errorf("creating isolated agent workspace: %w", err)
 	}
-	isolation := &openCodeWorkspaceIsolation{
+	isolation := &workspaceIsolation{
 		sourceWorkspace: sourceWorkspace,
 		runWorkspace:    filepath.Join(tempParent, filepath.Base(sourceWorkspace)),
 		artifact:        opts.AccessPolicy.Artifact,
@@ -176,7 +177,7 @@ func prepareOpenCodeWorkspaceIsolation(providerName agent.Name, opts *agent.RunO
 	return isolation, nil
 }
 
-func (i *openCodeWorkspaceIsolation) finish() error {
+func (i *workspaceIsolation) finish() error {
 	if i.artifact == "" {
 		return nil
 	}

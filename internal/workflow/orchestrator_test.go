@@ -79,7 +79,7 @@ func TestOrchestratorRunsStagesSeparatelyAndValidatesWorkspace(t *testing.T) {
 	assertWorkflowFileMissing(t, filepath.Join(dir, arcagent.ExcalidrawPNGFilename))
 }
 
-func TestPrepareOpenCodeWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
+func TestPrepareWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
 	workspace := t.TempDir()
 	if err := os.WriteFile(filepath.Join(workspace, arcagent.ManifestFilename), []byte("prompt: test\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestPrepareOpenCodeWorkspaceIsolationCopiesArtifactBack(t *testing.T) {
 		},
 	}
 
-	isolation, err := prepareOpenCodeWorkspaceIsolation(agent.NameOpenCode, &opts)
+	isolation, err := prepareWorkspaceIsolation(agent.NameCodex, &opts)
 	if err != nil {
 		t.Fatalf("preparing isolation: %v", err)
 	}

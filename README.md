@@ -127,8 +127,24 @@ opencode run --dir <workspace> -m opencode/minimax-m2.5-free "<prompt>"
 ```
 
 Codex uses `codex exec --json`. Claude Code uses
-`claude -p --output-format stream-json --verbose` and currently defaults to
-full permissions so it can write artifacts non-interactively.
+`claude -p --output-format stream-json --verbose`. Agent workflows default to
+full bash/web permissions inside an isolated temp copy of the selected `--out`
+workspace, so provider context is limited to the generated design directory
+before the current stage artifact is copied back.
+
+### Agent sandbox defaults
+
+With the default `agent_context_scope: workspace`, every agent runs against a
+temporary copy of `--out`; only the expected stage artifact is copied back.
+
+| Agent | Sandbox behavior |
+|---|---|
+| OpenCode | Uses `--dir <isolated-out>` plus per-run `OPENCODE_CONFIG_CONTENT` that denies external directories and scopes file tools to the workspace. |
+| Codex | Uses `-C <isolated-out> --sandbox workspace-write --skip-git-repo-check --ephemeral` with non-interactive approval config and sandbox network enabled when web is allowed. |
+| Claude Code | Uses `--permission-mode bypassPermissions`, per-run sandbox `--settings`, and `--no-session-persistence` inside the isolated workspace. Claude sandboxing requires macOS Seatbelt or Linux/WSL2 `bubblewrap` + `socat`. |
+
+Use `--agent-context-scope cwd` only when the provider should see the caller
+repository. See [Agent Sandboxing](docs/agent-sandboxing.md) for details.
 
 Direct mode bypasses provider CLI sessions and calls OpenCode Go's
 structured-output API:
@@ -157,12 +173,12 @@ timeout: 30m
 deep_dives: false
 output_dir: designs
 agent_output: true
-agent_permissions: restricted
-agent_read_scope: workspace
-agent_write_scope: artifact
+agent_permissions: full
+agent_read_scope: all
+agent_write_scope: all
 agent_context_scope: workspace
-agent_bash: deny
-agent_web: deny
+agent_bash: allow
+agent_web: allow
 render_formats:
   - markdown
   - mermaid

@@ -19,9 +19,7 @@ summaries, and useful tool labels. Set `codex_output.mode: full` to preserve
 Codex's native transcript. Claude Code uses `claude -p --output-format
 stream-json --verbose` and formats that stream with `claude-clean` parser
 defaults compatible with autospec's `cclean` settings. Set `cclean.style: raw`
-to preserve Claude's native JSONL transcript. For now,
-`arc-agent new --agent claude` defaults to full agent permissions so Claude can
-write artifacts non-interactively.
+to preserve Claude's native JSONL transcript.
 
 Install the selected provider CLI and verify the configured model before
 running a full workflow:
@@ -55,9 +53,18 @@ fill required fields. The API key is loaded from `OPENCODE_GO_API_KEY`,
 `arc-agent` prompts for the key, saves it as `opencode_go_api_key` in the
 separate `secrets.yaml` file, and reports where it was saved.
 
-Workflow generation maps permission profiles onto provider flags. OpenCode also
-receives per-run permissions through `OPENCODE_CONFIG_CONTENT`; it does not
-write `opencode.json` into generated workspaces.
+Workflow generation maps permission profiles onto provider flags. With the
+default `agent_context_scope: workspace`, provider CLI runs execute from an
+isolated temp copy of the selected `--out` workspace and copy only the current
+stage artifact back. OpenCode also receives per-run permissions through
+`OPENCODE_CONFIG_CONTENT`; it does not write `opencode.json` into generated
+workspaces. Codex uses `--sandbox workspace-write`, non-interactive approval
+config, sandbox network access when web is allowed, `--skip-git-repo-check`,
+and `--ephemeral` for workspace-scoped runs. Claude uses `--permission-mode
+bypassPermissions`, per-run sandbox `--settings`, and
+`--no-session-persistence` inside the isolated workspace.
+See [Agent Sandboxing](agent-sandboxing.md) for the provider-by-provider
+support matrix and fallback behavior.
 
 Mermaid syntax validation uses `mmdc` from Mermaid CLI. Install it when you want
 `arc-agent validate` and workflow stages to catch Mermaid parse errors:
@@ -97,12 +104,12 @@ Useful generation flags:
 | `--agent-output` | config or `true` | Stream provider stdout and stderr. |
 | `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
 | `--timeout` | config or `30m` | Maximum total workflow runtime. |
-| `--agent-permissions` | config or `restricted` (`full` for Claude) | Permission profile: `restricted`, `workspace`, or `full`. |
+| `--agent-permissions` | config or `full` | Permission profile: `restricted`, `workspace`, or `full`. |
 | `--agent-read-scope` | profile default | Read scope override: `workspace`, `repo`, or `all`. |
 | `--agent-write-scope` | profile default | Write scope override: `artifact`, `workspace`, `repo`, or `all`. |
 | `--agent-context-scope` | config or `workspace` | Project context scope: `workspace` stops provider VCS/project discovery above the generated workspace; `cwd` preserves caller repository context. |
 | `--agent-bash` | profile default | Bash permission override: `deny`, `ask`, or `allow`. |
-| `--agent-web` | config or `deny` | Web fetch/search permission override: `deny`, `ask`, or `allow`. |
+| `--agent-web` | profile default | Web fetch/search permission override: `deny`, `ask`, or `allow`. |
 | `--json` | `false` | With `--dry-run`, print the plan as structured JSON. |
 
 Permission profiles:
@@ -111,12 +118,12 @@ Permission profiles:
 |---|---|
 | `restricted` | Read the generated workspace, write only the current stage artifact, deny bash, deny web, deny external directories. |
 | `workspace` | Read/write the generated workspace, allow file listing/searching there, ask before bash, deny web and external directories. |
-| `full` | Allow broad read/write access, external directories, bash, web fetch, and web search for trusted runs. |
+| `full` | Allow broad bash/web permissions. In the default workspace context, file access is clamped to the isolated `--out` workspace; with `--agent-context-scope cwd`, provider full-access/bypass flags preserve caller repository context. |
 
-Claude-backed `arc-agent new` runs use `full` when no `--agent-permissions` flag
-or config `agent_permissions` value is set. Pass `--agent-permissions
-restricted` or set `agent_permissions: restricted` to force the restricted
-profile for Claude.
+All `arc-agent new` agent providers default to `full` when no
+`--agent-permissions` flag or config `agent_permissions` value is set. Pass
+`--agent-permissions restricted` or set `agent_permissions: restricted` for the
+older minimized policy.
 
 Use `--dry-run` to inspect the plan without creating generated artifacts:
 
@@ -327,12 +334,12 @@ codex_output:
   mode: compact
   max_lines_per_message: 40
   color: true
-agent_permissions: restricted
-agent_read_scope: workspace
-agent_write_scope: artifact
+agent_permissions: full
+agent_read_scope: all
+agent_write_scope: all
 agent_context_scope: workspace
-agent_bash: deny
-agent_web: deny
+agent_bash: allow
+agent_web: allow
 ```
 
 To use a different config file, set `ARC_AGENT_CONFIG=/path/to/config.yaml` or

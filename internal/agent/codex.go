@@ -43,11 +43,18 @@ func (c Codex) BuildCommand(ctx context.Context, prompt string, opts RunOptions)
 		args = append(args, "-m", model)
 	}
 
-	policy := effectivePolicy(opts.AccessPolicy)
-	if policy.Profile == PermissionProfileFull {
+	policy := workspaceSandboxPolicy(opts.AccessPolicy, workDir, opts.ContextScope)
+	if policy.Profile == PermissionProfileFull && agentUsesCallerContext(workDir, opts.ContextScope) {
 		args = append(args, "--dangerously-bypass-approvals-and-sandbox")
 	} else {
 		args = append(args, "--sandbox", codexSandbox(policy))
+	}
+	if !agentUsesCallerContext(workDir, opts.ContextScope) {
+		args = append(args, "-c", "approval_policy=\"never\"")
+		if policy.Web == PermissionAllow {
+			args = append(args, "-c", "sandbox_workspace_write.network_access=true")
+		}
+		args = append(args, "--skip-git-repo-check", "--ephemeral")
 	}
 	if opts.CodexOutput.CompactEnabled() {
 		args = append(args, "--json")

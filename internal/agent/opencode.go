@@ -47,7 +47,8 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 	if model := EffectiveModel(opts.Model); model != "" {
 		args = append(args, "-m", model)
 	}
-	if effectivePolicy(opts.AccessPolicy).Profile == PermissionProfileFull {
+	policy := workspaceSandboxPolicy(opts.AccessPolicy, workDir, opts.ContextScope)
+	if policy.Profile == PermissionProfileFull && agentUsesCallerContext(workDir, opts.ContextScope) {
 		args = append(args, "--dangerously-skip-permissions")
 	}
 	args = append(args, withStepBudget(prompt, opts.MaxSteps))
@@ -57,8 +58,8 @@ func (o OpenCode) BuildCommand(ctx context.Context, prompt string, opts RunOptio
 		cmd.Dir = workDir
 	}
 	applyContextScopeEnv(cmd, workDir, opts.ContextScope)
-	if opts.AccessPolicy.Profile != "" && opts.AccessPolicy.Profile != PermissionProfileFull {
-		if content, err := opts.AccessPolicy.OpenCodeConfigContent(); err == nil && content != "" {
+	if policy.Profile != "" && !agentUsesCallerContext(workDir, opts.ContextScope) {
+		if content, err := policy.OpenCodeConfigContent(); err == nil && content != "" {
 			cmd.Env = setEnvValue(cmd.Env, "OPENCODE_CONFIG_CONTENT", content)
 		} else if err != nil {
 			return nil, err

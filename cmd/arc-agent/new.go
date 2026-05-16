@@ -303,10 +303,7 @@ func selectedNewAgentPermissionProfile(cmd *cobra.Command, agentName agent.Name,
 	if profile != "" {
 		return agent.PermissionProfile(profile)
 	}
-	if agentName == agent.NameClaude {
-		return agent.PermissionProfileFull
-	}
-	return ""
+	return agent.PermissionProfileFull
 }
 
 type newDryRunJSON struct {

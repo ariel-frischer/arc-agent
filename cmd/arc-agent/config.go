@@ -110,12 +110,12 @@ codex_output:
   color: true
 
 # Agent permissions and context.
-agent_permissions: restricted
-agent_read_scope: workspace
-agent_write_scope: artifact
+agent_permissions: full
+agent_read_scope: all
+agent_write_scope: all
 agent_context_scope: workspace
-agent_bash: deny
-agent_web: deny
+agent_bash: allow
+agent_web: allow
 
 # Default render outputs when arc-agent render is called without --format.
 # Available formats: markdown, mermaid, svg, png, excalidraw, excalidraw-svg, excalidraw-png.
