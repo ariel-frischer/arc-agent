@@ -113,7 +113,7 @@ versions:
             - Make arc-agent new default to auto runner selection, preferring schema-first OpenCode Go direct mode when a supported model and API key are available, with --agentic for explicit provider CLI fallback.
             - Add arc-agent config set/get/toggle/keys commands, including opencode_go_api_key secret storage for direct mode setup.
             - Direct OpenCode Go defaults now use explicit opencode-go/kimi-k2.6 model ids in config and CLI output while preserving API request normalization.
-            - arc-agent init Ready output now prints one copyable 'Try it out:' command line.
+            - arc-agent init Ready output now prints the copyable example command on its own line.
             - Long arc-agent new prompts now default to concise workspace slugs with deterministic hash suffixes.
     0.0.1:
         date: 2026-01-01

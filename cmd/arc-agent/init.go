@@ -110,7 +110,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 	writeInitDoctor(ctx, out, settings)
 	writeInitSection(out, "Ready")
-	_, _ = fmt.Fprintf(out, "  Try it out: %s\n", `arc-agent new "Design a URL shortener like Bitly"`)
+	_, _ = fmt.Fprintln(out, "  Try it out:")
+	_, _ = fmt.Fprintf(out, "    %s\n", `arc-agent new "Design a URL shortener like Bitly"`)
 	return nil
 }
 

@@ -44,7 +44,10 @@ func TestInitCommandWritesRecommendedDefaultsWithYes(t *testing.T) {
 	if !strings.Contains(output.String(), "Ready") {
 		t.Fatalf("output %q missing Ready section", output.String())
 	}
-	if !strings.Contains(output.String(), `Try it out: arc-agent new "Design a URL shortener like Bitly"`) {
+	if !strings.Contains(output.String(), "Try it out:\n") {
+		t.Fatalf("output %q missing try label newline", output.String())
+	}
+	if !strings.Contains(output.String(), `    arc-agent new "Design a URL shortener like Bitly"`) {
 		t.Fatalf("output %q missing copyable try command", output.String())
 	}
 }
