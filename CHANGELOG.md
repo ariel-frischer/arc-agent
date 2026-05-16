@@ -124,6 +124,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add arc-agent config set/get/toggle/keys commands, including opencode_go_api_key secret storage for direct mode setup.
 - Direct OpenCode Go defaults now use explicit opencode-go/kimi-k2.6 model ids in config and CLI output while preserving API request normalization.
 - arc-agent init Ready output now prints one copyable 'Try it out:' command line.
+- Long arc-agent new prompts now default to concise workspace slugs with deterministic hash suffixes.
 
 ## [0.0.1] - 2026-01-01
 

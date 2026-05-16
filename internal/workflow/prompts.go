@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"os"
@@ -251,13 +252,47 @@ func Slugify(prompt string) string {
 		return "design"
 	}
 	parts := strings.Split(slug, "-")
-	if len(parts) > 8 {
-		parts = parts[:8]
+	if len(parts) <= 3 {
+		return strings.Join(parts, "-")
 	}
-	return strings.Join(parts, "-")
+	return strings.Join(shortSlugWords(parts), "-") + "-" + shortSlugHash(slug)
 }
 
 var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
+
+func shortSlugWords(parts []string) []string {
+	words := make([]string, 0, 3)
+	for _, part := range parts {
+		if ignoredSlugWord(part) {
+			continue
+		}
+		words = append(words, part)
+		if len(words) == 3 {
+			return words
+		}
+	}
+	if len(words) > 0 {
+		return words
+	}
+	if len(parts) < 3 {
+		return parts
+	}
+	return parts[:3]
+}
+
+func ignoredSlugWord(word string) bool {
+	switch word {
+	case "a", "an", "and", "build", "create", "design", "designing", "for", "like", "of", "or", "the", "to", "with":
+		return true
+	default:
+		return false
+	}
+}
+
+func shortSlugHash(slug string) string {
+	sum := sha256.Sum256([]byte(slug))
+	return fmt.Sprintf("%x", sum[:4])
+}
 
 func effectiveMaxRetries(value int) int {
 	if value < 0 {

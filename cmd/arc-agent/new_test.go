@@ -369,6 +369,34 @@ func TestNewCommandDryRunJSONPrintsPlan(t *testing.T) {
 	}
 }
 
+func TestNewCommandDryRunJSONShortensLongDefaultWorkspaceSlug(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--json",
+		"--runner", "agent",
+		"Design a URL shortener like Bitly",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run json: %v\n%s", err, output)
+	}
+
+	var plan struct {
+		Workspace string `json:"workspace"`
+		Slug      string `json:"slug"`
+	}
+	if err := json.Unmarshal([]byte(output), &plan); err != nil {
+		t.Fatalf("json output should decode: %v\n%s", err, output)
+	}
+
+	if plan.Slug != "url-shortener-bitly-8811d792" {
+		t.Fatalf("slug = %q, want url-shortener-bitly-8811d792", plan.Slug)
+	}
+	if plan.Workspace != filepath.Join("designs", plan.Slug) {
+		t.Fatalf("workspace = %q, want designs/<slug>", plan.Workspace)
+	}
+}
+
 func TestNewCommandDryRunJSONIncludesCodexProviderMetadata(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	output, err := executeNewForTest([]string{

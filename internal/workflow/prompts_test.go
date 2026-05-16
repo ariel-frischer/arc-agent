@@ -20,7 +20,7 @@ func TestPlanDerivesWorkspaceAndStageOrder(t *testing.T) {
 		t.Fatalf("planning workflow: %v", err)
 	}
 
-	if plan.Workspace != filepath.Join("designs", "design-a-url-shortener-like-bitly") {
+	if plan.Workspace != filepath.Join("designs", "url-shortener-bitly-8811d792") {
 		t.Fatalf("workspace = %q", plan.Workspace)
 	}
 	if plan.Model != "test-model" || plan.MaxSteps != 12 || plan.MaxRetries != 2 {
@@ -61,6 +61,38 @@ func TestPlanIncludesDeepDivesWhenRequested(t *testing.T) {
 		StageAssemble,
 	}
 	assertStageNames(t, names, want)
+}
+
+func TestSlugify(t *testing.T) {
+	tests := map[string]struct {
+		prompt string
+		want   string
+	}{
+		"empty": {
+			prompt: "   ",
+			want:   "design",
+		},
+		"short prompt stays readable": {
+			prompt: "Design chat",
+			want:   "design-chat",
+		},
+		"long prompt uses meaningful words and hash": {
+			prompt: "Design a URL shortener like Bitly",
+			want:   "url-shortener-bitly-8811d792",
+		},
+		"long prompt falls back when every word is ignored": {
+			prompt: "Design and build with the",
+			want:   "design-and-build-64ce7301",
+		},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := Slugify(test.prompt); got != test.want {
+				t.Fatalf("Slugify(%q) = %q, want %q", test.prompt, got, test.want)
+			}
+		})
+	}
 }
 
 func assertStageNames(t *testing.T, got []StageName, want []StageName) {

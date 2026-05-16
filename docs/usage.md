@@ -109,8 +109,9 @@ arc-agent new "Design a URL shortener like Bitly"
 arc-agent new "Design a URL shortener like Bitly" --out designs/bitly
 ```
 
-Without `--out`, the workspace path is `designs/<slug>`, where the slug is
-derived from the prompt.
+Without `--out`, the workspace path is `designs/<slug>`. Short prompts use the
+full prompt slug, while longer prompts use up to three meaningful words plus a
+short deterministic hash, for example `designs/url-shortener-bitly-8811d792`.
 
 Useful generation flags:
 
