@@ -129,13 +129,16 @@ to `thinking: { "type": "disabled" }`. The thinking control is configurable:
 arc-agent config set direct_thinking disabled
 arc-agent config set direct_thinking omit
 arc-agent config set direct_thinking enabled
-arc-agent config set direct_thinking_budget_tokens 1024
+arc-agent config set direct_thinking_budget_tokens 4096
 ```
 
 `direct_thinking_budget_tokens` is sent as `thinking.budget_tokens` only when
 `direct_thinking` is `enabled`. If `direct_thinking` is `enabled` and no budget
-is configured, arc-agent sends the 1024-token provider minimum. OpenCode Go
-accepts Kimi budgets of at least 1024 tokens. Treat this as best-effort: OpenCode issue
+is configured, arc-agent sends a 4096-token balanced default. OpenCode Go
+accepts Kimi budgets of at least 1024 tokens. Use 1024 for faster probes, 4096
+for the default direct structured-artifact path, and 8192 only when you
+explicitly want to trade latency and retry risk for potentially deeper output.
+Treat this as best-effort: OpenCode issue
 [#25001](https://github.com/anomalyco/opencode/issues/25001) and local
 arc-agent traces show Kimi K2.6 may still return `message.reasoning` and spend
 reasoning tokens even when `thinking.type` is `disabled`.
@@ -143,6 +146,39 @@ reasoning tokens even when `thinking.type` is `disabled`.
 OpenCode Go accepts separate `max_completion_tokens` and Kimi thinking budgets,
 but `max_tokens` is the compatible output limit used by the runner; sending both
 token fields is rejected by the provider.
+
+## OpenCode Go Probe Notes
+
+Local probes on May 16, 2026 PT found that Kimi K2.6 is the practical strict
+JSON direct model for the current OpenAI-compatible chat-completions runner.
+Kimi K2.5 also validates, but is slower and is not the preferred default.
+
+Other OpenCode Go model ids exposed by `/zen/go/v1/models` were not drop-in
+chat-completions replacements:
+
+| Model family | Probe result |
+|---|---|
+| MiniMax M2.5/M2.7 | Structured JSON worked through `/zen/go/v1/messages`, but not as a drop-in `/zen/go/v1/chat/completions` model. Supporting it would need provider-specific endpoint routing. |
+| GLM 5/5.1 | Accepted the JSON schema request but returned reasoning-only or length-stopped responses without usable final content. |
+| DeepSeek V4 | Rejected `response_format`; no strict JSON mode on the tested path. |
+| Qwen 3.x | Accepted strict JSON schema requests, but did not reliably honor required fields or nested schema types. A targeted `qwen3.6-plus` retry produced JSON, but still changed required shapes such as `cap_choice`, latency targets, and scalar types. |
+| Mimo / HY3 | Not usable in the local probe due to account balance errors or explicit lack of JSON mode support. |
+
+Kimi K2.6 thinking-budget scoring used three full `arc-agent new --direct`
+workflows: feature flags, collaborative editor, and food delivery dispatch. All
+scored artifacts validated locally.
+
+| Budget | Feature flag | Collaborative editor | Food dispatch | Avg. score | Runtime profile |
+|---:|---:|---:|---:|---:|---|
+| 1024 | 35.5/40 | 34.5/40 | 34.5/40 | 34.8 | One retry; food dispatch took 12m35s. |
+| 4096 | 36.5/40 | 35.5/40 | 36.0/40 | 36.0 | No retries; 3m52s, 6m17s, 3m55s. |
+| 8192 | 35.5/40 | 34.5/40 | 36.0/40 | 35.3 | Three total retries; 6m26s, 7m16s, 13m25s. |
+
+The 4096-token budget produced the best quality/speed balance in this sample.
+The 8192-token budget sometimes produced richer details, especially for food
+dispatch, but it also triggered high-level-design truncation/EOF retries and
+did not improve the average artifact score enough to justify making it the
+default.
 
 OpenAI's structured-output docs are a useful reference for the pattern: JSON
 schema response formats are intended for cases where the model's final response

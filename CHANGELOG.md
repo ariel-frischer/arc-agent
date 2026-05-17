@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Made direct Kimi thinking control configurable with disabled, enabled, and omit modes.
 - Recorded disabled-thinking Kimi evaluation results and OpenCode Go caveats.
 - Default enabled direct Kimi thinking to the provider minimum budget and reject invalid low budgets.
+- Default enabled direct Kimi thinking to the 4096-token balanced budget based on scoring, while keeping 1024 as the minimum configurable budget.
+- Documented OpenCode Go model compatibility probes and Kimi K2.6 thinking-budget scoring for direct mode.
 
 ## [0.1.4] - 2026-05-16
 
