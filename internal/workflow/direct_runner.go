@@ -115,7 +115,7 @@ func NewDirectRunner(opts DirectRunnerOptions) DirectRunner {
 		endpoint:             endpoint,
 		client:               client,
 		thinking:             normalizeDirectThinking(opts.Thinking),
-		thinkingBudgetTokens: opts.ThinkingBudgetTokens,
+		thinkingBudgetTokens: normalizeDirectThinkingBudget(opts.Thinking, opts.ThinkingBudgetTokens),
 	}
 }
 
@@ -128,6 +128,16 @@ func normalizeDirectThinking(value string) string {
 	default:
 		return config.DirectThinkingDisabled
 	}
+}
+
+func normalizeDirectThinkingBudget(thinking string, budgetTokens int) int {
+	if normalizeDirectThinking(thinking) != config.DirectThinkingEnabled {
+		return budgetTokens
+	}
+	if budgetTokens <= 0 {
+		return config.DefaultDirectThinkingBudgetTokens
+	}
+	return budgetTokens
 }
 
 func DirectRunnerAPIKey(explicit string, workDir string) (string, error) {

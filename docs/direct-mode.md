@@ -133,8 +133,9 @@ arc-agent config set direct_thinking_budget_tokens 1024
 ```
 
 `direct_thinking_budget_tokens` is sent as `thinking.budget_tokens` only when
-`direct_thinking` is `enabled`. OpenCode Go accepts Kimi budgets of at least
-1024 tokens. Treat this as best-effort: OpenCode issue
+`direct_thinking` is `enabled`. If `direct_thinking` is `enabled` and no budget
+is configured, arc-agent sends the 1024-token provider minimum. OpenCode Go
+accepts Kimi budgets of at least 1024 tokens. Treat this as best-effort: OpenCode issue
 [#25001](https://github.com/anomalyco/opencode/issues/25001) and local
 arc-agent traces show Kimi K2.6 may still return `message.reasoning` and spend
 reasoning tokens even when `thinking.type` is `disabled`.

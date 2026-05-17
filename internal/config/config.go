@@ -42,6 +42,8 @@ const (
 	DirectThinkingDisabled = "disabled"
 	DirectThinkingEnabled  = "enabled"
 	DirectThinkingOmit     = "omit"
+
+	DefaultDirectThinkingBudgetTokens = 1024
 )
 
 type CodexOutputConfig struct {
@@ -280,8 +282,8 @@ func validateDirectThinking(thinking string, budgetTokens int) error {
 	default:
 		return fmt.Errorf("direct_thinking must be one of: disabled, enabled, omit")
 	}
-	if budgetTokens < 0 {
-		return fmt.Errorf("direct_thinking_budget_tokens must be >= 0")
+	if budgetTokens < 0 || (budgetTokens > 0 && budgetTokens < DefaultDirectThinkingBudgetTokens) {
+		return fmt.Errorf("direct_thinking_budget_tokens must be 0 or >= %d", DefaultDirectThinkingBudgetTokens)
 	}
 	return nil
 }

@@ -314,6 +314,21 @@ func TestLoadInvalidDirectThinkingFromYAML(t *testing.T) {
 	}
 }
 
+func TestLoadInvalidDirectThinkingBudgetFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("direct_thinking_budget_tokens: 256\n"), 0o644); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("expected invalid direct_thinking_budget_tokens error")
+	}
+	if !strings.Contains(err.Error(), "direct_thinking_budget_tokens") {
+		t.Fatalf("error %q missing direct_thinking_budget_tokens", err)
+	}
+}
+
 func TestLoadRenderFormatsFromYAML(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte("render_formats:\n  - markdown\n  - mermaid\n  - excalidraw\n"), 0o644); err != nil {

@@ -184,7 +184,7 @@ timeout: 30m
 deep_dives: false
 output_dir: designs
 direct_thinking: disabled
-direct_thinking_budget_tokens: 0
+direct_thinking_budget_tokens: 1024
 agent_output: true
 agent_permissions: full
 agent_read_scope: all

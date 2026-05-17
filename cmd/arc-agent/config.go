@@ -138,8 +138,8 @@ new_render_excalidraw: false
 # Direct OpenCode Go thinking control. Supported: disabled, enabled, omit.
 direct_thinking: disabled
 
-# Optional Kimi thinking budget when direct_thinking is enabled. OpenCode Go requires at least 1024.
-direct_thinking_budget_tokens: 0
+# Optional Kimi thinking budget when direct_thinking is enabled. Zero uses the 1024-token default.
+direct_thinking_budget_tokens: 1024
 
 # Stream provider stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true

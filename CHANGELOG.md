@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tighten system design prompts to encourage explicit correctness mechanisms, async handoff boundaries, protocol semantics, and flexible entity counts.
 - Made direct Kimi thinking control configurable with disabled, enabled, and omit modes.
 - Recorded disabled-thinking Kimi evaluation results and OpenCode Go caveats.
+- Default enabled direct Kimi thinking to the provider minimum budget and reject invalid low budgets.
 
 ## [0.1.4] - 2026-05-16
 
