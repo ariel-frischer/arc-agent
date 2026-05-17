@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.2:
+        date: 2026-05-16
         fixed:
             - GitHub release workflow now rewrites and verifies release bodies from chlog output after GoReleaser publishing.
             - Installer now warns when another arc-agent binary appears earlier on PATH and prints direct commands for the newly installed release.
