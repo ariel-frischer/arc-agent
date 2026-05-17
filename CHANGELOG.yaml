@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.3:
+        date: 2026-05-16
         fixed:
             - Installer now reports PATH shadowing even when the target binary is already up to date.
             - Version output now keeps the release tag prefix in GoReleaser builds and uses Go module version metadata for versioned Go installs when ldflags leave Version as dev.
