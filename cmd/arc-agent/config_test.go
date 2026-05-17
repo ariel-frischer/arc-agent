@@ -175,7 +175,7 @@ func TestConfigKeysCommandListsKnownKeys(t *testing.T) {
 		t.Fatalf("config keys: %v", err)
 	}
 
-	for _, want := range []string{"model", "max_steps", "opencode_go_api_key"} {
+	for _, want := range []string{"model", "max_steps", "direct_thinking", "opencode_go_api_key"} {
 		if !strings.Contains(output.String(), want) {
 			t.Fatalf("output %q missing key %q", output.String(), want)
 		}

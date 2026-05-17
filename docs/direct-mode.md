@@ -122,11 +122,26 @@ an agent CLI to write YAML because the model is constrained before the response
 is parsed. The local CLI still validates every artifact afterward; direct mode
 does not trust the provider response blindly.
 
-For Kimi models, arc-agent sends `max_tokens` and `thinking: { "type":
-"disabled" }`, and omits `temperature`. OpenCode Go accepts separate
-`max_completion_tokens` and Kimi thinking budgets, but `max_tokens` is the
-compatible output limit used by the runner; sending both token fields is rejected
-by the provider.
+For Kimi models, arc-agent sends `max_tokens`, omits `temperature`, and defaults
+to `thinking: { "type": "disabled" }`. The thinking control is configurable:
+
+```bash
+arc-agent config set direct_thinking disabled
+arc-agent config set direct_thinking omit
+arc-agent config set direct_thinking enabled
+arc-agent config set direct_thinking_budget_tokens 1024
+```
+
+`direct_thinking_budget_tokens` is sent as `thinking.budget_tokens` only when
+`direct_thinking` is `enabled`. OpenCode Go accepts Kimi budgets of at least
+1024 tokens. Treat this as best-effort: OpenCode issue
+[#25001](https://github.com/anomalyco/opencode/issues/25001) and local
+arc-agent traces show Kimi K2.6 may still return `message.reasoning` and spend
+reasoning tokens even when `thinking.type` is `disabled`.
+
+OpenCode Go accepts separate `max_completion_tokens` and Kimi thinking budgets,
+but `max_tokens` is the compatible output limit used by the runner; sending both
+token fields is rejected by the provider.
 
 OpenAI's structured-output docs are a useful reference for the pattern: JSON
 schema response formats are intended for cases where the model's final response

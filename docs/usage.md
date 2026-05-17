@@ -70,6 +70,9 @@ key is configured during a direct run, `arc-agent` prompts for the key, saves it
 as `opencode_go_api_key` in `~/.config/arc-agent/secrets.yaml`, and reports
 where it was saved. Environment variables such as `OPENCODE_GO_API_KEY` still
 work for one-off or CI runs.
+Kimi thinking control defaults to `direct_thinking: disabled` and can be set to
+`enabled` or `omit`; when enabled, `direct_thinking_budget_tokens` is sent as
+`thinking.budget_tokens`.
 See [Direct Mode](direct-mode.md) for supported OpenCode Go model ids and notes
 on Codex/Claude structured-output alternatives.
 

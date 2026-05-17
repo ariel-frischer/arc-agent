@@ -59,32 +59,34 @@ func TestLoadSecretsMissing(t *testing.T) {
 func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	orig := &Config{
-		Agent:                   "codex",
-		AgentPreset:             "opencode",
-		AgentCommand:            "opencode-wrapper",
-		Model:                   "opencode/minimax-m2.5-free",
-		RepairModel:             "opencode/repair-model",
-		MaxSteps:                50,
-		MaxRetries:              3,
-		WorkDir:                 "/tmp/arc-agent-work",
-		Timeout:                 45 * time.Minute,
-		DeepDives:               true,
-		OutputDir:               "custom-designs",
-		NewRenderExcalidraw:     true,
-		AgentOutput:             BoolPtr(false),
-		AgentPermissions:        "workspace",
-		AgentReadScope:          "repo",
-		AgentWriteScope:         "workspace",
-		AgentContextScope:       "cwd",
-		AgentBash:               "ask",
-		AgentWeb:                "deny",
-		Cclean:                  CcleanConfig{Verbose: true, LineNumbers: true, Style: CcleanStyleCompact},
-		CodexOutput:             CodexOutputConfig{Mode: CodexOutputModeFull, MaxLinesPerMessage: 12, Color: BoolPtr(false)},
-		RenderFormats:           []string{"markdown", "mermaid", "excalidraw"},
-		ExcalidrawTheme:         "dark",
-		ExcalidrawExporter:      "excalirender",
-		ExcalidrawExportCommand: "/usr/local/bin/excalirender",
-		ExcalidrawExportScale:   3,
+		Agent:                      "codex",
+		AgentPreset:                "opencode",
+		AgentCommand:               "opencode-wrapper",
+		Model:                      "opencode/minimax-m2.5-free",
+		RepairModel:                "opencode/repair-model",
+		MaxSteps:                   50,
+		MaxRetries:                 3,
+		WorkDir:                    "/tmp/arc-agent-work",
+		Timeout:                    45 * time.Minute,
+		DeepDives:                  true,
+		OutputDir:                  "custom-designs",
+		NewRenderExcalidraw:        true,
+		AgentOutput:                BoolPtr(false),
+		AgentPermissions:           "workspace",
+		AgentReadScope:             "repo",
+		AgentWriteScope:            "workspace",
+		AgentContextScope:          "cwd",
+		AgentBash:                  "ask",
+		AgentWeb:                   "deny",
+		DirectThinking:             DirectThinkingEnabled,
+		DirectThinkingBudgetTokens: 1024,
+		Cclean:                     CcleanConfig{Verbose: true, LineNumbers: true, Style: CcleanStyleCompact},
+		CodexOutput:                CodexOutputConfig{Mode: CodexOutputModeFull, MaxLinesPerMessage: 12, Color: BoolPtr(false)},
+		RenderFormats:              []string{"markdown", "mermaid", "excalidraw"},
+		ExcalidrawTheme:            "dark",
+		ExcalidrawExporter:         "excalirender",
+		ExcalidrawExportCommand:    "/usr/local/bin/excalirender",
+		ExcalidrawExportScale:      3,
 	}
 
 	if err := Save(orig, path); err != nil {
@@ -151,6 +153,12 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 	if got.AgentWeb != orig.AgentWeb {
 		t.Errorf("AgentWeb = %q, want %q", got.AgentWeb, orig.AgentWeb)
+	}
+	if got.DirectThinking != orig.DirectThinking {
+		t.Errorf("DirectThinking = %q, want %q", got.DirectThinking, orig.DirectThinking)
+	}
+	if got.DirectThinkingBudgetTokens != orig.DirectThinkingBudgetTokens {
+		t.Errorf("DirectThinkingBudgetTokens = %d, want %d", got.DirectThinkingBudgetTokens, orig.DirectThinkingBudgetTokens)
 	}
 	if got.Cclean != orig.Cclean {
 		t.Errorf("Cclean = %+v, want %+v", got.Cclean, orig.Cclean)
@@ -270,6 +278,39 @@ func TestLoadWorkDirAndTimeoutFromYAML(t *testing.T) {
 	}
 	if got.Timeout != 45*time.Minute {
 		t.Errorf("Timeout = %s, want 45m", got.Timeout)
+	}
+}
+
+func TestLoadDirectThinkingFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("direct_thinking: enabled\ndirect_thinking_budget_tokens: 1024\n"), 0o644); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatalf("loading config: %v", err)
+	}
+	if got.DirectThinking != DirectThinkingEnabled {
+		t.Fatalf("DirectThinking = %q, want %q", got.DirectThinking, DirectThinkingEnabled)
+	}
+	if got.DirectThinkingBudgetTokens != 1024 {
+		t.Fatalf("DirectThinkingBudgetTokens = %d, want 1024", got.DirectThinkingBudgetTokens)
+	}
+}
+
+func TestLoadInvalidDirectThinkingFromYAML(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("direct_thinking: maybe\n"), 0o644); err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("expected invalid direct_thinking error")
+	}
+	if !strings.Contains(err.Error(), "direct_thinking") {
+		t.Fatalf("error %q missing direct_thinking", err)
 	}
 }
 

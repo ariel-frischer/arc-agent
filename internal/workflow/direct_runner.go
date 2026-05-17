@@ -40,28 +40,33 @@ var directJSONSchemaModels = map[string]struct{}{
 }
 
 type DirectRunnerOptions struct {
-	APIKey     string
-	Endpoint   string
-	Timeout    time.Duration
-	HTTPClient *http.Client
+	APIKey               string
+	Endpoint             string
+	Timeout              time.Duration
+	Thinking             string
+	ThinkingBudgetTokens int
+	HTTPClient           *http.Client
 }
 
 type DirectRunner struct {
-	apiKey   string
-	endpoint string
-	client   *http.Client
+	apiKey               string
+	endpoint             string
+	client               *http.Client
+	thinking             string
+	thinkingBudgetTokens int
 }
 
 type directChatRequest struct {
 	Model          string               `json:"model"`
 	Messages       []directMessage      `json:"messages"`
 	MaxTokens      int                  `json:"max_tokens"`
-	Thinking       directThinking       `json:"thinking"`
+	Thinking       *directThinking      `json:"thinking,omitempty"`
 	ResponseFormat directResponseFormat `json:"response_format"`
 }
 
 type directThinking struct {
-	Type string `json:"type"`
+	Type         string `json:"type"`
+	BudgetTokens int    `json:"budget_tokens,omitempty"`
 }
 
 type directMessage struct {
@@ -106,9 +111,22 @@ func NewDirectRunner(opts DirectRunnerOptions) DirectRunner {
 		client = &http.Client{Timeout: timeout}
 	}
 	return DirectRunner{
-		apiKey:   strings.TrimSpace(opts.APIKey),
-		endpoint: endpoint,
-		client:   client,
+		apiKey:               strings.TrimSpace(opts.APIKey),
+		endpoint:             endpoint,
+		client:               client,
+		thinking:             normalizeDirectThinking(opts.Thinking),
+		thinkingBudgetTokens: opts.ThinkingBudgetTokens,
+	}
+}
+
+func normalizeDirectThinking(value string) string {
+	switch strings.TrimSpace(value) {
+	case config.DirectThinkingEnabled:
+		return config.DirectThinkingEnabled
+	case config.DirectThinkingOmit:
+		return config.DirectThinkingOmit
+	default:
+		return config.DirectThinkingDisabled
 	}
 }
 
@@ -178,10 +196,11 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	if err != nil {
 		return err
 	}
+	thinking := directThinkingControl(r.thinking, r.thinkingBudgetTokens)
 	body, err := json.Marshal(directChatRequest{
 		Model:     model,
 		MaxTokens: defaultDirectMaxTokens,
-		Thinking:  directThinking{Type: "disabled"},
+		Thinking:  thinking,
 		Messages: []directMessage{
 			{Role: "system", Content: "You generate strict JSON for arc-agent system design artifacts. Return JSON only. Do not use Markdown or code fences."},
 			{Role: "user", Content: prompt},
@@ -195,13 +214,14 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 		return fmt.Errorf("encoding direct request: %w", err)
 	}
 	appendDirectRequestLog(opts.LogPath, directRequestLogEntry{
-		Endpoint:    r.endpoint,
-		Model:       model,
-		MaxTokens:   defaultDirectMaxTokens,
-		Thinking:    "disabled",
-		HTTPTimeout: r.client.Timeout,
-		RequestSize: len(body),
-		PromptSize:  len(prompt),
+		Endpoint:             r.endpoint,
+		Model:                model,
+		MaxTokens:            defaultDirectMaxTokens,
+		Thinking:             directThinkingLogValue(thinking),
+		ThinkingBudgetTokens: r.thinkingBudgetTokens,
+		HTTPTimeout:          r.client.Timeout,
+		RequestSize:          len(body),
+		PromptSize:           len(prompt),
 	})
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.endpoint, bytes.NewReader(body))
@@ -243,6 +263,28 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	return nil
 }
 
+func directThinkingControl(kind string, budgetTokens int) *directThinking {
+	switch normalizeDirectThinking(kind) {
+	case config.DirectThinkingOmit:
+		return nil
+	case config.DirectThinkingEnabled:
+		control := &directThinking{Type: config.DirectThinkingEnabled}
+		if budgetTokens > 0 {
+			control.BudgetTokens = budgetTokens
+		}
+		return control
+	default:
+		return &directThinking{Type: config.DirectThinkingDisabled}
+	}
+}
+
+func directThinkingLogValue(thinking *directThinking) string {
+	if thinking == nil {
+		return config.DirectThinkingOmit
+	}
+	return thinking.Type
+}
+
 func directTransportError(err error) error {
 	wrapped := fmt.Errorf("calling direct runner: %w", err)
 	if errors.Is(err, context.Canceled) {
@@ -256,13 +298,14 @@ func directTransportError(err error) error {
 }
 
 type directRequestLogEntry struct {
-	Endpoint    string
-	Model       string
-	MaxTokens   int
-	Thinking    string
-	HTTPTimeout time.Duration
-	RequestSize int
-	PromptSize  int
+	Endpoint             string
+	Model                string
+	MaxTokens            int
+	Thinking             string
+	ThinkingBudgetTokens int
+	HTTPTimeout          time.Duration
+	RequestSize          int
+	PromptSize           int
 }
 
 func appendDirectRequestLog(path string, entry directRequestLogEntry) {
@@ -276,6 +319,9 @@ func appendDirectRequestLog(path string, entry directRequestLogEntry) {
 	var b strings.Builder
 	b.WriteString("\n\ndirect request:\n")
 	fmt.Fprintf(&b, "endpoint: %s\nmodel: %s\nmax_tokens: %d\nthinking: %s\nhttp_timeout: %s\nrequest_bytes: %d\nprompt_bytes: %d\n", endpoint, entry.Model, entry.MaxTokens, entry.Thinking, entry.HTTPTimeout, entry.RequestSize, entry.PromptSize)
+	if entry.ThinkingBudgetTokens > 0 {
+		fmt.Fprintf(&b, "thinking_budget_tokens: %d\n", entry.ThinkingBudgetTokens)
+	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return

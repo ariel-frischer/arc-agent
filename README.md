@@ -183,6 +183,8 @@ max_retries: 4
 timeout: 30m
 deep_dives: false
 output_dir: designs
+direct_thinking: disabled
+direct_thinking_budget_tokens: 0
 agent_output: true
 agent_permissions: full
 agent_read_scope: all
@@ -197,7 +199,7 @@ excalidraw_theme: dark
 new_render_excalidraw: false
 ```
 
-CLI flags override config and environment values. Common environment overrides include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`, `ARC_AGENT_TIMEOUT`, `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and `ARC_AGENT_WEB`.
+CLI flags override config and environment values. Common environment overrides include `ARC_AGENT_AGENT`, `ARC_AGENT_COMMAND`, `ARC_AGENT_WORKDIR`, `ARC_AGENT_TIMEOUT`, `ARC_AGENT_DIRECT_THINKING`, `ARC_AGENT_DIRECT_THINKING_BUDGET_TOKENS`, `ARC_AGENT_PERMISSIONS`, `ARC_AGENT_READ_SCOPE`, `ARC_AGENT_WRITE_SCOPE`, `ARC_AGENT_CONTEXT_SCOPE`, `ARC_AGENT_BASH`, and `ARC_AGENT_WEB`.
 
 Direct mode reads the API key from saved config, `OPENCODE_GO_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENCODE_API_KEY`, or `.env`. If no key is found during a direct run, arc-agent prompts once and saves the pasted key to `secrets.yaml`.
 

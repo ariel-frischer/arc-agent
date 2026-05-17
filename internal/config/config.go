@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,20 +13,22 @@ import (
 )
 
 const (
-	EnvConfigPath        = "ARC_AGENT_CONFIG"
-	EnvAgent             = "ARC_AGENT_AGENT"
-	EnvAgentCommand      = "ARC_AGENT_COMMAND"
-	EnvWorkDir           = "ARC_AGENT_WORKDIR"
-	EnvTimeout           = "ARC_AGENT_TIMEOUT"
-	EnvAgentPermissions  = "ARC_AGENT_PERMISSIONS"
-	EnvAgentReadScope    = "ARC_AGENT_READ_SCOPE"
-	EnvAgentWriteScope   = "ARC_AGENT_WRITE_SCOPE"
-	EnvAgentContextScope = "ARC_AGENT_CONTEXT_SCOPE"
-	EnvAgentBash         = "ARC_AGENT_BASH"
-	EnvAgentWeb          = "ARC_AGENT_WEB"
-	EnvCcleanVerbose     = "ARC_AGENT_CCLEAN_VERBOSE"
-	EnvCcleanLineNums    = "ARC_AGENT_CCLEAN_LINE_NUMBERS"
-	EnvCcleanStyle       = "ARC_AGENT_CCLEAN_STYLE"
+	EnvConfigPath                 = "ARC_AGENT_CONFIG"
+	EnvAgent                      = "ARC_AGENT_AGENT"
+	EnvAgentCommand               = "ARC_AGENT_COMMAND"
+	EnvWorkDir                    = "ARC_AGENT_WORKDIR"
+	EnvTimeout                    = "ARC_AGENT_TIMEOUT"
+	EnvAgentPermissions           = "ARC_AGENT_PERMISSIONS"
+	EnvAgentReadScope             = "ARC_AGENT_READ_SCOPE"
+	EnvAgentWriteScope            = "ARC_AGENT_WRITE_SCOPE"
+	EnvAgentContextScope          = "ARC_AGENT_CONTEXT_SCOPE"
+	EnvAgentBash                  = "ARC_AGENT_BASH"
+	EnvAgentWeb                   = "ARC_AGENT_WEB"
+	EnvDirectThinking             = "ARC_AGENT_DIRECT_THINKING"
+	EnvDirectThinkingBudgetTokens = "ARC_AGENT_DIRECT_THINKING_BUDGET_TOKENS"
+	EnvCcleanVerbose              = "ARC_AGENT_CCLEAN_VERBOSE"
+	EnvCcleanLineNums             = "ARC_AGENT_CCLEAN_LINE_NUMBERS"
+	EnvCcleanStyle                = "ARC_AGENT_CCLEAN_STYLE"
 )
 
 const (
@@ -36,6 +39,9 @@ const (
 	CcleanStyleMinimal     = "minimal"
 	CcleanStylePlain       = "plain"
 	CcleanStyleRaw         = "raw"
+	DirectThinkingDisabled = "disabled"
+	DirectThinkingEnabled  = "enabled"
+	DirectThinkingOmit     = "omit"
 )
 
 type CodexOutputConfig struct {
@@ -87,33 +93,35 @@ func Path(override string) string {
 // Config holds user-level defaults for arc-agent.
 // All fields are optional — zero values mean "use CLI default".
 type Config struct {
-	Runner                  string            `yaml:"runner,omitempty"`
-	Agent                   string            `yaml:"agent,omitempty"`
-	AgentPreset             string            `yaml:"agent_preset,omitempty"`
-	AgentCommand            string            `yaml:"agent_command,omitempty"`
-	Model                   string            `yaml:"model,omitempty"`
-	RepairModel             string            `yaml:"repair_model,omitempty"`
-	MaxSteps                int               `yaml:"max_steps,omitempty"`
-	MaxRetries              int               `yaml:"max_retries,omitempty"`
-	WorkDir                 string            `yaml:"workdir,omitempty"`
-	Timeout                 time.Duration     `yaml:"-"`
-	DeepDives               bool              `yaml:"deep_dives,omitempty"`
-	OutputDir               string            `yaml:"output_dir,omitempty"`
-	NewRenderExcalidraw     bool              `yaml:"new_render_excalidraw,omitempty"`
-	AgentOutput             *bool             `yaml:"agent_output,omitempty"`
-	AgentPermissions        string            `yaml:"agent_permissions,omitempty"`
-	AgentReadScope          string            `yaml:"agent_read_scope,omitempty"`
-	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
-	AgentContextScope       string            `yaml:"agent_context_scope,omitempty"`
-	AgentBash               string            `yaml:"agent_bash,omitempty"`
-	AgentWeb                string            `yaml:"agent_web,omitempty"`
-	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
-	CodexOutput             CodexOutputConfig `yaml:"codex_output,omitempty"`
-	RenderFormats           []string          `yaml:"render_formats,omitempty"`
-	ExcalidrawTheme         string            `yaml:"excalidraw_theme,omitempty"`
-	ExcalidrawExporter      string            `yaml:"excalidraw_exporter,omitempty"`
-	ExcalidrawExportCommand string            `yaml:"excalidraw_export_command,omitempty"`
-	ExcalidrawExportScale   int               `yaml:"excalidraw_export_scale,omitempty"`
+	Runner                     string            `yaml:"runner,omitempty"`
+	Agent                      string            `yaml:"agent,omitempty"`
+	AgentPreset                string            `yaml:"agent_preset,omitempty"`
+	AgentCommand               string            `yaml:"agent_command,omitempty"`
+	Model                      string            `yaml:"model,omitempty"`
+	RepairModel                string            `yaml:"repair_model,omitempty"`
+	MaxSteps                   int               `yaml:"max_steps,omitempty"`
+	MaxRetries                 int               `yaml:"max_retries,omitempty"`
+	WorkDir                    string            `yaml:"workdir,omitempty"`
+	Timeout                    time.Duration     `yaml:"-"`
+	DeepDives                  bool              `yaml:"deep_dives,omitempty"`
+	OutputDir                  string            `yaml:"output_dir,omitempty"`
+	NewRenderExcalidraw        bool              `yaml:"new_render_excalidraw,omitempty"`
+	AgentOutput                *bool             `yaml:"agent_output,omitempty"`
+	AgentPermissions           string            `yaml:"agent_permissions,omitempty"`
+	AgentReadScope             string            `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope            string            `yaml:"agent_write_scope,omitempty"`
+	AgentContextScope          string            `yaml:"agent_context_scope,omitempty"`
+	AgentBash                  string            `yaml:"agent_bash,omitempty"`
+	AgentWeb                   string            `yaml:"agent_web,omitempty"`
+	DirectThinking             string            `yaml:"direct_thinking,omitempty"`
+	DirectThinkingBudgetTokens int               `yaml:"direct_thinking_budget_tokens,omitempty"`
+	Cclean                     CcleanConfig      `yaml:"cclean,omitempty"`
+	CodexOutput                CodexOutputConfig `yaml:"codex_output,omitempty"`
+	RenderFormats              []string          `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme            string            `yaml:"excalidraw_theme,omitempty"`
+	ExcalidrawExporter         string            `yaml:"excalidraw_exporter,omitempty"`
+	ExcalidrawExportCommand    string            `yaml:"excalidraw_export_command,omitempty"`
+	ExcalidrawExportScale      int               `yaml:"excalidraw_export_scale,omitempty"`
 }
 
 // Secrets holds user-level sensitive values for arc-agent.
@@ -124,63 +132,67 @@ type Secrets struct {
 }
 
 type configYAML struct {
-	Runner                  string            `yaml:"runner,omitempty"`
-	Agent                   string            `yaml:"agent,omitempty"`
-	AgentPreset             string            `yaml:"agent_preset,omitempty"`
-	AgentCommand            string            `yaml:"agent_command,omitempty"`
-	Model                   string            `yaml:"model,omitempty"`
-	RepairModel             string            `yaml:"repair_model,omitempty"`
-	MaxSteps                int               `yaml:"max_steps,omitempty"`
-	MaxRetries              int               `yaml:"max_retries,omitempty"`
-	WorkDir                 string            `yaml:"workdir,omitempty"`
-	Timeout                 string            `yaml:"timeout,omitempty"`
-	DeepDives               bool              `yaml:"deep_dives,omitempty"`
-	OutputDir               string            `yaml:"output_dir,omitempty"`
-	NewRenderExcalidraw     bool              `yaml:"new_render_excalidraw,omitempty"`
-	AgentOutput             *bool             `yaml:"agent_output,omitempty"`
-	AgentPermissions        string            `yaml:"agent_permissions,omitempty"`
-	AgentReadScope          string            `yaml:"agent_read_scope,omitempty"`
-	AgentWriteScope         string            `yaml:"agent_write_scope,omitempty"`
-	AgentContextScope       string            `yaml:"agent_context_scope,omitempty"`
-	AgentBash               string            `yaml:"agent_bash,omitempty"`
-	AgentWeb                string            `yaml:"agent_web,omitempty"`
-	Cclean                  CcleanConfig      `yaml:"cclean,omitempty"`
-	CodexOutput             CodexOutputConfig `yaml:"codex_output,omitempty"`
-	RenderFormats           []string          `yaml:"render_formats,omitempty"`
-	ExcalidrawTheme         string            `yaml:"excalidraw_theme,omitempty"`
-	ExcalidrawExporter      string            `yaml:"excalidraw_exporter,omitempty"`
-	ExcalidrawExportCommand string            `yaml:"excalidraw_export_command,omitempty"`
-	ExcalidrawExportScale   int               `yaml:"excalidraw_export_scale,omitempty"`
+	Runner                     string            `yaml:"runner,omitempty"`
+	Agent                      string            `yaml:"agent,omitempty"`
+	AgentPreset                string            `yaml:"agent_preset,omitempty"`
+	AgentCommand               string            `yaml:"agent_command,omitempty"`
+	Model                      string            `yaml:"model,omitempty"`
+	RepairModel                string            `yaml:"repair_model,omitempty"`
+	MaxSteps                   int               `yaml:"max_steps,omitempty"`
+	MaxRetries                 int               `yaml:"max_retries,omitempty"`
+	WorkDir                    string            `yaml:"workdir,omitempty"`
+	Timeout                    string            `yaml:"timeout,omitempty"`
+	DeepDives                  bool              `yaml:"deep_dives,omitempty"`
+	OutputDir                  string            `yaml:"output_dir,omitempty"`
+	NewRenderExcalidraw        bool              `yaml:"new_render_excalidraw,omitempty"`
+	AgentOutput                *bool             `yaml:"agent_output,omitempty"`
+	AgentPermissions           string            `yaml:"agent_permissions,omitempty"`
+	AgentReadScope             string            `yaml:"agent_read_scope,omitempty"`
+	AgentWriteScope            string            `yaml:"agent_write_scope,omitempty"`
+	AgentContextScope          string            `yaml:"agent_context_scope,omitempty"`
+	AgentBash                  string            `yaml:"agent_bash,omitempty"`
+	AgentWeb                   string            `yaml:"agent_web,omitempty"`
+	DirectThinking             string            `yaml:"direct_thinking,omitempty"`
+	DirectThinkingBudgetTokens int               `yaml:"direct_thinking_budget_tokens,omitempty"`
+	Cclean                     CcleanConfig      `yaml:"cclean,omitempty"`
+	CodexOutput                CodexOutputConfig `yaml:"codex_output,omitempty"`
+	RenderFormats              []string          `yaml:"render_formats,omitempty"`
+	ExcalidrawTheme            string            `yaml:"excalidraw_theme,omitempty"`
+	ExcalidrawExporter         string            `yaml:"excalidraw_exporter,omitempty"`
+	ExcalidrawExportCommand    string            `yaml:"excalidraw_export_command,omitempty"`
+	ExcalidrawExportScale      int               `yaml:"excalidraw_export_scale,omitempty"`
 }
 
 func (c Config) MarshalYAML() (interface{}, error) {
 	out := configYAML{
-		Runner:                  c.Runner,
-		Agent:                   c.Agent,
-		AgentPreset:             c.AgentPreset,
-		AgentCommand:            c.AgentCommand,
-		Model:                   c.Model,
-		RepairModel:             c.RepairModel,
-		MaxSteps:                c.MaxSteps,
-		MaxRetries:              c.MaxRetries,
-		WorkDir:                 c.WorkDir,
-		DeepDives:               c.DeepDives,
-		OutputDir:               c.OutputDir,
-		NewRenderExcalidraw:     c.NewRenderExcalidraw,
-		AgentOutput:             c.AgentOutput,
-		AgentPermissions:        c.AgentPermissions,
-		AgentReadScope:          c.AgentReadScope,
-		AgentWriteScope:         c.AgentWriteScope,
-		AgentContextScope:       c.AgentContextScope,
-		AgentBash:               c.AgentBash,
-		AgentWeb:                c.AgentWeb,
-		Cclean:                  c.Cclean,
-		CodexOutput:             c.CodexOutput,
-		RenderFormats:           c.RenderFormats,
-		ExcalidrawTheme:         c.ExcalidrawTheme,
-		ExcalidrawExporter:      c.ExcalidrawExporter,
-		ExcalidrawExportCommand: c.ExcalidrawExportCommand,
-		ExcalidrawExportScale:   c.ExcalidrawExportScale,
+		Runner:                     c.Runner,
+		Agent:                      c.Agent,
+		AgentPreset:                c.AgentPreset,
+		AgentCommand:               c.AgentCommand,
+		Model:                      c.Model,
+		RepairModel:                c.RepairModel,
+		MaxSteps:                   c.MaxSteps,
+		MaxRetries:                 c.MaxRetries,
+		WorkDir:                    c.WorkDir,
+		DeepDives:                  c.DeepDives,
+		OutputDir:                  c.OutputDir,
+		NewRenderExcalidraw:        c.NewRenderExcalidraw,
+		AgentOutput:                c.AgentOutput,
+		AgentPermissions:           c.AgentPermissions,
+		AgentReadScope:             c.AgentReadScope,
+		AgentWriteScope:            c.AgentWriteScope,
+		AgentContextScope:          c.AgentContextScope,
+		AgentBash:                  c.AgentBash,
+		AgentWeb:                   c.AgentWeb,
+		DirectThinking:             c.DirectThinking,
+		DirectThinkingBudgetTokens: c.DirectThinkingBudgetTokens,
+		Cclean:                     c.Cclean,
+		CodexOutput:                c.CodexOutput,
+		RenderFormats:              c.RenderFormats,
+		ExcalidrawTheme:            c.ExcalidrawTheme,
+		ExcalidrawExporter:         c.ExcalidrawExporter,
+		ExcalidrawExportCommand:    c.ExcalidrawExportCommand,
+		ExcalidrawExportScale:      c.ExcalidrawExportScale,
 	}
 	if c.Timeout > 0 {
 		out.Timeout = c.Timeout.String()
@@ -213,6 +225,8 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 	c.AgentContextScope = raw.AgentContextScope
 	c.AgentBash = raw.AgentBash
 	c.AgentWeb = raw.AgentWeb
+	c.DirectThinking = raw.DirectThinking
+	c.DirectThinkingBudgetTokens = raw.DirectThinkingBudgetTokens
 	c.Cclean = raw.Cclean
 	c.CodexOutput = raw.CodexOutput
 	c.RenderFormats = raw.RenderFormats
@@ -231,6 +245,9 @@ func (c *Config) UnmarshalYAML(value *yaml.Node) error {
 		return err
 	}
 	if err := validateCclean(c.Cclean); err != nil {
+		return err
+	}
+	if err := validateDirectThinking(c.DirectThinking, c.DirectThinkingBudgetTokens); err != nil {
 		return err
 	}
 	return nil
@@ -255,6 +272,18 @@ func validateCclean(cfg CcleanConfig) error {
 	default:
 		return fmt.Errorf("cclean.style must be one of: default, compact, minimal, plain, raw")
 	}
+}
+
+func validateDirectThinking(thinking string, budgetTokens int) error {
+	switch strings.TrimSpace(thinking) {
+	case "", DirectThinkingDisabled, DirectThinkingEnabled, DirectThinkingOmit:
+	default:
+		return fmt.Errorf("direct_thinking must be one of: disabled, enabled, omit")
+	}
+	if budgetTokens < 0 {
+		return fmt.Errorf("direct_thinking_budget_tokens must be >= 0")
+	}
+	return nil
 }
 
 // Load reads config from path. Returns empty config (no error) if file is missing.
@@ -378,6 +407,16 @@ func applyEnv(cfg *Config) error {
 	if value := strings.TrimSpace(os.Getenv(EnvAgentWeb)); value != "" {
 		cfg.AgentWeb = value
 	}
+	if value := strings.TrimSpace(os.Getenv(EnvDirectThinking)); value != "" {
+		cfg.DirectThinking = value
+	}
+	if value := strings.TrimSpace(os.Getenv(EnvDirectThinkingBudgetTokens)); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil {
+			return fmt.Errorf("parsing %s: %w", EnvDirectThinkingBudgetTokens, err)
+		}
+		cfg.DirectThinkingBudgetTokens = parsed
+	}
 	if value := strings.TrimSpace(os.Getenv(EnvCcleanVerbose)); value != "" {
 		cfg.Cclean.Verbose = parseEnvBool(value)
 	}
@@ -386,6 +425,9 @@ func applyEnv(cfg *Config) error {
 	}
 	if value := strings.TrimSpace(os.Getenv(EnvCcleanStyle)); value != "" {
 		cfg.Cclean.Style = value
+	}
+	if err := validateDirectThinking(cfg.DirectThinking, cfg.DirectThinkingBudgetTokens); err != nil {
+		return err
 	}
 	return nil
 }

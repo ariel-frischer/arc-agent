@@ -135,6 +135,12 @@ output_dir: designs
 # Render diagram.excalidraw and diagram.excalidraw.png after arc-agent new completes.
 new_render_excalidraw: false
 
+# Direct OpenCode Go thinking control. Supported: disabled, enabled, omit.
+direct_thinking: disabled
+
+# Optional Kimi thinking budget when direct_thinking is enabled. OpenCode Go requires at least 1024.
+direct_thinking_budget_tokens: 0
+
 # Stream provider stdout/stderr while workflow stages run. Set false for quiet runs.
 agent_output: true
 
@@ -247,6 +253,8 @@ var configKeySpecs = []configKeySpec{
 	{Key: "deep_dives", Type: configTypeBool, Description: "Enable optional deep-dives stage"},
 	{Key: "output_dir", Type: configTypeString, Description: "Base directory for generated workspaces"},
 	{Key: "new_render_excalidraw", Type: configTypeBool, Description: "Render Excalidraw output after new"},
+	{Key: "direct_thinking", Type: configTypeString, Description: "Direct OpenCode Go thinking control", Validate: oneOf(config.DirectThinkingDisabled, config.DirectThinkingEnabled, config.DirectThinkingOmit)},
+	{Key: "direct_thinking_budget_tokens", Type: configTypeInt, Description: "Direct OpenCode Go thinking budget tokens"},
 	{Key: "agent_output", Type: configTypeBool, Description: "Stream provider output"},
 	{Key: "agent_permissions", Type: configTypeString, Description: "Agent permission profile"},
 	{Key: "agent_read_scope", Type: configTypeString, Description: "Agent read scope"},

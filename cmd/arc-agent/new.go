@@ -213,7 +213,12 @@ func runNew(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{APIKey: apiKey, Timeout: timeout})
+		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{
+			APIKey:               apiKey,
+			Timeout:              timeout,
+			Thinking:             cfg.DirectThinking,
+			ThinkingBudgetTokens: cfg.DirectThinkingBudgetTokens,
+		})
 	}
 	return workflow.Run(ctx, plan, runOptions)
 }

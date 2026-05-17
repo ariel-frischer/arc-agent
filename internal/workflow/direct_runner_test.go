@@ -110,6 +110,84 @@ func TestDirectRunnerUsesConfiguredTimeout(t *testing.T) {
 	}
 }
 
+func TestDirectRunnerCanOmitThinkingControl(t *testing.T) {
+	dir := t.TempDir()
+	var rawRequest map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&rawRequest); err != nil {
+			t.Fatalf("decoding request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"1.0\",\"problem\":\"Design chat\",\"functional_requirements\":[{\"id\":\"FR-001\",\"description\":\"Users can send messages\"}],\"non_functional_requirements\":[{\"id\":\"NFR-001\",\"category\":\"latency\",\"description\":\"Messages should arrive quickly\",\"measurable_target\":\"p95 under 200ms\"}],\"cap_choice\":{\"choice\":\"AP\",\"rationale\":\"Availability matters for chat delivery\"},\"latency_targets\":[{\"operation\":\"send message\",\"target\":\"p95 under 200ms\"}],\"throughput\":\"10000 messages per second\",\"scalability\":\"Scale chat services horizontally by room partition\",\"durability\":\"Persist accepted messages before fanout\",\"out_of_scope\":[\"payments\"],\"assumptions\":[\"authenticated users\"]}"
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL,
+		Thinking: "omit",
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err != nil {
+		t.Fatalf("running direct stage: %v", err)
+	}
+	if _, ok := rawRequest["thinking"]; ok {
+		t.Fatalf("thinking should be omitted: %#v", rawRequest["thinking"])
+	}
+}
+
+func TestDirectRunnerCanEnableThinkingBudget(t *testing.T) {
+	dir := t.TempDir()
+	var rawRequest map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&rawRequest); err != nil {
+			t.Fatalf("decoding request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"1.0\",\"problem\":\"Design chat\",\"functional_requirements\":[{\"id\":\"FR-001\",\"description\":\"Users can send messages\"}],\"non_functional_requirements\":[{\"id\":\"NFR-001\",\"category\":\"latency\",\"description\":\"Messages should arrive quickly\",\"measurable_target\":\"p95 under 200ms\"}],\"cap_choice\":{\"choice\":\"AP\",\"rationale\":\"Availability matters for chat delivery\"},\"latency_targets\":[{\"operation\":\"send message\",\"target\":\"p95 under 200ms\"}],\"throughput\":\"10000 messages per second\",\"scalability\":\"Scale chat services horizontally by room partition\",\"durability\":\"Persist accepted messages before fanout\",\"out_of_scope\":[\"payments\"],\"assumptions\":[\"authenticated users\"]}"
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:               "test-key",
+		Endpoint:             server.URL,
+		Thinking:             "enabled",
+		ThinkingBudgetTokens: 1024,
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err != nil {
+		t.Fatalf("running direct stage: %v", err)
+	}
+	thinking, ok := rawRequest["thinking"].(map[string]any)
+	if !ok {
+		t.Fatalf("thinking = %#v, want object", rawRequest["thinking"])
+	}
+	if thinking["type"] != "enabled" {
+		t.Fatalf("thinking.type = %#v, want enabled", thinking["type"])
+	}
+	if thinking["budget_tokens"] != float64(1024) {
+		t.Fatalf("thinking.budget_tokens = %#v, want 1024", thinking["budget_tokens"])
+	}
+}
+
 func TestDirectRunnerNormalizesProviderPrefixedModelForAPI(t *testing.T) {
 	dir := t.TempDir()
 	var request directChatRequest
