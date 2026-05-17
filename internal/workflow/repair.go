@@ -68,7 +68,7 @@ latency_targets items use operation and target.`
 
 func entitiesContract() string {
 	return `Generate 02-entities.yaml with schema_version and entities.
-Include 3-6 entities.
+Include 2-8 entities.
 Include User unless explicitly out of scope.
 Each entity must use name, description, id_field, and fields.
 Each field must use name, type, and description.

@@ -24,13 +24,12 @@ import (
 )
 
 const (
-	DirectRunnerName         = "direct"
-	DefaultDirectModel       = "opencode-go/kimi-k2.6"
-	DefaultDirectMaxRetries  = 4
-	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
-	defaultDirectMaxTokens   = 12000
-	defaultDirectTemperature = 0
-	defaultDirectTimeout     = 10 * time.Minute
+	DirectRunnerName        = "direct"
+	DefaultDirectModel      = "opencode-go/kimi-k2.6"
+	DefaultDirectMaxRetries = 4
+	defaultDirectEndpoint   = "https://opencode.ai/zen/go/v1/chat/completions"
+	defaultDirectMaxTokens  = 12000
+	defaultDirectTimeout    = 10 * time.Minute
 )
 
 var ErrDirectAPIKeyMissing = errors.New("direct runner API key missing")
@@ -56,9 +55,13 @@ type DirectRunner struct {
 type directChatRequest struct {
 	Model          string               `json:"model"`
 	Messages       []directMessage      `json:"messages"`
-	Temperature    float64              `json:"temperature"`
 	MaxTokens      int                  `json:"max_tokens"`
+	Thinking       directThinking       `json:"thinking"`
 	ResponseFormat directResponseFormat `json:"response_format"`
+}
+
+type directThinking struct {
+	Type string `json:"type"`
 }
 
 type directMessage struct {
@@ -176,9 +179,9 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 		return err
 	}
 	body, err := json.Marshal(directChatRequest{
-		Model:       model,
-		Temperature: defaultDirectTemperature,
-		MaxTokens:   defaultDirectMaxTokens,
+		Model:     model,
+		MaxTokens: defaultDirectMaxTokens,
+		Thinking:  directThinking{Type: "disabled"},
 		Messages: []directMessage{
 			{Role: "system", Content: "You generate strict JSON for arc-agent system design artifacts. Return JSON only. Do not use Markdown or code fences."},
 			{Role: "user", Content: prompt},
@@ -195,7 +198,7 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 		Endpoint:    r.endpoint,
 		Model:       model,
 		MaxTokens:   defaultDirectMaxTokens,
-		Temperature: defaultDirectTemperature,
+		Thinking:    "disabled",
 		HTTPTimeout: r.client.Timeout,
 		RequestSize: len(body),
 		PromptSize:  len(prompt),
@@ -256,7 +259,7 @@ type directRequestLogEntry struct {
 	Endpoint    string
 	Model       string
 	MaxTokens   int
-	Temperature float64
+	Thinking    string
 	HTTPTimeout time.Duration
 	RequestSize int
 	PromptSize  int
@@ -272,7 +275,7 @@ func appendDirectRequestLog(path string, entry directRequestLogEntry) {
 	}
 	var b strings.Builder
 	b.WriteString("\n\ndirect request:\n")
-	fmt.Fprintf(&b, "endpoint: %s\nmodel: %s\nmax_tokens: %d\ntemperature: %.2f\nhttp_timeout: %s\nrequest_bytes: %d\nprompt_bytes: %d\n", endpoint, entry.Model, entry.MaxTokens, entry.Temperature, entry.HTTPTimeout, entry.RequestSize, entry.PromptSize)
+	fmt.Fprintf(&b, "endpoint: %s\nmodel: %s\nmax_tokens: %d\nthinking: %s\nhttp_timeout: %s\nrequest_bytes: %d\nprompt_bytes: %d\n", endpoint, entry.Model, entry.MaxTokens, entry.Thinking, entry.HTTPTimeout, entry.RequestSize, entry.PromptSize)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	dir := t.TempDir()
 	var request directChatRequest
+	var rawRequest map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/chat/completions" {
 			t.Fatalf("request path = %q, want /v1/chat/completions", r.URL.Path)
@@ -29,8 +31,15 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
 			t.Fatalf("authorization header = %q", got)
 		}
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("reading request: %v", err)
+		}
+		if err := json.Unmarshal(data, &request); err != nil {
 			t.Fatalf("decoding request: %v", err)
+		}
+		if err := json.Unmarshal(data, &rawRequest); err != nil {
+			t.Fatalf("decoding raw request: %v", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{
@@ -61,6 +70,16 @@ func TestDirectRunnerWritesValidatedYAMLFromStructuredJSON(t *testing.T) {
 	}
 	if request.MaxTokens != defaultDirectMaxTokens {
 		t.Fatalf("max tokens = %d, want %d", request.MaxTokens, defaultDirectMaxTokens)
+	}
+	if _, ok := rawRequest["temperature"]; ok {
+		t.Fatal("direct Kimi request should omit temperature")
+	}
+	thinking, ok := rawRequest["thinking"].(map[string]any)
+	if !ok {
+		t.Fatalf("thinking = %#v, want object", rawRequest["thinking"])
+	}
+	if thinking["type"] != "disabled" {
+		t.Fatalf("thinking.type = %#v, want disabled", thinking["type"])
 	}
 	if request.ResponseFormat.Type != "json_schema" || request.ResponseFormat.JSONSchema.Name != "requirements" {
 		t.Fatalf("unexpected response format: %+v", request.ResponseFormat)
@@ -347,7 +366,7 @@ func TestAppendDirectRequestLogWritesMetadata(t *testing.T) {
 		Endpoint:    "https://opencode.ai/zen/go/v1/chat/completions?secret=nope",
 		Model:       "kimi-k2.6",
 		MaxTokens:   12000,
-		Temperature: 0,
+		Thinking:    "disabled",
 		HTTPTimeout: 5 * time.Minute,
 		RequestSize: 42,
 		PromptSize:  21,
@@ -356,6 +375,7 @@ func TestAppendDirectRequestLogWritesMetadata(t *testing.T) {
 	assertWorkflowFileContains(t, path, "direct request:")
 	assertWorkflowFileContains(t, path, "endpoint: https://opencode.ai/zen/go/v1/chat/completions")
 	assertWorkflowFileContains(t, path, "model: kimi-k2.6")
+	assertWorkflowFileContains(t, path, "thinking: disabled")
 	assertWorkflowFileContains(t, path, "http_timeout: 5m0s")
 	assertWorkflowFileContains(t, path, "request_bytes: 42")
 }

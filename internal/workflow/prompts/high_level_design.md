@@ -39,6 +39,18 @@ Quality bar:
 - Describe request flows with state changes and failure-sensitive handoffs,
   especially cache fallback, queue handoff, reservation/hold creation,
   direct-to-storage upload, or index update paths.
+- For requirements involving concurrency, collaboration, dispatch, matching,
+  ordering, financial correctness, auditability, or cache consistency, name the
+  specific correctness mechanism. Do not leave vague alternatives such as
+  "atomic update", "eventual consistency", or "sync with a queue" without
+  saying what is ordered, committed, retried, reconciled, or allowed to be
+  stale. Prefer "a per-resource sequencer assigns monotonically increasing
+  versions and clients resume from the last acknowledged version" over
+  "updates are synchronized".
+- For every asynchronous handoff after a user-visible write, state whether the
+  handoff is inside the same transaction, implemented with an outbox, or allowed
+  to fail and be reconciled later. Prefer "the write commits an outbox row that
+  a worker retries idempotently" over "the service publishes an event".
 - Key decisions should be defendable in an interview: include why this design
   chooses availability/consistency, sync/async, cache/source-of-truth, or
   transactional/eventual behavior.
@@ -65,7 +77,11 @@ Produce YAML matching the high-level design contract:
 - `key_decisions` must be a list of objects with `decision`, `rationale`, and
   `tradeoffs`. `tradeoffs` is a list of strings.
 - Before finishing, verify that every functional requirement has one
-  `solution_progression` item and no extra top-level keys are present.
+  `solution_progression` item, no extra top-level keys are present, and the
+  design answers: source of truth; what can be stale and for how long; which
+  operations must be linearizable or ordered; what happens if a queue, cache, or
+  stream fails after a write; and which idempotency or retry key prevents
+  duplicate effects.
 
 Minimal shape example:
 

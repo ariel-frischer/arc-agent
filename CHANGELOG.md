@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Codex-selected new workflows now stay on the agent runner with Codex defaults instead of falling into OpenCode Go direct/Kimi settings or configured OpenCode commands.
+- Kimi direct requests now omit temperature, disable thinking explicitly, and keep max_tokens as the compatible output limit based on OpenCode Go smoke results.
+
+### Changed
+
+- Tighten system design prompts to encourage explicit correctness mechanisms, async handoff boundaries, protocol semantics, and flexible entity counts.
+
 ## [0.1.4] - 2026-05-16
 
 ### Fixed

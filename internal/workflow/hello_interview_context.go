@@ -6,7 +6,7 @@ const helloInterviewPromptContext = `Hello Interview system design rubric:
 - Functional requirements should be 3-5 user-visible capabilities phrased as what users can do.
 - Non-functional requirements must include availability vs consistency, numeric latency targets, throughput, durability, and scalability.
 - Explicitly state out-of-scope items and assumptions instead of silently designing everything.
-- Core entities should be 3-6 domain nouns with relevant fields only. Include User unless explicitly out of scope.
+- Core entities should be 2-8 domain nouns with relevant fields only. Include User unless explicitly out of scope.
 - APIs should expose public REST/gRPC/GraphQL interfaces grouped by functional requirement. Do not include internal service-to-service calls.
 - High-level design should progress from Bad to Good to Great for each functional requirement.
 - Bad is the naive design that works but has clear scale, latency, consistency, or reliability problems.
@@ -24,6 +24,7 @@ Reference solution shapes to imitate:
 Reasoning standard:
 - Tie every major component to a functional requirement or non-functional requirement.
 - Prefer simple designs first, then justify added complexity with a concrete bottleneck.
+- Resolve hard correctness choices instead of naming vague alternatives: state what is ordered, committed, retried, reconciled, or allowed to be stale.
 - Preserve the interview narrative: show why the naive option fails, why the reasonable option is acceptable, and what the production-grade option buys.`
 
 const promptOperatingRules = `Prompt operating rules:

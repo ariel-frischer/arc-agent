@@ -35,6 +35,12 @@ Quality bar:
 - Use cursor pagination for list/read-history endpoints.
 - For long-running work, return `202` with an async status URL instead of
   pretending the operation finishes synchronously.
+- When an endpoint uses a `Response` type for configuration, streaming,
+  collaboration, matching, tracking, search, or other protocol-heavy behavior,
+  put the essential semantics in the endpoint description: version, cursor,
+  ETag, idempotency key, ordering key, state token, or freshness bound where
+  relevant. Prefer "returns a versioned response with an ETag and 304 support"
+  over "returns the latest state".
 - Avoid internal service-to-service APIs, worker queue payloads, database
   schemas, and nested request/response body specs.
 - Success means every endpoint group maps to a known functional requirement and

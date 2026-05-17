@@ -65,7 +65,7 @@ func stageReferenceEmphasis(stage StageName) string {
 	case StageRequirements:
 		return "Stage emphasis: infer workload shape, consistency boundary, numeric latency/throughput targets, durability target, assumptions, and explicit out-of-scope items."
 	case StageEntities:
-		return "Stage emphasis: choose 3-6 core domain nouns that later APIs exchange; avoid infrastructure tables and premature database modeling."
+		return "Stage emphasis: choose 2-8 core domain nouns that later APIs exchange; avoid infrastructure tables and premature database modeling."
 	case StageAPI:
 		return "Stage emphasis: map public endpoints one-by-one to functional requirements; use cursor pagination and 202/status URLs when patterns imply lists or long-running work."
 	case StageHighLevelDesign:

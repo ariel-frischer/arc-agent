@@ -28,7 +28,8 @@ Quality bar:
   around; avoid modeling services, queues, caches, indexes, or infrastructure as
   entities.
 - Keep entities broad enough for interview setup. Include only fields needed to
-  explain ownership, identity, relationships, state, and later API responses.
+  explain ownership, identity, relationships, state, versioning, correctness,
+  and later API responses.
 - Prefer a stable `User` entity unless the requirements explicitly make users
   irrelevant or external.
 - Use consistent ID naming and foreign-key style so later API and design stages
@@ -41,7 +42,8 @@ Quality bar:
 
 Produce YAML matching the entities contract:
 - `schema_version`
-- 3-6 `entities`
+- 2-8 `entities`; prefer fewer, but include domain concepts needed to explain
+  ownership, scope, versioning, lifecycle, or correctness.
 - include `User` unless explicitly out of scope
 - each entity has `name`, `description`, `id_field`, and focused `fields`
 - `fields` must be a list of objects with `name`, `type`, and `description`.

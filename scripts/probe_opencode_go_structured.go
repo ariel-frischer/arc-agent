@@ -5,6 +5,7 @@
 //
 //	OPENCODE_GO_API_KEY=... go run ./scripts/probe_opencode_go_structured.go
 //	go run ./scripts/probe_opencode_go_structured.go -models deepseek-v4-pro,kimi-k2.6 -out /tmp/probe.jsonl
+//	go run ./scripts/probe_opencode_go_structured.go -models kimi-k2.6 -kimi-controls -out /tmp/kimi-controls.jsonl
 //	go run ./scripts/probe_opencode_go_structured.go -print-request
 //
 // The script loads .env by default. It also checks OPENCODE_ZEN_API_KEY and
@@ -32,8 +33,9 @@ const (
 )
 
 type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role             string `json:"role"`
+	Content          string `json:"content"`
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 }
 
 type chatRequest struct {
@@ -48,7 +50,8 @@ type chatResponse struct {
 	ID      string `json:"id"`
 	Model   string `json:"model"`
 	Choices []struct {
-		Message message `json:"message"`
+		Message      message `json:"message"`
+		FinishReason string  `json:"finish_reason,omitempty"`
 	} `json:"choices"`
 	Usage json.RawMessage `json:"usage,omitempty"`
 	Error *struct {
@@ -127,6 +130,7 @@ type latencyTarget struct {
 }
 
 type probeResult struct {
+	Variant        string          `json:"variant,omitempty"`
 	Model          string          `json:"model"`
 	Endpoint       string          `json:"endpoint"`
 	StartedAt      time.Time       `json:"started_at"`
@@ -134,12 +138,19 @@ type probeResult struct {
 	HTTPStatus     int             `json:"http_status"`
 	RequestError   string          `json:"request_error,omitempty"`
 	APIError       string          `json:"api_error,omitempty"`
+	FinishReason   string          `json:"finish_reason,omitempty"`
+	HasReasoning   bool            `json:"has_reasoning,omitempty"`
 	AcceptedSchema bool            `json:"accepted_schema"`
 	ParseOK        bool            `json:"parse_ok"`
 	ShapeOK        bool            `json:"shape_ok"`
 	ShapeErrors    []string        `json:"shape_errors,omitempty"`
 	ContentPreview string          `json:"content_preview,omitempty"`
 	Usage          json.RawMessage `json:"usage,omitempty"`
+}
+
+type chatControlVariant struct {
+	Name string
+	Body interface{}
 }
 
 func main() {
@@ -149,6 +160,8 @@ func main() {
 	timeout := flag.Duration("timeout", 90*time.Second, "per-model request timeout")
 	noSchema := flag.Bool("no-schema", false, "omit response_format json_schema and rely on prompt-only JSON")
 	printRequest := flag.Bool("print-request", false, "print one sample request body and exit without calling the API")
+	kimiControls := flag.Bool("kimi-controls", false, "run Kimi chat/completions request-control variants")
+	variants := flag.String("variants", "", "comma-separated Kimi control variants to run with -kimi-controls")
 	flag.Parse()
 
 	if err := loadDotEnv(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -183,12 +196,64 @@ func main() {
 
 	client := &http.Client{}
 	for _, model := range splitCSV(*models) {
+		if *kimiControls {
+			for _, variant := range filterChatControlVariants(newKimiControlVariants(model, !*noSchema), *variants) {
+				result := runChatProbe(client, apiKey, endpointForModel(*endpoint, model), model, variant, *timeout, !*noSchema)
+				printSummary(result)
+				if err := writeJSONL(out, result); err != nil {
+					fatalf("write output: %v", err)
+				}
+			}
+			continue
+		}
 		result := runProbe(client, apiKey, *endpoint, model, *timeout, !*noSchema)
 		printSummary(result)
 		if err := writeJSONL(out, result); err != nil {
 			fatalf("write output: %v", err)
 		}
 	}
+}
+
+func runChatProbe(
+	client *http.Client,
+	apiKey string,
+	endpoint string,
+	model string,
+	variant chatControlVariant,
+	timeout time.Duration,
+	useSchema bool,
+) probeResult {
+	started := time.Now()
+	result := probeResult{
+		Variant:   variant.Name,
+		Model:     model,
+		Endpoint:  endpoint,
+		StartedAt: started.UTC(),
+	}
+
+	content, status, usage, finishReason, hasReasoning, apiErr, reqErr := postChat(client, apiKey, endpoint, variant.Body, timeout)
+	result.DurationMS = time.Since(started).Milliseconds()
+	result.HTTPStatus = status
+	result.Usage = usage
+	result.FinishReason = finishReason
+	result.HasReasoning = hasReasoning
+	result.RequestError = errorString(reqErr)
+	result.APIError = apiErr
+	result.AcceptedSchema = useSchema && status >= 200 && status < 300 && apiErr == "" && reqErr == nil
+	result.ContentPreview = truncate(singleLine(content), 500)
+
+	if reqErr != nil || apiErr != "" {
+		return result
+	}
+	artifact, parseErr := parseProbe(content)
+	if parseErr != nil {
+		result.ShapeErrors = []string{parseErr.Error()}
+		return result
+	}
+	result.ParseOK = true
+	result.ShapeErrors = validateProbe(artifact)
+	result.ShapeOK = len(result.ShapeErrors) == 0
+	return result
 }
 
 func runProbe(client *http.Client, apiKey, endpoint, model string, timeout time.Duration, useSchema bool) probeResult {
@@ -208,7 +273,11 @@ func runProbe(client *http.Client, apiKey, endpoint, model string, timeout time.
 	if isMessagesModel(model, resolvedEndpoint) {
 		content, status, usage, apiErr, reqErr = postMessages(client, apiKey, resolvedEndpoint, newMessagesRequest(model, useSchema), timeout)
 	} else {
-		content, status, usage, apiErr, reqErr = postChat(client, apiKey, resolvedEndpoint, newChatRequest(model, useSchema), timeout)
+		var finishReason string
+		var hasReasoning bool
+		content, status, usage, finishReason, hasReasoning, apiErr, reqErr = postChat(client, apiKey, resolvedEndpoint, newChatRequest(model, useSchema), timeout)
+		result.FinishReason = finishReason
+		result.HasReasoning = hasReasoning
 	}
 
 	result.DurationMS = time.Since(started).Milliseconds()
@@ -256,6 +325,65 @@ func newChatRequest(model string, useSchema bool) chatRequest {
 	return body
 }
 
+func newKimiControlVariants(model string, useSchema bool) []chatControlVariant {
+	base := map[string]interface{}{
+		"model": model,
+		"messages": []message{
+			{
+				Role:    "system",
+				Content: "You generate strict JSON for CLI workflow artifacts. Return JSON only. No Markdown. No code fences.",
+			},
+			{
+				Role:    "user",
+				Content: probePrompt(),
+			},
+		},
+	}
+	if useSchema {
+		base["response_format"] = responseFormat()
+	}
+
+	return []chatControlVariant{
+		{Name: "current", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200})},
+		{Name: "omit_temperature", Body: withChatControls(base, map[string]interface{}{"max_tokens": 2200})},
+		{Name: "thinking_disabled", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200, "thinking": map[string]interface{}{"type": "disabled"}})},
+		{Name: "thinking_enabled", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200, "thinking": map[string]interface{}{"type": "enabled"}})},
+		{Name: "max_completion_tokens_only", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_completion_tokens": 2200})},
+		{Name: "max_tokens_and_max_completion_tokens", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200, "max_completion_tokens": 2200})},
+		{Name: "thinking_budget_tokens", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200, "thinking": map[string]interface{}{"type": "enabled", "budget_tokens": 256}})},
+		{Name: "thinking_budget_tokens_1024", Body: withChatControls(base, map[string]interface{}{"temperature": 0, "max_tokens": 2200, "thinking": map[string]interface{}{"type": "enabled", "budget_tokens": 1024}})},
+	}
+}
+
+func withChatControls(base map[string]interface{}, controls map[string]interface{}) map[string]interface{} {
+	body := make(map[string]interface{}, len(base)+len(controls))
+	for key, value := range base {
+		body[key] = value
+	}
+	for key, value := range controls {
+		body[key] = value
+	}
+	return body
+}
+
+func filterChatControlVariants(variants []chatControlVariant, names string) []chatControlVariant {
+	wanted := map[string]struct{}{}
+	for _, name := range splitCSV(names) {
+		wanted[name] = struct{}{}
+	}
+	if len(wanted) == 0 {
+		return variants
+	}
+
+	filtered := make([]chatControlVariant, 0, len(wanted))
+	for _, variant := range variants {
+		if _, ok := wanted[variant.Name]; ok {
+			filtered = append(filtered, variant)
+		}
+	}
+	return filtered
+}
+
 func newMessagesRequest(model string, useSchema bool) messagesRequest {
 	body := messagesRequest{
 		Model:     model,
@@ -288,12 +416,12 @@ func postChat(
 	client *http.Client,
 	apiKey string,
 	endpoint string,
-	body chatRequest,
+	body interface{},
 	timeout time.Duration,
-) (string, int, json.RawMessage, string, error) {
+) (string, int, json.RawMessage, string, bool, string, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
-		return "", 0, nil, "", err
+		return "", 0, nil, "", false, "", err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -301,14 +429,14 @@ func postChat(
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
 	if err != nil {
-		return "", 0, nil, "", err
+		return "", 0, nil, "", false, "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", 0, nil, "", err
+		return "", 0, nil, "", false, "", err
 	}
 	defer func() {
 		_ = resp.Body.Close()
@@ -316,23 +444,25 @@ func postChat(
 
 	responseData, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", resp.StatusCode, nil, "", err
+		return "", resp.StatusCode, nil, "", false, "", err
 	}
 
 	var parsed chatResponse
 	if err := json.Unmarshal(responseData, &parsed); err != nil {
-		return string(responseData), resp.StatusCode, nil, "response was not OpenAI-compatible JSON", nil
+		return string(responseData), resp.StatusCode, nil, "", false, "response was not OpenAI-compatible JSON", nil
 	}
 	if parsed.Error != nil {
-		return string(responseData), resp.StatusCode, parsed.Usage, parsed.Error.Message, nil
+		return string(responseData), resp.StatusCode, parsed.Usage, "", false, parsed.Error.Message, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return string(responseData), resp.StatusCode, parsed.Usage, fmt.Sprintf("unexpected HTTP status %d", resp.StatusCode), nil
+		return string(responseData), resp.StatusCode, parsed.Usage, "", false, fmt.Sprintf("unexpected HTTP status %d", resp.StatusCode), nil
 	}
 	if len(parsed.Choices) == 0 {
-		return "", resp.StatusCode, parsed.Usage, "response had no choices", nil
+		return "", resp.StatusCode, parsed.Usage, "", false, "response had no choices", nil
 	}
-	return parsed.Choices[0].Message.Content, resp.StatusCode, parsed.Usage, "", nil
+	message := parsed.Choices[0].Message
+	hasReasoning := strings.TrimSpace(message.ReasoningContent) != ""
+	return message.Content, resp.StatusCode, parsed.Usage, parsed.Choices[0].FinishReason, hasReasoning, "", nil
 }
 
 func postMessages(
@@ -669,15 +799,26 @@ func printSummary(result probeResult) {
 		status = "PARSE"
 	}
 
-	fmt.Printf("%-6s model=%-20s http=%d duration=%dms schema_format=%t parse=%t shape=%t\n",
+	label := result.Model
+	if result.Variant != "" {
+		label = result.Model + "/" + result.Variant
+	}
+	fmt.Printf("%-6s model=%-44s http=%d duration=%dms schema_format=%t parse=%t shape=%t",
 		status,
-		result.Model,
+		label,
 		result.HTTPStatus,
 		result.DurationMS,
 		result.AcceptedSchema,
 		result.ParseOK,
 		result.ShapeOK,
 	)
+	if result.FinishReason != "" {
+		fmt.Printf(" finish_reason=%s", result.FinishReason)
+	}
+	if result.HasReasoning {
+		fmt.Print(" reasoning_content=true")
+	}
+	fmt.Println()
 	if result.RequestError != "" {
 		fmt.Printf("  request_error: %s\n", result.RequestError)
 	}
