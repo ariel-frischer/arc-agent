@@ -204,7 +204,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "runner: %s\nagent: %s\ncommand: %s\nmodel: %s\nrepair_model: %s\nagent_output: %t\n", plan.Runner, plan.AgentName, plan.AgentCommand, plan.Model, plan.RepairModel, plan.AgentOutput); err != nil {
 		return err
 	}
-	runOptions := workflow.RunOptions{ToolVersion: version.Version, Output: cmd.OutOrStdout()}
+	runOptions := workflow.RunOptions{ToolVersion: version.DisplayVersion(), Output: cmd.OutOrStdout()}
 	if plan.Runner == workflow.DirectRunnerName {
 		apiKey, err := ensureDirectRunnerAPIKey(cmd, plan.Workspace)
 		if err != nil {

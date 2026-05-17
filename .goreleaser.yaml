@@ -9,7 +9,7 @@ builds:
     binary: arc-agent
     ldflags:
       - -s -w
-      - -X github.com/ariel-frischer/arc-agent/internal/version.Version={{.Version}}
+      - -X github.com/ariel-frischer/arc-agent/internal/version.Version={{.Tag}}
       - -X github.com/ariel-frischer/arc-agent/internal/version.Commit={{.ShortCommit}}
       - -X github.com/ariel-frischer/arc-agent/internal/version.BuildDate={{.Date}}
     env:

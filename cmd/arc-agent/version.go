@@ -31,7 +31,7 @@ func init() {
 }
 
 func printPlainVersion(out io.Writer) error {
-	if _, err := fmt.Fprintf(out, "arc-agent %s\n", version.Version); err != nil {
+	if _, err := fmt.Fprintf(out, "arc-agent %s\n", version.DisplayVersion()); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "commit: %s\n", version.Commit); err != nil {
@@ -73,7 +73,7 @@ func printPrettyVersion(out io.Writer) error {
 		label string
 		value string
 	}{
-		{"Version", version.Version},
+		{"Version", version.DisplayVersion()},
 		{"Commit", truncateCommit(version.Commit)},
 		{"Built", version.BuildDate},
 		{"Go", runtime.Version()},

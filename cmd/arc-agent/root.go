@@ -12,7 +12,7 @@ import (
 var rootCmd = &cobra.Command{
 	Use:     "arc-agent",
 	Short:   "Software engineering system design CLI that generates validated architecture docs and Mermaid diagrams",
-	Version: version.Version,
+	Version: version.DisplayVersion(),
 }
 
 var configPathOverride string

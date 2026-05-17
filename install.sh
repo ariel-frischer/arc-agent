@@ -285,6 +285,61 @@ check_active_binary() {
     return 0
 }
 
+print_path_guidance() {
+    local install_dir="$1"
+    local target_binary="$2"
+    local active_matches_target="$3"
+
+    if check_path "$install_dir"; then
+        success "${install_dir} is already in your PATH"
+        if [ "$active_matches_target" != "true" ]; then
+            warn "Another ${BINARY_NAME} appears earlier on PATH"
+            echo ""
+            echo "Move ${install_dir} earlier in PATH or remove the shadowing binary."
+        fi
+    else
+        warn "${install_dir} is NOT in your PATH"
+        echo ""
+        echo "Add it to your shell config:"
+        echo ""
+        echo "    # Bash (~/.bashrc or ~/.bash_profile)"
+        echo "    export PATH=\"${install_dir}:\$PATH\""
+        echo ""
+        echo "    # Zsh (~/.zshrc)"
+        echo "    export PATH=\"${install_dir}:\$PATH\""
+        echo ""
+        echo "    # Fish (~/.config/fish/config.fish)"
+        echo "    fish_add_path ${install_dir}"
+        echo ""
+        echo "Then reload your shell:"
+        echo "    source ~/.bashrc   # Bash"
+        echo "    source ~/.zshrc    # Zsh"
+        echo "    exec fish          # Fish"
+        echo ""
+    fi
+
+    if [ "$active_matches_target" = "true" ]; then
+        echo "Verify installation:"
+        echo ""
+        echo "    ${BINARY_NAME} --version"
+        echo ""
+    else
+        echo "Run the installed binary directly:"
+        echo ""
+        echo "    ${target_binary} --version"
+        echo ""
+    fi
+
+    echo "Get started:"
+    echo ""
+    if [ "$active_matches_target" = "true" ]; then
+        echo "    ${BINARY_NAME} --help"
+    else
+        echo "    ${target_binary} --help"
+    fi
+    echo ""
+}
+
 # Main installation function
 main() {
     echo ""
@@ -320,10 +375,14 @@ main() {
             info "Found existing installation: ${existing_version}"
 
             if version_gte "$existing_version" "$version"; then
+                local active_matches_target="false"
+                if check_active_binary "$target_binary"; then
+                    active_matches_target="true"
+                fi
+
                 success "Already up-to-date (installed: ${existing_version}, requested: ${version})"
                 echo ""
-                echo "To force reinstall, remove the existing binary first:"
-                echo "    rm ${target_binary}"
+                print_path_guidance "$install_dir" "$target_binary" "$active_matches_target"
                 echo ""
                 exit 0
             fi
@@ -391,53 +450,7 @@ main() {
     fi
     echo ""
 
-    if check_path "$install_dir"; then
-        success "${install_dir} is already in your PATH"
-        if [ "$active_matches_target" != "true" ]; then
-            warn "Another ${BINARY_NAME} appears earlier on PATH"
-            echo ""
-            echo "Move ${install_dir} earlier in PATH or remove the shadowing binary."
-        fi
-    else
-        warn "${install_dir} is NOT in your PATH"
-        echo ""
-        echo "Add it to your shell config:"
-        echo ""
-        echo "    # Bash (~/.bashrc or ~/.bash_profile)"
-        echo "    export PATH=\"${install_dir}:\$PATH\""
-        echo ""
-        echo "    # Zsh (~/.zshrc)"
-        echo "    export PATH=\"${install_dir}:\$PATH\""
-        echo ""
-        echo "    # Fish (~/.config/fish/config.fish)"
-        echo "    fish_add_path ${install_dir}"
-        echo ""
-        echo "Then reload your shell:"
-        echo "    source ~/.bashrc   # Bash"
-        echo "    source ~/.zshrc    # Zsh"
-        echo "    exec fish          # Fish"
-        echo ""
-    fi
-
-    if [ "$active_matches_target" = "true" ]; then
-        echo "Verify installation:"
-        echo ""
-        echo "    ${BINARY_NAME} --version"
-        echo ""
-    else
-        echo "Run the installed binary directly:"
-        echo ""
-        echo "    ${target_binary} --version"
-        echo ""
-    fi
-
-    echo "Get started:"
-    echo ""
-    if [ "$active_matches_target" = "true" ]; then
-        echo "    ${BINARY_NAME} --help"
-    else
-        echo "    ${target_binary} --help"
-    fi
+    print_path_guidance "$install_dir" "$target_binary" "$active_matches_target"
     echo ""
     echo "Documentation: https://github.com/${GITHUB_REPO}"
     echo ""

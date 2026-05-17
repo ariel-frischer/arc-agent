@@ -36,3 +36,24 @@ func TestDefaultValues(t *testing.T) {
 		t.Errorf("default BuildDate = %q, want %q", BuildDate, "unknown")
 	}
 }
+
+func TestDisplayVersion(t *testing.T) {
+	tests := map[string]struct {
+		rawVersion    string
+		moduleVersion string
+		want          string
+	}{
+		"ldflags release wins":         {rawVersion: "v1.2.3", moduleVersion: "v9.9.9", want: "v1.2.3"},
+		"go install release fallback":  {rawVersion: "dev", moduleVersion: "v1.2.3", want: "v1.2.3"},
+		"dev without module version":   {rawVersion: "dev", moduleVersion: "", want: "dev"},
+		"empty without module version": {rawVersion: "", moduleVersion: "", want: ""},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := displayVersion(tt.rawVersion, tt.moduleVersion); got != tt.want {
+				t.Errorf("displayVersion(%q, %q) = %q, want %q", tt.rawVersion, tt.moduleVersion, got, tt.want)
+			}
+		})
+	}
+}
