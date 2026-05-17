@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.4:
+        date: 2026-05-16
         fixed:
             - Direct mode now retries HTTP timeouts and truncated JSON responses, honors the workflow timeout for direct requests, canonicalizes generated schema versions, and defaults new direct runs to four retry attempts.
     0.1.3:
