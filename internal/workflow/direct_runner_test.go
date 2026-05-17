@@ -84,6 +84,13 @@ func TestDirectRunnerDefaultTimeoutAllowsLargeStagesMoreTime(t *testing.T) {
 	}
 }
 
+func TestDirectRunnerUsesConfiguredTimeout(t *testing.T) {
+	runner := NewDirectRunner(DirectRunnerOptions{Timeout: 17 * time.Minute})
+	if runner.client.Timeout != 17*time.Minute {
+		t.Fatalf("timeout = %s, want 17m0s", runner.client.Timeout)
+	}
+}
+
 func TestDirectRunnerNormalizesProviderPrefixedModelForAPI(t *testing.T) {
 	dir := t.TempDir()
 	var request directChatRequest
@@ -234,7 +241,7 @@ func TestDirectResponseContentReturnsRetryableErrorForLengthFinish(t *testing.T)
 	}
 }
 
-func TestDirectRunnerTimeoutErrorIsNotRetryable(t *testing.T) {
+func TestDirectRunnerTimeoutErrorIsRetryable(t *testing.T) {
 	err := directTransportError(&url.Error{
 		Op:  "Post",
 		URL: "https://opencode.ai/zen/go/v1/chat/completions",
@@ -244,8 +251,83 @@ func TestDirectRunnerTimeoutErrorIsNotRetryable(t *testing.T) {
 		t.Fatal("expected transport error")
 	}
 	var retryable RetryableRunError
-	if errors.As(err, &retryable) {
-		t.Fatalf("timeout error should not be retryable: %v", err)
+	if !errors.As(err, &retryable) {
+		t.Fatalf("timeout error should be retryable: %v", err)
+	}
+}
+
+func TestDirectRunnerTruncatedArtifactJSONIsRetryable(t *testing.T) {
+	dir := t.TempDir()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"1.0\""
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL,
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err == nil {
+		t.Fatal("expected truncated artifact JSON error")
+	}
+	var retryable RetryableRunError
+	if !errors.As(err, &retryable) {
+		t.Fatalf("truncated artifact JSON should be retryable: %v", err)
+	}
+}
+
+func TestDirectRunnerCanonicalizesSchemaVersion(t *testing.T) {
+	dir := t.TempDir()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"choices": [{
+				"message": {
+					"content": "{\"schema_version\":\"v1\",\"problem\":\"Design chat\",\"functional_requirements\":[{\"id\":\"FR-001\",\"description\":\"Users can save links\"}],\"non_functional_requirements\":[{\"id\":\"NFR-001\",\"category\":\"latency\",\"description\":\"Search is fast\",\"measurable_target\":\"p95 under 200 ms\"}],\"cap_choice\":{\"choice\":\"AP\",\"rationale\":\"Availability matters\"},\"latency_targets\":[{\"operation\":\"search\",\"target\":\"p95 under 200 ms\"}],\"throughput\":\"1000 requests per second\",\"scalability\":\"Scale horizontally\",\"durability\":\"Replicate data\",\"out_of_scope\":[\"billing\"],\"assumptions\":[\"authenticated users\"]}"
+				}
+			}]
+		}`))
+	}))
+	t.Cleanup(server.Close)
+
+	runner := NewDirectRunner(DirectRunnerOptions{
+		APIKey:   "test-key",
+		Endpoint: server.URL,
+	})
+	err := runner.Run(context.Background(), "Write ONLY `01-requirements.yaml`", agent.RunOptions{
+		Model:   "kimi-k2.6",
+		WorkDir: dir,
+	})
+	if err != nil {
+		t.Fatalf("running direct stage: %v", err)
+	}
+	assertWorkflowFileContains(t, filepath.Join(dir, arcagent.RequirementsFilename), "schema_version: \"1.0\"")
+}
+
+func TestDirectSchemaConstrainsSchemaVersion(t *testing.T) {
+	schema := directSchemaForArtifact(arcagent.RequirementsFilename)
+	properties, ok := schema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("schema properties = %T, want map[string]any", schema["properties"])
+	}
+	schemaVersion, ok := properties["schema_version"].(map[string]any)
+	if !ok {
+		t.Fatalf("schema_version schema = %T, want map[string]any", properties["schema_version"])
+	}
+	enum, ok := schemaVersion["enum"].([]string)
+	if !ok || len(enum) != 1 || enum[0] != "1.0" {
+		t.Fatalf("schema_version enum = %#v, want [1.0]", schemaVersion["enum"])
 	}
 }
 

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Direct mode now retries HTTP timeouts and truncated JSON responses, honors the workflow timeout for direct requests, canonicalizes generated schema versions, and defaults new direct runs to four retry attempts.
+
 ## [0.1.3] - 2026-05-16
 
 ### Fixed

@@ -116,7 +116,7 @@ arc-agent new "prompt" [flags]
   --model <model>                Generation model
   --repair-model <model>         Repair model; defaults to generation model
   --max-steps <n>                Prompt-level step budget per generated stage
-  --max-retries <n>              Repair attempts after validation failure
+  --max-retries <n>              Retry attempts after validation or retryable provider failures
   --deep-dives                   Include 05-deep-dives.yaml
   --render-excalidraw            Render diagram.excalidraw and image output after generation
   --from-stage <stage>           Resume from requirements|entities|api|high-level-design|deep-dives|diagram
@@ -179,7 +179,7 @@ agent_command: opencode
 model: opencode-go/kimi-k2.6
 repair_model:
 max_steps: 50
-max_retries: 2
+max_retries: 4
 timeout: 30m
 deep_dives: false
 output_dir: designs

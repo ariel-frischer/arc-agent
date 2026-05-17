@@ -90,11 +90,53 @@ func TestNewCommandDefaultRunnerUsesDirectWhenAPIKeyIsAvailable(t *testing.T) {
 		"runner auto selected direct: OpenCode Go API key found",
 		"runner: direct",
 		"model: opencode-go/kimi-k2.6",
+		"max_retries: 4",
 		"direct: OpenCode Go structured output",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("output %q missing %q", output, want)
 		}
+	}
+}
+
+func TestNewCommandDirectRunnerFloorsConfiguredRetries(t *testing.T) {
+	clearNewCommandDirectAPIKeyEnv(t)
+	t.Setenv("OPENCODE_GO_API_KEY", "test-key")
+	path := filepath.Join(t.TempDir(), "custom-config.yaml")
+	if err := config.Save(&config.Config{MaxRetries: 2}, path); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+	t.Setenv("ARC_AGENT_CONFIG", path)
+
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--direct",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "max_retries: 4") {
+		t.Fatalf("output %q missing direct retry floor", output)
+	}
+}
+
+func TestNewCommandDirectRunnerMaxRetriesFlagCanLowerRetries(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	clearNewCommandDirectAPIKeyEnv(t)
+	t.Setenv("OPENCODE_GO_API_KEY", "test-key")
+
+	output, err := executeNewForTest([]string{
+		"--dry-run",
+		"--direct",
+		"--max-retries", "0",
+		"Design chat",
+	})
+	if err != nil {
+		t.Fatalf("new dry-run: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "max_retries: 0") {
+		t.Fatalf("output %q missing explicit max_retries override", output)
 	}
 }
 

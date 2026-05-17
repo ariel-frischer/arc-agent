@@ -63,7 +63,7 @@ func init() {
 	newCmd.Flags().StringVar(&newOptions.model, "model", "", "model to use (default config model or opencode/minimax-m2.5-free)")
 	newCmd.Flags().StringVar(&newOptions.repairModel, "repair-model", "", "model to use for validation repair attempts (default matches generation model)")
 	newCmd.Flags().IntVar(&newOptions.maxSteps, "max-steps", 0, "per-stage agent step budget (default config max_steps or 50)")
-	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 2, "validation repair attempts per stage")
+	newCmd.Flags().IntVar(&newOptions.maxRetries, "max-retries", 2, "retry attempts after validation or retryable provider failures")
 	newCmd.Flags().StringVar(&newOptions.fromStage, "from-stage", "", "resume from a named stage (default start from the beginning)")
 	newCmd.Flags().BoolVar(&newOptions.restart, "restart", false, "overwrite any existing workflow state and start from requirements")
 	newCmd.Flags().BoolVar(&newOptions.deepDives, "deep-dives", false, "include the optional deep-dives stage before the diagram")
@@ -143,6 +143,9 @@ func runNew(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if runner == workflow.DirectRunnerName && !commandFlagChanged(cmd, "max-retries") && maxRetries < workflow.DefaultDirectMaxRetries {
+		maxRetries = workflow.DefaultDirectMaxRetries
+	}
 	plan, err := workflow.Plan(workflow.PlanOptions{
 		Prompt:           args[0],
 		Out:              output,
@@ -210,7 +213,7 @@ func runNew(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{APIKey: apiKey})
+		runOptions.Runner = workflow.NewDirectRunner(workflow.DirectRunnerOptions{APIKey: apiKey, Timeout: timeout})
 	}
 	return workflow.Run(ctx, plan, runOptions)
 }

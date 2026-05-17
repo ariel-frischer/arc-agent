@@ -125,7 +125,7 @@ Useful generation flags:
 | `--model` | config, `opencode/minimax-m2.5-free`, or `opencode-go/kimi-k2.6` in direct mode | Provider or direct model. |
 | `--repair-model` | config `repair_model` or effective `--model` | Provider model for validation repair attempts. |
 | `--max-steps` | config or `50` | Prompt-level step budget per generated stage. |
-| `--max-retries` | config or `2` | Repair attempts after validation failure. |
+| `--max-retries` | `4` in direct mode unless the flag is set; config or `2` in agent mode | Retry attempts after validation or retryable provider failures. |
 | `--deep-dives` | config or `false` | Include `05-deep-dives.yaml` before the diagram stage. |
 | `--agent-output` | config or `true` | Stream provider stdout and stderr. |
 | `--quiet` | `false` | Alias for `--agent-output=false`; explicit `--agent-output` wins if both are supplied. |
@@ -346,7 +346,7 @@ agent_command: opencode
 model: opencode/minimax-m2.5-free
 repair_model:
 max_steps: 50
-max_retries: 2
+max_retries: 4
 # Optional default only for arc-agent agent run.
 # workdir: /path/to/workspace
 timeout: 30m

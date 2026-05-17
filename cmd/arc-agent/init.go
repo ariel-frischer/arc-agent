@@ -521,13 +521,17 @@ func writeInitConfig(path string, settings initSettings) error {
 }
 
 func recommendedInitConfig(settings initSettings) *config.Config {
+	maxRetries := 2
+	if settings.Runner != "agent" {
+		maxRetries = workflow.DefaultDirectMaxRetries
+	}
 	return &config.Config{
 		Runner:                settings.Runner,
 		Agent:                 settings.Agent,
 		AgentCommand:          settings.Agent,
 		Model:                 settings.Model,
 		MaxSteps:              50,
-		MaxRetries:            2,
+		MaxRetries:            maxRetries,
 		Timeout:               30 * time.Minute,
 		OutputDir:             "designs",
 		AgentOutput:           config.BoolPtr(true),

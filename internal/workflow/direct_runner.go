@@ -26,10 +26,11 @@ import (
 const (
 	DirectRunnerName         = "direct"
 	DefaultDirectModel       = "opencode-go/kimi-k2.6"
+	DefaultDirectMaxRetries  = 4
 	defaultDirectEndpoint    = "https://opencode.ai/zen/go/v1/chat/completions"
 	defaultDirectMaxTokens   = 12000
 	defaultDirectTemperature = 0
-	defaultDirectTimeout     = 5 * time.Minute
+	defaultDirectTimeout     = 10 * time.Minute
 )
 
 var ErrDirectAPIKeyMissing = errors.New("direct runner API key missing")
@@ -42,6 +43,7 @@ var directJSONSchemaModels = map[string]struct{}{
 type DirectRunnerOptions struct {
 	APIKey     string
 	Endpoint   string
+	Timeout    time.Duration
 	HTTPClient *http.Client
 }
 
@@ -94,7 +96,11 @@ func NewDirectRunner(opts DirectRunnerOptions) DirectRunner {
 	}
 	client := opts.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: defaultDirectTimeout}
+		timeout := opts.Timeout
+		if timeout <= 0 {
+			timeout = defaultDirectTimeout
+		}
+		client = &http.Client{Timeout: timeout}
 	}
 	return DirectRunner{
 		apiKey:   strings.TrimSpace(opts.APIKey),
@@ -225,14 +231,23 @@ func (r DirectRunner) Run(ctx context.Context, prompt string, opts agent.RunOpti
 	if err != nil {
 		return err
 	}
-	return writeDirectArtifact(opts.WorkDir, artifact, []byte(content))
+	if err := writeDirectArtifact(opts.WorkDir, artifact, []byte(content)); err != nil {
+		if isRetryableDirectDecodeError(err) {
+			return RetryableRunError{Err: err}
+		}
+		return err
+	}
+	return nil
 }
 
 func directTransportError(err error) error {
 	wrapped := fmt.Errorf("calling direct runner: %w", err)
+	if errors.Is(err, context.Canceled) {
+		return wrapped
+	}
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {
-		return wrapped
+		return RetryableRunError{Err: wrapped}
 	}
 	return RetryableRunError{Err: wrapped}
 }
@@ -308,7 +323,11 @@ func artifactFromPrompt(prompt string) (string, error) {
 func directResponseContent(data []byte) (string, error) {
 	var response directChatResponse
 	if err := json.Unmarshal(data, &response); err != nil {
-		return "", fmt.Errorf("decoding direct response: %w", err)
+		wrapped := fmt.Errorf("decoding direct response: %w", err)
+		if isRetryableDirectDecodeError(err) {
+			return "", RetryableRunError{Err: wrapped}
+		}
+		return "", wrapped
 	}
 	if response.Error != nil {
 		return "", fmt.Errorf("direct runner API error: %s", response.Error.Message)
@@ -329,6 +348,14 @@ func directResponseContent(data []byte) (string, error) {
 		return "", RetryableRunError{Err: fmt.Errorf("direct runner response content was empty")}
 	}
 	return content, nil
+}
+
+func isRetryableDirectDecodeError(err error) bool {
+	var syntaxErr *json.SyntaxError
+	if errors.As(err, &syntaxErr) {
+		return true
+	}
+	return strings.Contains(err.Error(), "unexpected EOF")
 }
 
 func writeDirectArtifact(workDir string, artifact string, data []byte) error {
@@ -354,6 +381,7 @@ func writeDirectArtifact(workDir string, artifact string, data []byte) error {
 	if err := decoder.Decode(target); err != nil {
 		return fmt.Errorf("decoding direct JSON for %s: %w", artifact, err)
 	}
+	canonicalizeDirectSchemaVersion(target)
 	out, err := yaml.Marshal(target)
 	if err != nil {
 		return fmt.Errorf("encoding %s YAML: %w", artifact, err)
@@ -366,6 +394,23 @@ func writeDirectArtifact(workDir string, artifact string, data []byte) error {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil
+}
+
+func canonicalizeDirectSchemaVersion(target any) {
+	switch artifact := target.(type) {
+	case *arcagent.RequirementsArtifact:
+		artifact.SchemaVersion = "1.0"
+	case *arcagent.EntitiesArtifact:
+		artifact.SchemaVersion = "1.0"
+	case *arcagent.APIArtifact:
+		artifact.SchemaVersion = "1.0"
+	case *arcagent.HighLevelDesignArtifact:
+		artifact.SchemaVersion = "1.0"
+	case *arcagent.DeepDivesArtifact:
+		artifact.SchemaVersion = "1.0"
+	case *arcagent.DiagramArtifact:
+		artifact.SchemaVersion = "1.0"
+	}
 }
 
 func appendDirectLog(path string, status string, body []byte) {
@@ -390,7 +435,7 @@ func directSchemaForArtifact(artifact string) map[string]any {
 	switch artifact {
 	case arcagent.RequirementsFilename:
 		return objectSchema([]string{"schema_version", "problem", "functional_requirements", "non_functional_requirements", "cap_choice", "latency_targets", "throughput", "scalability", "durability", "out_of_scope", "assumptions"}, map[string]any{
-			"schema_version":              stringSchema(),
+			"schema_version":              schemaVersionSchema(),
 			"problem":                     stringSchema(),
 			"functional_requirements":     arraySchema(objectSchema([]string{"id", "description"}, map[string]any{"id": stringSchema(), "description": stringSchema()})),
 			"non_functional_requirements": arraySchema(objectSchema([]string{"id", "category", "description", "measurable_target"}, map[string]any{"id": stringSchema(), "category": stringSchema(), "description": stringSchema(), "measurable_target": stringSchema()})),
@@ -404,15 +449,15 @@ func directSchemaForArtifact(artifact string) map[string]any {
 		})
 	case arcagent.EntitiesFilename:
 		field := objectSchema([]string{"name", "type", "description"}, map[string]any{"name": stringSchema(), "type": stringSchema(), "description": stringSchema()})
-		return objectSchema([]string{"schema_version", "entities"}, map[string]any{"schema_version": stringSchema(), "entities": arraySchema(objectSchema([]string{"name", "description", "id_field", "fields"}, map[string]any{"name": stringSchema(), "description": stringSchema(), "id_field": stringSchema(), "fields": arraySchema(field)}))})
+		return objectSchema([]string{"schema_version", "entities"}, map[string]any{"schema_version": schemaVersionSchema(), "entities": arraySchema(objectSchema([]string{"name", "description", "id_field", "fields"}, map[string]any{"name": stringSchema(), "description": stringSchema(), "id_field": stringSchema(), "fields": arraySchema(field)}))})
 	case arcagent.APIFilename:
 		endpoint := objectSchema([]string{"method", "path", "description", "response", "status_codes"}, map[string]any{"method": stringSchema(), "path": stringSchema(), "description": stringSchema(), "request": stringSchema(), "response": stringSchema(), "status_codes": arraySchema(map[string]any{"type": "integer"}), "pagination": stringSchema(), "async": objectSchema([]string{"accepted_status", "status_path"}, map[string]any{"accepted_status": map[string]any{"type": "integer"}, "status_path": stringSchema()})})
 		group := objectSchema([]string{"name", "requirement_ids", "endpoints"}, map[string]any{"name": stringSchema(), "requirement_ids": stringArraySchema(), "endpoints": arraySchema(endpoint)})
-		return objectSchema([]string{"schema_version", "interface_style", "endpoint_groups"}, map[string]any{"schema_version": stringSchema(), "interface_style": stringSchema(), "endpoint_groups": arraySchema(group)})
+		return objectSchema([]string{"schema_version", "interface_style", "endpoint_groups"}, map[string]any{"schema_version": schemaVersionSchema(), "interface_style": stringSchema(), "endpoint_groups": arraySchema(group)})
 	case arcagent.HighLevelDesignFilename:
 		tier := objectSchema([]string{"summary", "tradeoffs"}, map[string]any{"summary": stringSchema(), "tradeoffs": stringArraySchema()})
 		return objectSchema([]string{"schema_version", "components", "data_stores", "request_flows", "solution_progression", "summary", "key_decisions"}, map[string]any{
-			"schema_version":       stringSchema(),
+			"schema_version":       schemaVersionSchema(),
 			"components":           arraySchema(objectSchema([]string{"name", "description", "responsibilities", "rationale", "operational_concerns"}, map[string]any{"name": stringSchema(), "description": stringSchema(), "responsibilities": stringArraySchema(), "rationale": stringSchema(), "operational_concerns": stringArraySchema()})),
 			"data_stores":          arraySchema(objectSchema([]string{"name", "type", "description"}, map[string]any{"name": stringSchema(), "type": stringSchema(), "description": stringSchema()})),
 			"request_flows":        arraySchema(objectSchema([]string{"name", "steps"}, map[string]any{"name": stringSchema(), "steps": stringArraySchema()})),
@@ -421,9 +466,9 @@ func directSchemaForArtifact(artifact string) map[string]any {
 			"key_decisions":        arraySchema(objectSchema([]string{"decision", "rationale", "tradeoffs"}, map[string]any{"decision": stringSchema(), "rationale": stringSchema(), "tradeoffs": stringArraySchema()})),
 		})
 	case arcagent.DeepDivesFilename:
-		return objectSchema([]string{"schema_version", "deep_dives", "review"}, map[string]any{"schema_version": stringSchema(), "deep_dives": arraySchema(objectSchema([]string{"id", "title", "addresses", "summary", "risks", "mitigations"}, map[string]any{"id": stringSchema(), "title": stringSchema(), "addresses": stringArraySchema(), "summary": stringSchema(), "risks": stringArraySchema(), "mitigations": stringArraySchema()})), "review": objectSchema([]string{"risks", "gaps", "assumptions"}, map[string]any{"risks": stringArraySchema(), "gaps": stringArraySchema(), "assumptions": stringArraySchema()})})
+		return objectSchema([]string{"schema_version", "deep_dives", "review"}, map[string]any{"schema_version": schemaVersionSchema(), "deep_dives": arraySchema(objectSchema([]string{"id", "title", "addresses", "summary", "risks", "mitigations"}, map[string]any{"id": stringSchema(), "title": stringSchema(), "addresses": stringArraySchema(), "summary": stringSchema(), "risks": stringArraySchema(), "mitigations": stringArraySchema()})), "review": objectSchema([]string{"risks", "gaps", "assumptions"}, map[string]any{"risks": stringArraySchema(), "gaps": stringArraySchema(), "assumptions": stringArraySchema()})})
 	case arcagent.DiagramFilename:
-		return objectSchema([]string{"schema_version", "title", "intent", "description", "mermaid", "referenced_components"}, map[string]any{"schema_version": stringSchema(), "title": stringSchema(), "intent": objectSchema([]string{"purpose", "constraints"}, map[string]any{"purpose": stringSchema(), "constraints": stringArraySchema()}), "description": stringSchema(), "mermaid": stringSchema(), "referenced_components": stringArraySchema(), "notes": stringArraySchema()})
+		return objectSchema([]string{"schema_version", "title", "intent", "description", "mermaid", "referenced_components"}, map[string]any{"schema_version": schemaVersionSchema(), "title": stringSchema(), "intent": objectSchema([]string{"purpose", "constraints"}, map[string]any{"purpose": stringSchema(), "constraints": stringArraySchema()}), "description": stringSchema(), "mermaid": stringSchema(), "referenced_components": stringArraySchema(), "notes": stringArraySchema()})
 	default:
 		return objectSchema(nil, nil)
 	}
@@ -451,4 +496,8 @@ func stringArraySchema() map[string]any {
 
 func stringSchema() map[string]any {
 	return map[string]any{"type": "string"}
+}
+
+func schemaVersionSchema() map[string]any {
+	return map[string]any{"type": "string", "enum": []string{"1.0"}}
 }

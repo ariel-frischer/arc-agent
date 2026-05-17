@@ -117,8 +117,8 @@ repair_model:
 # Prompt-level step budget injected into each agent session.
 max_steps: 50
 
-# Validation repair attempts per generated workflow stage.
-max_retries: 2
+# Retry attempts after validation or retryable provider failures.
+max_retries: 4
 
 # Default working directory for arc-agent agent run. Empty means inherit the current directory.
 # workdir: /path/to/workspace
@@ -241,7 +241,7 @@ var configKeySpecs = []configKeySpec{
 	{Key: "model", Type: configTypeString, Description: "Default model"},
 	{Key: "repair_model", Type: configTypeString, Description: "Repair model"},
 	{Key: "max_steps", Type: configTypeInt, Description: "Prompt-level step budget"},
-	{Key: "max_retries", Type: configTypeInt, Description: "Validation repair attempts per stage"},
+	{Key: "max_retries", Type: configTypeInt, Description: "Retry attempts after validation or retryable provider failures"},
 	{Key: "workdir", Type: configTypeString, Description: "Default agent working directory"},
 	{Key: "timeout", Type: configTypeDuration, Description: "Maximum runtime, such as 30m"},
 	{Key: "deep_dives", Type: configTypeBool, Description: "Enable optional deep-dives stage"},

@@ -32,6 +32,13 @@ and prints the reason. Explicit `--runner direct` and `--direct` fail before
 stage execution when the selected model is not supported; use `--runner agent`
 or `--agentic` when you intentionally want provider CLI behavior.
 
+Direct mode uses at least four retry attempts per stage unless `--max-retries`
+is supplied for that invocation. Those attempts cover both local validation
+repair and retryable provider failures such as 429/5xx responses, HTTP
+timeouts, empty responses, and truncated JSON. Direct HTTP requests use the
+workflow `--timeout` value when invoked through `arc-agent new`; otherwise the
+direct runner falls back to a 10-minute client timeout.
+
 ## Authentication
 
 Direct mode requires an OpenCode Go API key. The simplest setup is to run a
