@@ -1,6 +1,8 @@
 project: arc-agent
 versions:
-    unreleased:
+    unreleased: {}
+    0.1.5:
+        date: 2026-05-16
         fixed:
             - Codex-selected new workflows now stay on the agent runner with Codex defaults instead of falling into OpenCode Go direct/Kimi settings or configured OpenCode commands.
             - Kimi direct requests now omit temperature, disable thinking explicitly, and keep max_tokens as the compatible output limit based on OpenCode Go smoke results.
