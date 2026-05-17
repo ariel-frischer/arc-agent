@@ -3,6 +3,7 @@ versions:
     unreleased:
         fixed:
             - GitHub release workflow now rewrites and verifies release bodies from chlog output after GoReleaser publishing.
+            - Installer now warns when another arc-agent binary appears earlier on PATH and prints direct commands for the newly installed release.
         internal:
             added:
                 - Public launch prep now includes security policy, issue templates, PR template, Dependabot config, and CodeQL workflow.

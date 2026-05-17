@@ -28,6 +28,11 @@ _Generated design workspace output: validated YAML, `DESIGN.md`, Mermaid, and Ex
 curl -fsSL https://raw.githubusercontent.com/ariel-frischer/arc-agent/main/install.sh | sh
 ```
 
+The installer writes to `~/.local/bin` by default. If another `arc-agent`
+appears earlier on `PATH`, for example from `make install-global`, the installer
+will keep that binary untouched and print the direct path to the newly installed
+release.
+
 ## Prerequisites
 
 Core install gives you the `arc-agent` binary. Add only the tools for the path you use:

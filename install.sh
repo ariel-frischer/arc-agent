@@ -243,6 +243,48 @@ check_path() {
     esac
 }
 
+resolve_existing_path() {
+    local path="$1"
+    local dir
+    local base
+
+    if [ -z "$path" ] || [ ! -e "$path" ]; then
+        return 1
+    fi
+
+    dir=$(cd -P "$(dirname "$path")" 2>/dev/null && pwd) || return 1
+    base=$(basename "$path")
+    echo "${dir}/${base}"
+}
+
+active_command_path() {
+    command -v "$BINARY_NAME" 2>/dev/null || true
+}
+
+check_active_binary() {
+    local target_binary="$1"
+    local active_binary
+    local target_resolved
+    local active_resolved
+
+    active_binary=$(active_command_path)
+    if [ -z "$active_binary" ]; then
+        warn "${BINARY_NAME} is not currently resolvable on PATH"
+        return 1
+    fi
+
+    target_resolved=$(resolve_existing_path "$target_binary" || echo "$target_binary")
+    active_resolved=$(resolve_existing_path "$active_binary" || echo "$active_binary")
+
+    if [ "$active_resolved" != "$target_resolved" ]; then
+        warn "PATH resolves ${BINARY_NAME} to ${active_binary}, not ${target_binary}"
+        return 1
+    fi
+
+    success "${BINARY_NAME} on PATH resolves to the installed binary"
+    return 0
+}
+
 # Main installation function
 main() {
     echo ""
@@ -337,6 +379,11 @@ main() {
     fi
     success "Verification passed"
 
+    local active_matches_target="false"
+    if check_active_binary "$target_binary"; then
+        active_matches_target="true"
+    fi
+
     echo ""
     success "Successfully installed ${BINARY_NAME} ${version} to ${install_dir}/${BINARY_NAME}"
     if [ -n "$existing_version" ]; then
@@ -346,6 +393,11 @@ main() {
 
     if check_path "$install_dir"; then
         success "${install_dir} is already in your PATH"
+        if [ "$active_matches_target" != "true" ]; then
+            warn "Another ${BINARY_NAME} appears earlier on PATH"
+            echo ""
+            echo "Move ${install_dir} earlier in PATH or remove the shadowing binary."
+        fi
     else
         warn "${install_dir} is NOT in your PATH"
         echo ""
@@ -367,16 +419,25 @@ main() {
         echo ""
     fi
 
-    if command -v "$BINARY_NAME" >/dev/null 2>&1; then
+    if [ "$active_matches_target" = "true" ]; then
         echo "Verify installation:"
         echo ""
         echo "    ${BINARY_NAME} --version"
+        echo ""
+    else
+        echo "Run the installed binary directly:"
+        echo ""
+        echo "    ${target_binary} --version"
         echo ""
     fi
 
     echo "Get started:"
     echo ""
-    echo "    ${BINARY_NAME} --help"
+    if [ "$active_matches_target" = "true" ]; then
+        echo "    ${BINARY_NAME} --help"
+    else
+        echo "    ${target_binary} --help"
+    fi
     echo ""
     echo "Documentation: https://github.com/${GITHUB_REPO}"
     echo ""
